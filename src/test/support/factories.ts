@@ -1,4 +1,4 @@
-import type { BankDetails, StaffMember } from '../../types'
+import type { BankDetails, Engagement, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -17,5 +17,24 @@ export const buildBankDetails = (overrides: Partial<BankDetails> = {}): BankDeta
     accountName: 'JayarathnaTech Solutions (Pvt) Ltd',
     accountNumber: '1234567890',
     branchSwift: 'Colombo / CCEYLKLX',
+    ...overrides,
+})
+
+export const buildEngagement = (overrides: Partial<Engagement> = {}): Engagement => ({
+    id: 'eng1',
+    customerId: 'customer1',
+    customerEmail: 'customer@example.com',
+    title: 'Website Rebuild',
+    description: '',
+    totalValue: 0,
+    currency: 'USD',
+    status: 'pending_advance',
+    assignedDeveloperEmails: [],
+    sprints: [],
+    advanceInvoiceId: '',
+    finalInvoiceId: '',
+    createdBy: 'admin@example.com',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     ...overrides,
 })

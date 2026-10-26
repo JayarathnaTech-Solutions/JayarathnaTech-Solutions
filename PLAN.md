@@ -391,6 +391,10 @@ this file only tracks scope and progress.
 - [x] The final (50%) invoice stays hidden from the customer until the
       engagement reaches its last sprint (or is delivered) — showing both
       invoices immediately was confusing since the final payment isn't due yet
+- [x] Edit (title + description) and delete actions on the admin
+      Engagements list, admin-only. Deleting leaves the engagement's invoices
+      and chat behind (rules forbid deleting them); see Known gaps in
+      `CLAUDE.md`
 - [ ] PayPal checkout/gateway integration — deferred, see Locked-in decisions;
       requires a PayPal business account (not yet created) and will likely
       require revisiting the Spark-tier/no-Cloud-Functions decision

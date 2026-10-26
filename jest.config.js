@@ -27,7 +27,7 @@ export const transform = {
 // skipped, which keeps the (cached) first run from being slower than it needs
 // to be.
 export const transformIgnorePatterns = [
-    '/node_modules/(?:react|react-dom|scheduler|firebase|@firebase|@grpc|protobufjs|@testing-library|jsdom|@babel|core-js)/',
+    '/node_modules/(?:react|react-dom|scheduler|firebase|@firebase|@grpc|protobufjs|@testing-library|jsdom|@babel|core-js|lucide-react)/',
 ]
 
 /** @type {import('jest').Config} */

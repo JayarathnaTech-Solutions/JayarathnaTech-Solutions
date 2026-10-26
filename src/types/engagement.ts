@@ -38,3 +38,9 @@ export interface Engagement {
   createdAt: string
   updatedAt: string
 }
+
+export interface IEditEngagementFormProps {
+  engagement: Engagement
+  onSaved: () => void
+  onCancel: () => void
+}

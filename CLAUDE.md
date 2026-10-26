@@ -72,6 +72,8 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
 - **React Router 8** (import from `react-router`, not `react-router-dom`)
 - **Motion** (`motion` package) for animations — shared primitives in
   `src/components/motion.tsx` / `src/lib/motion.ts`
+- **lucide-react** for icons in new UI. Older pages still draw their own SVGs
+  (`src/components/icons.tsx` and inline); swap those in a separate commit
 - **Firebase** — Auth + Firestore only, **Spark (free) tier: no Cloud Functions, no
   Firebase Storage**. Project: `jayarathnatech-solutions`
   - Staff: Google sign-in, `staff` collection keyed by **email**
@@ -267,4 +269,9 @@ incomplete.
   denial.
 - **Test infrastructure**: `restoreMocks` not set in `jest.config.js` (`clearMocks` is); the
   render helper doesn't provide auth contexts yet; most pages have no tests.
+- **Deleting an engagement orphans its invoices and chat.** `firestore.rules` denies
+  deleting `invoices` and `engagements/{id}/messages`, so `deleteEngagement`
+  (`src/lib/engagements.ts`) removes only the engagement doc. A deleted engagement's
+  `proof_submitted` invoice keeps counting in the Dashboard's "payments needing review"
+  with no page left to verify it.
 - **Deferred features**: PayPal checkout and email notifications (PLAN.md section 18).
