@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { Link } from 'react-router'
 import { addDoc, collection, doc, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { db } from '../../firebase/config'
 import { quoteFromDoc } from '../../lib/firestore'
@@ -17,6 +18,7 @@ import {
     formatCurrency,
     lineItemTotal,
 } from '../../lib/quote'
+import { useAuth } from '../AuthContext'
 import { SlidePanel } from '../../components/SlidePanel'
 import { StatusBadge } from '../../components/StatusBadge'
 import { inputClass } from '../../lib/ui'
@@ -504,7 +506,24 @@ function FilterTabs({ active, onChange }: { active: QuoteStatus | 'all'; onChang
     )
 }
 
+const QuoteInvoiceLink = ({ quote }: { quote: Quote }) => {
+    if (quote.status === 'rejected') return null
+
+    return (
+        <Link
+            to={quote.invoiceNumber ? `/admin/invoices?search=${quote.invoiceNumber}` : `/admin/invoices?quote=${quote.id}`}
+            aria-label={quote.invoiceNumber ? `Open ${quote.invoiceNumber}` : `Convert ${quote.clientName}’s quote to an invoice`}
+            className="font-medium whitespace-nowrap text-blue-600 hover:text-blue-500"
+        >
+            {quote.invoiceNumber ?? 'Convert to invoice'}
+        </Link>
+    )
+}
+
 export function AdminQuotes() {
+    // Invoices are admin-only, and editors share this page.
+    const { staff } = useAuth()
+    const canInvoice = staff.role === 'admin'
     const [filter, setFilter] = useState<QuoteStatus | 'all'>('all')
     const { quotes, reload } = useQuotes(filter)
     const [panelOpen, setPanelOpen] = useState(false)
@@ -542,7 +561,7 @@ export function AdminQuotes() {
                 <FilterTabs active={filter} onChange={setFilter} />
             </div>
 
-            <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 {quotes === null ? (
                     <div className="divide-y divide-slate-200">
                         {[0, 1, 2, 3].map((i) => (
@@ -557,13 +576,14 @@ export function AdminQuotes() {
                 ) : quotes.length === 0 ? (
                     <div className="p-10 text-center text-sm text-slate-500">No quotes yet — create your first one.</div>
                 ) : (
-                    <table className="w-full text-left text-sm">
+                    <table className="w-full text-left text-sm whitespace-nowrap">
                         <thead className="border-b border-slate-200 text-xs text-slate-500">
                             <tr>
                                 <th className="px-6 py-3 font-medium">Client</th>
                                 <th className="px-6 py-3 font-medium">Date</th>
                                 <th className="px-6 py-3 font-medium">Total</th>
                                 <th className="px-6 py-3 font-medium">Status</th>
+                                {canInvoice && <th className="px-6 py-3 text-right font-medium">Invoice</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
@@ -584,6 +604,12 @@ export function AdminQuotes() {
                                     <td className="px-6 py-3">
                                         <StatusBadge status={quote.status} />
                                     </td>
+                                    {canInvoice && (
+                                        // The row opens the quote; the link inside it must not.
+                                        <td className="px-6 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+                                            <QuoteInvoiceLink quote={quote} />
+                                        </td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>

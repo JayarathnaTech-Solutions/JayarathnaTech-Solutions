@@ -9,6 +9,8 @@ import {
     invoiceItemsFromQuote,
     invoiceSeal,
     invoiceStatus,
+    joinSplitInvoices,
+    oldPaymentReceipts,
     receiptSeal,
     toDay,
 } from '../../lib/invoices'
@@ -133,20 +135,102 @@ describe('findPaymentProblem', () => {
 describe('dropAbandonedInvoices', () => {
     const old = { engagementId: 'eng1', dueDate: null }
 
-    it('drops an unpaid invoice whose engagement was deleted', () => {
-        const kept = dropAbandonedInvoices([buildInvoice(old)], new Set())
+    it.each([
+        ['unpaid', buildInvoice(old)],
+        ['paid', buildInvoice({ ...old, amountPaid: 1000 })],
+    ])('drops an %s invoice whose engagement was deleted', (_case, invoice) => {
+        const kept = dropAbandonedInvoices([invoice], new Set())
 
         expect(kept).toEqual([])
     })
 
     it.each([
-        ['money that was received', buildInvoice({ ...old, amountPaid: 1000 }), new Set<string>()],
         ['an engagement that still exists', buildInvoice(old), new Set(['eng1'])],
         ['an invoice that never had one', buildInvoice(), new Set<string>()],
     ])('keeps %s', (_case, invoice, engagementIds) => {
         const kept = dropAbandonedInvoices([invoice], engagementIds)
 
         expect(kept).toEqual([invoice])
+    })
+})
+
+describe('joinSplitInvoices', () => {
+    const half = (id: string, description: string, overrides = {}) =>
+        buildInvoice({
+            id,
+            number: id.toUpperCase(),
+            engagementId: 'eng1',
+            items: [{ name: 'Booking site', description, quantity: 1, unitPrice: 22500 }],
+            total: 22500,
+            ...overrides,
+        })
+
+    it('makes one invoice with the full total out of an advance and a final payment', () => {
+        const paid = { amountPaid: 22500, paidWithoutReceipt: 22500 }
+
+        const joined = joinSplitInvoices([
+            half('bbb', 'Final payment', { ...paid, issueDate: '2026-12-03' }),
+            half('aaa', 'Advance payment', { ...paid, issueDate: '2026-12-02' }),
+        ])
+
+        expect(joined).toHaveLength(1)
+        expect(joined[0]).toMatchObject({
+            number: 'AAA',
+            issueDate: '2026-12-02',
+            items: [{ name: 'Booking site', description: '', quantity: 1, unitPrice: 45000 }],
+            total: 45000,
+            amountPaid: 45000,
+            paidWithoutReceipt: 45000,
+            partIds: ['aaa', 'bbb'],
+        })
+    })
+
+    it('is part paid while only the advance has arrived', () => {
+        const [joined] = joinSplitInvoices([half('aaa', 'Advance payment', { amountPaid: 22500 }), half('bbb', 'Final payment')])
+
+        expect(invoiceStatus(joined, TODAY)).toBe('partially_paid')
+    })
+
+    it('does not add a void half to one that still counts', () => {
+        const joined = joinSplitInvoices([
+            half('aaa', 'Advance payment'),
+            half('bbb', 'Final payment', { voidedAt: '2026-12-20T00:00:00.000Z' }),
+        ])
+
+        expect(joined.map((invoice) => invoice.total)).toEqual([22500, 22500])
+    })
+
+    it('leaves separate engagements and normal invoices alone', () => {
+        const invoices = [half('aaa', 'Advance payment'), half('ccc', 'Advance payment', { engagementId: 'eng2' }), buildInvoice()]
+
+        const joined = joinSplitInvoices(invoices)
+
+        expect(joined).toEqual(invoices)
+    })
+})
+
+describe('oldPaymentReceipts', () => {
+    // The day staff pressed "verify" could be months after the money came in.
+    it('gives an old payment a receipt dated like its invoice', () => {
+        const receipts = oldPaymentReceipts([
+            buildInvoice({ number: 'AAA', issueDate: '2026-10-26', total: 1000, amountPaid: 600, paidWithoutReceipt: 600 }),
+        ])
+
+        expect(receipts).toHaveLength(1)
+        expect(receipts[0]).toMatchObject({
+            number: 'RCT-AAA',
+            invoiceNumber: 'AAA',
+            paymentDate: '2026-10-26',
+            amount: 600,
+            balanceAfter: 400,
+            hasDocument: false,
+        })
+    })
+
+    it('makes none for an invoice paid the normal way', () => {
+        const receipts = oldPaymentReceipts([buildInvoice({ amountPaid: 1000 })])
+
+        expect(receipts).toEqual([])
     })
 })
 

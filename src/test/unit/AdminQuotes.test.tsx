@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDoc, getDoc, getDocs, updateDoc, type DocumentData, type QuerySnapshot } from 'firebase/firestore'
+import type { User } from 'firebase/auth'
+import { useAuth } from '../../admin/AuthContext'
 import { AdminQuotes } from '../../admin/pages/Quotes'
 import { exportQuotePdf } from '../../lib/quotePdf'
-import { buildBankDetails } from '../support/factories'
+import { buildBankDetails, buildStaffMember } from '../support/factories'
 import { bankDetailsSnapshot } from '../support/firestoreFakes'
+import { renderAtRoute } from '../support/render'
+import type { StaffRole } from '../../types'
+
+jest.mock('../../admin/AuthContext', () => ({
+    ...jest.requireActual<typeof import('../../admin/AuthContext')>('../../admin/AuthContext'),
+    useAuth: jest.fn(),
+}))
 
 jest.mock('firebase/firestore', () => ({
     ...jest.requireActual<typeof import('firebase/firestore')>('firebase/firestore'),
@@ -54,15 +63,21 @@ const setUpBankAccount = (bankDetails = companyBankAccount) => mockedGetDoc.mock
 
 const bankDetailsTick = () => screen.getByRole('checkbox', { name: /include bank transfer details in pdf/i })
 
+const signInAs = (role: StaffRole) =>
+    jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role }) })
+
+const renderQuotes = () => renderAtRoute(<AdminQuotes />, '/admin/quotes')
+
 describe('AdminQuotes', () => {
     beforeEach(() => {
+        signInAs('admin')
         mockedGetDoc.mockResolvedValue(bankDetailsSnapshot(null))
     })
 
     it('does not offer AI BRD & SRS generation on an accepted quote', async () => {
         listQuotes(storedQuote({ status: 'accepted', customerRequirements: 'A booking app' }))
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await openStoredQuote(user)
 
@@ -72,7 +87,7 @@ describe('AdminQuotes', () => {
 
     it('splits the payment 50/50 by default on a new quote', async () => {
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
@@ -83,7 +98,7 @@ describe('AdminQuotes', () => {
 
     it('shows only the grand total once the split is turned off', async () => {
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
         await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
@@ -97,7 +112,7 @@ describe('AdminQuotes', () => {
 
     it('saves a new quote with the full-payment decision', async () => {
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
         await user.type(screen.getByLabelText(/client name/i), 'FinCorp')
         await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
@@ -110,7 +125,7 @@ describe('AdminQuotes', () => {
     it('reopens a full-payment quote with the split turned off', async () => {
         listQuotes(storedQuote({ splitPayment: false }))
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await openStoredQuote(user)
 
@@ -121,7 +136,7 @@ describe('AdminQuotes', () => {
     it('treats a quote saved before the split option existed as split', async () => {
         listQuotes(storedQuote())
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await openStoredQuote(user)
 
@@ -131,7 +146,7 @@ describe('AdminQuotes', () => {
     it('saves the split decision when editing an existing quote', async () => {
         listQuotes(storedQuote())
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await openStoredQuote(user)
         await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
 
@@ -142,7 +157,7 @@ describe('AdminQuotes', () => {
 
     it('exports the PDF with the full-payment decision', async () => {
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
         await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
 
@@ -154,7 +169,7 @@ describe('AdminQuotes', () => {
     it('ticks bank details by default and previews the account that will print', async () => {
         setUpBankAccount()
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
@@ -165,7 +180,7 @@ describe('AdminQuotes', () => {
 
     it('disables the bank details tick until a bank account is set up in Settings', async () => {
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
@@ -177,7 +192,7 @@ describe('AdminQuotes', () => {
     it('holds the bank details tick while the bank account is loading', async () => {
         mockedGetDoc.mockReturnValue(new Promise(() => {}))
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
@@ -189,7 +204,7 @@ describe('AdminQuotes', () => {
         listQuotes(storedQuote())
         setUpBankAccount(buildBankDetails({ bankName: 'Hatton National Bank', accountNumber: '5566778899' }))
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await openStoredQuote(user)
         await screen.findByText(/hatton national bank/i)
 
@@ -206,7 +221,7 @@ describe('AdminQuotes', () => {
     it('leaves the bank account off the PDF when the tick is cleared', async () => {
         setUpBankAccount()
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
         await screen.findByText(/sampath bank/i)
         await user.click(bankDetailsTick())
@@ -219,7 +234,7 @@ describe('AdminQuotes', () => {
     it('saves the bank details choice without copying the bank account onto the quote', async () => {
         setUpBankAccount()
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
         await screen.findByText(/sampath bank/i)
         await user.type(screen.getByLabelText(/client name/i), 'FinCorp')
@@ -237,7 +252,7 @@ describe('AdminQuotes', () => {
         listQuotes(storedQuote({ includeBankDetails: false }))
         setUpBankAccount()
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await openStoredQuote(user)
 
@@ -250,10 +265,45 @@ describe('AdminQuotes', () => {
         listQuotes(storedQuote())
         setUpBankAccount()
         const user = userEvent.setup()
-        render(<AdminQuotes />)
+        renderQuotes()
 
         await openStoredQuote(user)
 
         await waitFor(() => expect(bankDetailsTick()).toBeChecked())
+    })
+
+    it('offers to turn a quote into an invoice', async () => {
+        listQuotes(storedQuote())
+
+        renderQuotes()
+
+        expect(await screen.findByRole('link', { name: 'Convert FinCorp’s quote to an invoice' })).toHaveAttribute(
+            'href',
+            '/admin/invoices?quote=quote-0',
+        )
+    })
+
+    it('links to the invoice once there is one', async () => {
+        listQuotes(storedQuote({ status: 'accepted', invoiceNumber: 'INV-000007' }))
+
+        renderQuotes()
+
+        expect(await screen.findByRole('link', { name: 'Open INV-000007' })).toHaveAttribute(
+            'href',
+            '/admin/invoices?search=INV-000007',
+        )
+    })
+
+    it.each([
+        ['a rejected quote', 'admin', 'rejected'],
+        ['an editor, who can’t open invoices', 'editor', 'accepted'],
+    ] as const)('does not offer it for %s', async (_case, role, status) => {
+        signInAs(role)
+        listQuotes(storedQuote({ status }))
+
+        renderQuotes()
+
+        await screen.findByText('FinCorp')
+        expect(screen.queryByRole('link', { name: /convert/i })).not.toBeInTheDocument()
     })
 })

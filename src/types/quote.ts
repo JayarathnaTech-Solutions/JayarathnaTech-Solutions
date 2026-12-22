@@ -26,6 +26,8 @@ export interface Quote {
   includeBankDetails: boolean
   /** Customer-facing requirements summary, optionally polished with AI from raw notes collected from the client. */
   customerRequirements?: string
+  /** Set once the quote was turned into an invoice. */
+  invoiceNumber?: string
   createdAt: string
 }
 

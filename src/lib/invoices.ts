@@ -6,6 +6,7 @@ import type {
     IInvoiceTotals,
     INewInvoice,
     InvoiceStatus,
+    IPaymentAllocation,
     IReceipt,
     ISeal,
     PaymentMethod,
@@ -97,14 +98,84 @@ export const findPaymentProblem = (invoice: IInvoice, amount: number): string | 
     return amount > balance ? `Only ${formatCurrency(balance, invoice.currency)} is still owed on this invoice.` : null
 }
 
-/**
- * Deleting an engagement used to leave its unpaid invoices behind, where they
- * looked like money still owed. Paid ones stay: that money did arrive.
- */
+/** Invoices of deleted engagements stay in the database but never count, paid or not. */
 export const dropAbandonedInvoices = (invoices: IInvoice[], engagementIds: ReadonlySet<string>) =>
-    invoices.filter(
-        (invoice) => !invoice.engagementId || engagementIds.has(invoice.engagementId) || invoice.amountPaid > 0,
-    )
+    invoices.filter((invoice) => !invoice.engagementId || engagementIds.has(invoice.engagementId))
+
+const sum = (amounts: number[]) => roundMoney(amounts.reduce((total, amount) => total + amount, 0))
+
+const earliest = (dates: string[]) => dates.reduce((first, date) => (date < first ? date : first))
+
+/** The halves of one old engagement as a single invoice for the full amount. */
+export const joinInvoiceParts = (parts: IInvoice[]): IInvoice => {
+    if (parts.length === 1) return parts[0]
+
+    // "Advance payment" sorts before "Final payment".
+    const sorted = [...parts].sort((a, b) => a.items[0].description.localeCompare(b.items[0].description))
+    const [first] = sorted
+    const total = sum(sorted.map((part) => part.total))
+
+    return {
+        ...first,
+        issueDate: earliest(sorted.map((part) => part.issueDate)),
+        createdAt: earliest(sorted.map((part) => part.createdAt)),
+        items: [{ name: first.items[0].name, description: '', quantity: 1, unitPrice: total }],
+        total,
+        amountPaid: sum(sorted.map((part) => part.amountPaid)),
+        paidWithoutReceipt: sum(sorted.map((part) => part.paidWithoutReceipt)),
+        partIds: sorted.flatMap((part) => part.partIds),
+    }
+}
+
+/**
+ * The old engagements feature billed every project as two invoices, half each.
+ * Void halves are joined separately, so they never add to one that counts.
+ */
+export const joinSplitInvoices = (invoices: IInvoice[]): IInvoice[] => {
+    const groups = new Map<string, IInvoice[]>()
+    invoices.forEach((invoice) => {
+        const key = invoice.engagementId ? `${invoice.engagementId}/${invoice.voidedAt ? 'void' : 'open'}` : invoice.id
+        groups.set(key, [...(groups.get(key) ?? []), invoice])
+    })
+
+    return [...groups.values()].map(joinInvoiceParts)
+}
+
+/**
+ * Old payments were saved without a receipt. This lists them beside the real
+ * ones, dated like their invoice: the only other date is when staff pressed
+ * "verify", which could be months after the money arrived.
+ */
+export const oldPaymentReceipts = (invoices: IInvoice[]): IReceipt[] =>
+    invoices
+        .filter((invoice) => invoice.paidWithoutReceipt > 0)
+        .map((invoice) => ({
+            id: `old-${invoice.id}`,
+            number: `RCT-${invoice.number}`,
+            invoiceId: invoice.id,
+            invoiceNumber: invoice.number,
+            invoiceTotal: invoice.total,
+            balanceAfter: roundMoney(invoice.total - invoice.paidWithoutReceipt),
+            receivedFrom: invoice.billTo,
+            paymentDate: invoice.issueDate,
+            method: 'bank_transfer',
+            amount: invoice.paidWithoutReceipt,
+            currency: invoice.currency,
+            createdAt: invoice.createdAt,
+            allocations: [],
+            hasDocument: false,
+        }))
+
+/** Fills the oldest unpaid part first. Normal invoices have one part. */
+export const allocatePayment = (parts: IInvoice[], amount: number): IPaymentAllocation[] => {
+    let left = amount
+
+    return parts.flatMap((part) => {
+        const share = roundMoney(Math.min(left, invoiceBalance(part)))
+        left = roundMoney(left - share)
+        return share > 0 ? [{ invoiceId: part.id, amount: share }] : []
+    })
+}
 
 export const invoiceItemsFromQuote = (quote: Quote): IInvoiceItem[] =>
     applyMarkup(quote.lineItems, quote.bufferPercent, quote.profitPercent).map((item) => ({

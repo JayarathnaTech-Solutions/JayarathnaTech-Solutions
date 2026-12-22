@@ -80,17 +80,10 @@ export const quotedAmounts = (quotes: Quote[], currency: Currency): IDatedAmount
 const noonOf = (day: string) => `${day}T12:00:00`
 
 /** Money that arrived, dated by the day it was paid. */
-export const receivedAmounts = ({ invoices, receipts }: IBilling, currency: Currency): IDatedAmount[] => [
-    ...receipts
+export const receivedAmounts = ({ receipts }: IBilling, currency: Currency): IDatedAmount[] =>
+    receipts
         .filter((receipt) => receipt.currency === currency && !receipt.voidedAt)
-        .map((receipt) => ({ date: noonOf(receipt.paymentDate), amount: receipt.amount })),
-    // Old engagement invoices were confirmed paid without a receipt.
-    ...invoices.flatMap((invoice) =>
-        invoice.currency === currency && invoice.paidOn
-            ? [{ date: noonOf(invoice.paidOn), amount: invoice.amountPaid }]
-            : [],
-    ),
-]
+        .map((receipt) => ({ date: noonOf(receipt.paymentDate), amount: receipt.amount }))
 
 export const buildSalesTrend = ({
     quotes,

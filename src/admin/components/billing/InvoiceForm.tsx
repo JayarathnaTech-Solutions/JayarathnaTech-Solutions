@@ -6,16 +6,31 @@ import { formatMoney } from '../../../lib/dashboardMetrics'
 import { adminIconButtonClass, adminLabelClass, inputClass } from '../../../lib/ui'
 import { useInvoiceSources } from '../../../lib/useInvoiceSources'
 import { ContactFields } from './ContactFields'
+import { BillingLoading } from './BillingTable'
 import { FormFooter, SelectInput, TextArea, TextInput } from './FormParts'
 import { useSaving } from './useSaving'
-import type { Currency, IBillingContact, IInvoice, IInvoiceItem, INewInvoice } from '../../../types'
+import type {
+    Currency,
+    IBillingContact,
+    IInvoice,
+    IInvoiceItem,
+    IInvoiceSources,
+    INewInvoice,
+    Quote,
+} from '../../../types'
 
 interface InvoiceFormProps {
     /** An existing invoice to copy; the copy gets its own number and today's date. */
     copyOf: IInvoice | null
+    /** A quote to fill the form in from right away. */
+    startQuoteId: string | null
     staffEmail: string
     onSaved: (number: string) => void
     onCancel: () => void
+}
+
+interface InvoiceFieldsProps extends InvoiceFormProps {
+    sources: IInvoiceSources
 }
 
 interface ItemsEditorProps {
@@ -28,7 +43,13 @@ const PAYMENT_DAYS = 14
 const emptyItem: IInvoiceItem = { name: '', description: '', quantity: 1, unitPrice: 0 }
 const emptyContact: IBillingContact = { name: '', company: '', phone: '', email: '', address: '' }
 
-const startInvoice = (copyOf: IInvoice | null): INewInvoice => {
+const quoteFields = (quote: Quote) => ({
+    billTo: { ...emptyContact, name: quote.clientName, email: quote.clientEmail },
+    items: invoiceItemsFromQuote(quote),
+    currency: quote.currency,
+})
+
+const startInvoice = (copyOf: IInvoice | null, quote: Quote | undefined): INewInvoice => {
     const today = toDay(new Date())
 
     return {
@@ -39,6 +60,7 @@ const startInvoice = (copyOf: IInvoice | null): INewInvoice => {
         currency: copyOf?.currency ?? 'LKR',
         taxPercent: copyOf?.taxPercent ?? 0,
         notes: copyOf?.notes ?? '',
+        ...(quote && quoteFields(quote)),
     }
 }
 
@@ -111,11 +133,12 @@ const ItemsEditor = ({ items, onChange }: ItemsEditorProps) => {
     )
 }
 
-export const InvoiceForm = ({ copyOf, staffEmail, onSaved, onCancel }: InvoiceFormProps) => {
-    const { customers, quotes } = useInvoiceSources()
-    const [invoice, setInvoice] = useState(() => startInvoice(copyOf))
+const InvoiceFields = ({ sources, copyOf, startQuoteId, staffEmail, onSaved, onCancel }: InvoiceFieldsProps) => {
+    const { customers, quotes } = sources
+    const startQuote = quotes.find((quote) => quote.id === startQuoteId)
+    const [invoice, setInvoice] = useState(() => startInvoice(copyOf, startQuote))
     const [customerId, setCustomerId] = useState('')
-    const [quoteId, setQuoteId] = useState('')
+    const [quoteId, setQuoteId] = useState(startQuote?.id ?? '')
     const { saving, problem, setProblem, save } = useSaving()
 
     const change = (changes: Partial<INewInvoice>) => setInvoice((current) => ({ ...current, ...changes }))
@@ -133,13 +156,7 @@ export const InvoiceForm = ({ copyOf, staffEmail, onSaved, onCancel }: InvoiceFo
     const fillFromQuote = (id: string) => {
         setQuoteId(id)
         const quote = quotes.find((option) => option.id === id)
-        if (!quote) return
-
-        change({
-            billTo: { ...emptyContact, name: quote.clientName, email: quote.clientEmail },
-            items: invoiceItemsFromQuote(quote),
-            currency: quote.currency,
-        })
+        if (quote) change(quoteFields(quote))
     }
 
     const handleSubmit = (event: FormEvent) => {
@@ -149,7 +166,7 @@ export const InvoiceForm = ({ copyOf, staffEmail, onSaved, onCancel }: InvoiceFo
             setProblem(found)
             return
         }
-        void save(async () => onSaved(await issueInvoice(invoice, staffEmail)))
+        void save(async () => onSaved(await issueInvoice(invoice, staffEmail, quoteId || undefined)))
     }
 
     return (
@@ -254,4 +271,12 @@ export const InvoiceForm = ({ copyOf, staffEmail, onSaved, onCancel }: InvoiceFo
             <FormFooter problem={problem} saving={saving} submitLabel="Issue invoice" onCancel={onCancel} />
         </form>
     )
+}
+
+export const InvoiceForm = (props: InvoiceFormProps) => {
+    const sources = useInvoiceSources()
+
+    // The form starts from the quote's details, so it has to be there first.
+    if (props.startQuoteId && sources.isLoading) return <BillingLoading />
+    return <InvoiceFields {...props} sources={sources} />
 }

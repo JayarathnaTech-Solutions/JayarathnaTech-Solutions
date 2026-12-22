@@ -40,10 +40,8 @@ this file only tracks scope and progress.
   capture them.
 - **Quotes**: internal admin tool only, exported as PDF (no public shareable quote link).
 - **Contact form**: submits via Web3Forms (external form-to-email API, access key in
-  `VITE_WEB3FORMS_ACCESS_KEY`) for email delivery, and — on a successful Web3Forms
-  submission — also writes the same message to Firestore `contactMessages` (client-side,
-  best-effort; a Firestore write failure doesn't affect the user-facing success state)
-  so it shows up in the admin inbox (Section 13).
+  `VITE_WEB3FORMS_ACCESS_KEY`) and is only emailed. The chat's contact details go the
+  same way. Nothing is stored in Firestore since the admin inbox was removed (Section 13).
 - **Testing**: automated tests are required for v1 (not just manual click-through).
 - **Customer engagements**: a customer's paid project ("engagement") is a *separate*
   Firestore collection (`engagements`) from the public-portfolio `projects`
@@ -295,6 +293,7 @@ this file only tracks scope and progress.
       `brdContent`/`srsContent`/diagram fields; the mapper ignores them
 
 ## 13. Admin — Contact Messages Inbox
+Removed: enquiries are emailed instead (Section 22).
 - [x] List of submitted messages, newest first
 - [x] Mark as read/unread
 - [x] Basic filtering/search (optional)
@@ -454,6 +453,11 @@ Replaces engagements and the customer portal (section 18).
 - [x] Full and part payments, each with its own numbered receipt
 - [x] Void invoices and receipts with a reason; nothing is edited or deleted
 - [x] Invoice and receipt PDFs with a status seal; sales report on screen and as a PDF
-- [x] Dashboard figures from invoices and receipts, without unpaid invoices of deleted engagements
+- [x] Dashboard figures from invoices and receipts, without invoices of deleted engagements
 - [x] Customers are contact records; engagements, chat and customer login removed
-- [ ] Deploy the new Firestore rules together with the site
+- [x] Deploy the new Firestore rules together with the site
+- [x] Old split payments shown as one invoice for the full amount; their payments listed as receipts
+- [x] Invoices opens on unpaid ones, paid ones are under Receipts
+- [x] Convert a quote to an invoice
+- [x] Remove the Messages page; chat contact details are emailed like the contact form
+- [ ] After the site is live, deploy the rules that close `contactMessages`
