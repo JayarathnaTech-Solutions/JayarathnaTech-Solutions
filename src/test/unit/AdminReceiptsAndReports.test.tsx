@@ -38,6 +38,17 @@ describe('AdminReceipts', () => {
         expect(row).toHaveTextContent('Rs. 1,000')
     })
 
+    it('lists an old payment that never had a receipt, without offering to void it', async () => {
+        jest.mocked(loadBilling).mockResolvedValue({
+            invoices: [],
+            receipts: [buildReceipt({ number: 'RCT-SIWKRV', hasDocument: false })],
+        })
+
+        renderAtRoute(<AdminReceipts />, '/admin/receipts')
+
+        expect(await screen.findByRole('button', { name: 'Void RCT-SIWKRV' })).toBeDisabled()
+    })
+
     it('voids a receipt with a reason', async () => {
         const user = userEvent.setup()
         jest.mocked(loadBilling).mockResolvedValue({ invoices: [], receipts: [buildReceipt()] })

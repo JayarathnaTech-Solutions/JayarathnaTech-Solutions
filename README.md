@@ -12,13 +12,12 @@ development agency. One React app, route-segmented into a public site and a guar
 
 ## Admin dashboard (`/admin`, Google sign-in, invite-only)
 
-- **Dashboard** — pending testimonials, open quotes, unread messages, and project counts
+- **Dashboard** — pending testimonials, open quotes, payments, and project counts
   at a glance
 - **Projects** — manage the portfolio shown on the public Projects page, with Cloudinary
   cover-image uploads
 - **Testimonials** — approve, reject, or re-approve submissions, and generate invite links
 - **Quotes** — build client quotes with line items, margin/profit buffers, and PDF export
-- **Inbox** — contact form submissions from the public site
 - **Invoices, Receipts, Reports** — issue numbered invoices, record full or part payments,
   void mistakes, and export PDFs and a sales report (admin-only)
 - **Customers** — contact details used to fill in invoices (admin-only)
@@ -35,7 +34,7 @@ development agency. One React app, route-segmented into a public site and a guar
   rules
 - **Cloudinary** — unsigned client-side image uploads (no Firebase Storage, which requires
   the paid Blaze plan)
-- **Web3Forms** — contact form delivery
+- **Web3Forms** — contact form and chat enquiry delivery
 - **Jest + React Testing Library + `@firebase/rules-unit-testing`** for tests
 - **Vercel** for hosting
 

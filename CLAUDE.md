@@ -13,7 +13,7 @@ route trees in `src/App.tsx`:
 - **Admin dashboard** (`/admin/*`, Google sign-in, invite-only staff): Dashboard,
   Projects, Companies, Testimonials, Accounts (Quotes with AI requirement refinement,
   optional 50/50 split and bank details on the PDF; Invoices; Receipts; Reports),
-  Customers (contact records, no login), Agreements, Inbox, Staff, Settings (the one
+  Customers (contact records, no login), Agreements, Staff, Settings (the one
   company bank account).
 
 There is no customer login. The old engagements feature and `/portal` were removed; see
@@ -87,7 +87,8 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
   the offline blog generator script
 - **@react-pdf/renderer** — quote, invoice, and agreement PDFs (`src/lib/*Pdf.tsx`)
 - **react-markdown** + `remark-gfm` — blog posts and chat replies
-- **Web3Forms** — contact form email delivery; **GA4** analytics
+- **Web3Forms** — emails the contact form and the chat's contact details
+  (`src/lib/contactEmail.ts`). Enquiries are only emailed, never stored; **GA4** analytics
 - **Jest 30** (babel-jest) + **React Testing Library** + `@firebase/rules-unit-testing`
 
 ## Commands
@@ -198,17 +199,25 @@ Dark surfaces, one amber accent, borders instead of shadows, General Sans. Colou
 - Void documents never count in totals or the sales report. The report is before tax and
   never mixes currencies.
 - The PDFs' status seal is `src/lib/pdfSeal.tsx`, drawn under the text.
+- Invoices opens on unpaid ones; a paid invoice is found under Receipts or its own tab.
+- A quote's "Convert to invoice" opens `/admin/invoices?quote=<id>`. Issuing it sets the
+  quote to accepted with its `invoiceNumber`, so it isn't offered again.
 - **Old engagement invoices** live in the same `invoices` collection with a different shape
-  (`engagementId`, `status`, `amount`); `invoiceFromDoc` converts them. Unpaid ones whose
-  engagement was deleted are dropped by `dropAbandonedInvoices`; that check is the only
-  reason `engagements` is still readable.
+  (`engagementId`, `status`, `amount`), two halves per project. The docs can't be rewritten,
+  so `loadBilling` fixes them on read:
+  - `joinSplitInvoices` shows both halves as one invoice. `partIds` holds the real doc ids;
+    pay and void through those, never `id`
+  - `oldPaymentReceipts` lists their payments as receipts, dated like the invoice (not
+    `verifiedAt`, the day staff confirmed). `hasDocument: false` means there is no doc to void
+  - `dropAbandonedInvoices` leaves out every invoice of a deleted engagement, paid or not.
+    That and the project title are why `engagements` is still readable
 
 ## Roles and access
 
 `StaffRole` = `admin | editor | developer | hr | qa | intern | uiux`.
 
 - `admin` — everything, including Invoices, Receipts, Reports, Staff, Customers, Settings
-- `editor` — Dashboard, Projects, Companies, Testimonials, Quotes, Agreements, Messages;
+- `editor` — Dashboard, Projects, Companies, Testimonials, Quotes, Agreements;
   none of the admin-only pages above
 - `developer` / `qa` / `intern` / `uiux` — no pages; `AdminLayout` tells them so
 - `hr` — Staff page only, plus `staffRecords` (personal info/NIC images), never for
@@ -318,12 +327,13 @@ incomplete.
   (`no-restricted-syntax`) or import direction (`no-restricted-imports`).
 - **TypeScript `strict` is off** in `tsconfig.app.json`, `tsconfig.node.json` and
   `api/tsconfig.json`.
-- **Data access in components**: several admin pages, `ChatWidget.tsx` and
-  `Contact.tsx` (Web3Forms) query Firestore or call `fetch` inline instead of through `src/lib` hooks/functions.
+- **Data access in components**: several admin pages and `ChatWidget.tsx` query Firestore or
+  call `fetch` inline instead of through `src/lib` hooks/functions.
 - **Swallowed errors**: `useFirestoreCollection` turns any read failure into an empty
   list, so Customers and the invoice form's pickers look empty when a read fails.
 - **Test infrastructure**: `restoreMocks` not set in `jest.config.js` (`clearMocks` is); the
   render helper doesn't provide auth contexts yet; most pages have no tests.
-- **Leftover data**: old `engagements`, their chat and the customers' email/password Auth
-  accounts are still in the Firebase project, unused.
+- **Leftover data**: old `engagements`, their chat, the customers' email/password Auth
+  accounts and `contactMessages` (from the removed Messages page, closed to everyone by the
+  rules) are still in the Firebase project, unused.
 - **Deferred features**: sending invoices by email.

@@ -4,7 +4,7 @@ import { customerFromDoc, quoteFromDoc } from './firestore'
 import { useFirestoreCollection } from './useFirestoreCollection'
 import type { IInvoiceSources } from '../types'
 
-/** Customers and live quotes an invoice can be filled in from. */
+/** Customers and not yet invoiced quotes an invoice can be filled in from. */
 export const useInvoiceSources = (): IInvoiceSources => {
     const { data: customers } = useFirestoreCollection(
         () => query(collection(db, 'customers'), orderBy('createdAt', 'desc')),
@@ -17,6 +17,7 @@ export const useInvoiceSources = (): IInvoiceSources => {
 
     return {
         customers: customers ?? [],
-        quotes: (quotes ?? []).filter((quote) => quote.status === 'sent' || quote.status === 'accepted'),
+        quotes: (quotes ?? []).filter((quote) => quote.status !== 'rejected' && !quote.invoiceNumber),
+        isLoading: customers === null || quotes === null,
     }
 }

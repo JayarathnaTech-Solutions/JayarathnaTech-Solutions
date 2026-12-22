@@ -2,11 +2,15 @@ import { collection, doc, getDocs, runTransaction, serverTimestamp, type Transac
 import { db } from '../firebase/config'
 import { customerFromDoc, invoiceFromDoc, receiptFromDoc } from './firestore'
 import {
+    allocatePayment,
     calcInvoiceTotals,
     dropAbandonedInvoices,
     findPaymentProblem,
     formatDocumentNumber,
     invoiceBalance,
+    joinInvoiceParts,
+    joinSplitInvoices,
+    oldPaymentReceipts,
     roundMoney,
 } from './invoices'
 import type { Customer, IBilling, IInvoice, INewInvoice, INewPayment } from '../types'
@@ -33,14 +37,17 @@ const readInvoice = async (transaction: Transaction, invoiceId: string) => {
     return { ref, invoice: invoiceFromDoc(snapshot) }
 }
 
+const readParts = (transaction: Transaction, partIds: string[]) =>
+    Promise.all(partIds.map((id) => readInvoice(transaction, id)))
+
 const voidMark = (reason: string, staffEmail: string) => ({
     voidedAt: serverTimestamp(),
     voidedBy: staffEmail,
     voidReason: reason,
 })
 
-/** Saves the invoice under the next number and returns that number. */
-export const issueInvoice = (invoice: INewInvoice, staffEmail: string): Promise<string> =>
+/** Saves the invoice under the next number and returns that number. A quote it came from is marked as invoiced. */
+export const issueInvoice = (invoice: INewInvoice, staffEmail: string, quoteId?: string): Promise<string> =>
     runTransaction(db, async (transaction) => {
         const { number, save } = await takeNextNumber(transaction, 'invoices', 'INV')
 
@@ -53,28 +60,39 @@ export const issueInvoice = (invoice: INewInvoice, staffEmail: string): Promise<
             createdBy: staffEmail,
             createdAt: serverTimestamp(),
         })
+        if (quoteId) transaction.update(doc(db, 'quotes', quoteId), { status: 'accepted', invoiceNumber: number })
         return number
     })
 
 /** Takes a full or part payment: writes a receipt and lowers the invoice's balance together. */
 export const recordPayment = (
-    { id: invoiceId, billTo }: Pick<IInvoice, 'id' | 'billTo'>,
+    { partIds, billTo }: Pick<IInvoice, 'partIds' | 'billTo'>,
     payment: INewPayment,
     staffEmail: string,
 ): Promise<string> =>
     runTransaction(db, async (transaction) => {
         // Read again even though the caller has it: the balance may have moved.
-        const { ref, invoice } = await readInvoice(transaction, invoiceId)
+        const parts = await readParts(transaction, partIds)
+        const invoice = joinInvoiceParts(parts.map((part) => part.invoice))
         const problem = findPaymentProblem(invoice, payment.amount)
         if (problem) throw new BillingError(problem)
         const { number, save } = await takeNextNumber(transaction, 'receipts', 'RCT')
+        const allocations = allocatePayment(
+            parts.map((part) => part.invoice),
+            payment.amount,
+        )
 
         save()
-        transaction.update(ref, { amountPaid: roundMoney(invoice.amountPaid + payment.amount) })
+        allocations.forEach((allocation) => {
+            const part = parts.find(({ invoice: { id } }) => id === allocation.invoiceId)
+            if (part) transaction.update(part.ref, { amountPaid: roundMoney(part.invoice.amountPaid + allocation.amount) })
+        })
         transaction.set(doc(db, 'receipts', number), {
             ...payment,
             number,
-            invoiceId,
+            // The rules check that this invoice's paid amount went up.
+            invoiceId: allocations[0].invoiceId,
+            allocations,
             invoiceNumber: invoice.number,
             invoiceTotal: invoice.total,
             balanceAfter: roundMoney(invoiceBalance(invoice) - payment.amount),
@@ -86,14 +104,18 @@ export const recordPayment = (
         return number
     })
 
-export const voidInvoice = (invoiceId: string, reason: string, staffEmail: string): Promise<void> =>
+export const voidInvoice = (
+    { partIds }: Pick<IInvoice, 'partIds'>,
+    reason: string,
+    staffEmail: string,
+): Promise<void> =>
     runTransaction(db, async (transaction) => {
-        const { ref, invoice } = await readInvoice(transaction, invoiceId)
+        const parts = await readParts(transaction, partIds)
+        const invoice = joinInvoiceParts(parts.map((part) => part.invoice))
         if (invoice.voidedAt) throw new BillingError('This invoice is already void.')
-        // Old engagement invoices were marked paid without a receipt.
-        if (invoice.amountPaid > 0 && !invoice.paidOn) throw new BillingError('Void this invoice’s receipts first.')
+        if (invoice.amountPaid > invoice.paidWithoutReceipt) throw new BillingError('Void this invoice’s receipts first.')
 
-        transaction.update(ref, { ...voidMark(reason, staffEmail), amountPaid: 0 })
+        parts.forEach(({ ref }) => transaction.update(ref, { ...voidMark(reason, staffEmail), amountPaid: 0 }))
     })
 
 /** Voids the receipt and puts its amount back on the invoice's balance. */
@@ -104,39 +126,54 @@ export const voidReceipt = (receiptId: string, reason: string, staffEmail: strin
         if (!snapshot.exists()) throw new BillingError('This receipt no longer exists.')
         const receipt = receiptFromDoc(snapshot)
         if (receipt.voidedAt) throw new BillingError('This receipt is already void.')
-        const { ref, invoice } = await readInvoice(transaction, receipt.invoiceId)
+        const parts = await readParts(
+            transaction,
+            receipt.allocations.map((allocation) => allocation.invoiceId),
+        )
 
         transaction.update(receiptRef, voidMark(reason, staffEmail))
-        transaction.update(ref, { amountPaid: roundMoney(invoice.amountPaid - receipt.amount) })
+        parts.forEach(({ ref, invoice }, index) =>
+            transaction.update(ref, { amountPaid: roundMoney(invoice.amountPaid - receipt.allocations[index].amount) }),
+        )
     })
 
-const withCustomerName = (invoice: IInvoice, customers: ReadonlyMap<string, Customer>): IInvoice => {
-    const customer = invoice.customerId && customers.get(invoice.customerId)
-    if (!customer) return invoice
+// Old engagement invoices hold only ids for who they were for and what.
+const withNames = (invoice: IInvoice, customers: ReadonlyMap<string, Customer>, titles: ReadonlyMap<string, string>) => {
+    if (!invoice.engagementId) return invoice
 
-    const { name, company, phone, email, address } = customer
-    return { ...invoice, billTo: { name, company, phone, email, address } }
+    const { name, company, phone, email, address } = customers.get(invoice.customerId ?? '') ?? invoice.billTo
+    const title = titles.get(invoice.engagementId)
+    return {
+        ...invoice,
+        billTo: { name, company, phone, email, address },
+        items: title ? invoice.items.map((item) => ({ ...item, name: title })) : invoice.items,
+    }
 }
 
 /** Every invoice and receipt, newest first. Admin only: the rules refuse everyone else. */
 export const loadBilling = async (): Promise<IBilling> => {
-    const [invoices, receipts, engagements, customers] = await Promise.all([
+    const [invoiceDocs, receiptDocs, engagements, customers] = await Promise.all([
         getDocs(collection(db, 'invoices')),
         getDocs(collection(db, 'receipts')),
         getDocs(collection(db, 'engagements')),
         getDocs(collection(db, 'customers')),
     ])
     const customersById = new Map(customers.docs.map((customer) => [customer.id, customerFromDoc(customer)]))
+    const titles = new Map(engagements.docs.map((engagement) => [engagement.id, engagement.data().title as string]))
     const newestFirst = <T extends { createdAt: string }>(items: T[]) =>
-        items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+    const invoices = joinSplitInvoices(
+        dropAbandonedInvoices(
+            invoiceDocs.docs.map((invoice) => withNames(invoiceFromDoc(invoice), customersById, titles)),
+            new Set(titles.keys()),
+        ),
+    )
+    const shownIds = new Set(invoices.flatMap((invoice) => invoice.partIds))
+    const receipts = receiptDocs.docs.map(receiptFromDoc).filter((receipt) => shownIds.has(receipt.invoiceId))
 
     return {
-        invoices: newestFirst(
-            dropAbandonedInvoices(
-                invoices.docs.map((invoice) => withCustomerName(invoiceFromDoc(invoice), customersById)),
-                new Set(engagements.docs.map((engagement) => engagement.id)),
-            ),
-        ),
-        receipts: newestFirst(receipts.docs.map((receipt) => receiptFromDoc(receipt))),
+        invoices: newestFirst(invoices),
+        receipts: newestFirst([...receipts, ...oldPaymentReceipts(invoices)]),
     }
 }

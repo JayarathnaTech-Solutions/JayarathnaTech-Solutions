@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Ban, Download } from 'lucide-react'
 import { voidReceipt } from '../../lib/billing'
 import { exportReceiptPdf } from '../../lib/billingPdf'
@@ -27,7 +28,14 @@ const columns = [
 const ReceiptRow = ({ receipt, onVoid }: { receipt: IReceipt; onVoid: () => void }) => (
     <BillingRow>
         <td className={`${cellClass} font-medium whitespace-nowrap text-white`}>{receipt.number}</td>
-        <td className={`${cellClass} whitespace-nowrap`}>{receipt.invoiceNumber}</td>
+        <td className={`${cellClass} whitespace-nowrap`}>
+            <Link
+                to={`/admin/invoices?search=${receipt.invoiceNumber}`}
+                className="text-admin-accent transition-colors duration-200 hover:text-admin-accent-light"
+            >
+                {receipt.invoiceNumber}
+            </Link>
+        </td>
         <td className={`${cellClass} max-w-52 truncate text-white`}>{receipt.receivedFrom.name || 'Unknown customer'}</td>
         <td className={`${cellClass} whitespace-nowrap`}>{formatDay(receipt.paymentDate)}</td>
         <td className={`${cellClass} whitespace-nowrap`}>{paymentMethodLabels[receipt.method]}</td>
@@ -50,8 +58,9 @@ const ReceiptRow = ({ receipt, onVoid }: { receipt: IReceipt; onVoid: () => void
             <button
                 type="button"
                 aria-label={`Void ${receipt.number}`}
-                title="Void"
-                disabled={receipt.voidedAt !== undefined}
+                // An old payment has no receipt of its own to void, only its invoice.
+                title={receipt.hasDocument ? 'Void' : 'Open the invoice to void this old payment'}
+                disabled={receipt.voidedAt !== undefined || !receipt.hasDocument}
                 onClick={onVoid}
                 className={adminIconButtonClass}
             >
@@ -70,7 +79,7 @@ export const AdminReceipts = () => {
         <div className="space-y-4">
             <div>
                 <h1 className="text-2xl font-semibold text-white">Receipts</h1>
-                <p className="mt-1 text-sm text-admin-body">A receipt is made when you record a payment on an invoice.</p>
+                <p className="mt-1 text-sm text-admin-body">Every payment you have received. Recording a payment on an invoice adds one here.</p>
             </div>
 
             {error && <BillingError />}

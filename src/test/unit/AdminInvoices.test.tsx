@@ -33,7 +33,7 @@ const overdue = buildInvoice({ id: 'INV-000002', number: 'INV-000002', dueDate: 
 const paid = buildInvoice({ id: 'INV-000003', number: 'INV-000003', amountPaid: 1000 })
 const voided = buildInvoice({ id: 'INV-000004', number: 'INV-000004', voidedAt: '2026-12-01T00:00:00.000Z' })
 
-const renderInvoices = (route = '/admin/invoices') => renderAtRoute(<AdminInvoices />, route)
+const renderInvoices = (route = '/admin/invoices?status=all') => renderAtRoute(<AdminInvoices />, route)
 
 const shownNumbers = async () => {
     const table = await screen.findByRole('table', { name: 'Invoices' })
@@ -47,7 +47,7 @@ describe('AdminInvoices', () => {
     beforeEach(() => {
         jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role: 'admin', email: STAFF_EMAIL }) })
         jest.mocked(loadBilling).mockResolvedValue({ invoices: [due, overdue, paid, voided], receipts: [] })
-        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [] })
+        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [], isLoading: false })
     })
 
     it('adds up what is still owed, without paid and void invoices', async () => {
@@ -67,6 +67,18 @@ describe('AdminInvoices', () => {
         expect(await shownNumbers()).toEqual(expected)
     })
 
+    it('opens on what is still owed, because paid invoices are under Receipts', async () => {
+        renderInvoices('/admin/invoices')
+
+        expect(await shownNumbers()).toEqual(['INV-000001', 'INV-000002'])
+    })
+
+    it('finds a paid invoice from a link to its number', async () => {
+        renderInvoices('/admin/invoices?search=INV-000003')
+
+        expect(await shownNumbers()).toEqual(['INV-000003'])
+    })
+
     it('finds an invoice by customer', async () => {
         const user = userEvent.setup()
         renderInvoices()
@@ -80,7 +92,7 @@ describe('AdminInvoices', () => {
     it('issues an invoice filled in from a quote', async () => {
         const user = userEvent.setup()
         jest.mocked(issueInvoice).mockResolvedValue('INV-000005')
-        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [buildQuote({ profitPercent: 10 })] })
+        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [buildQuote({ profitPercent: 10 })], isLoading: false })
         renderInvoices()
         await user.click(await screen.findByRole('button', { name: 'New invoice' }))
         await user.selectOptions(screen.getByLabelText('Fill in from a quote'), 'quote1')
@@ -96,7 +108,25 @@ describe('AdminInvoices', () => {
                 dueDate: addDays(TODAY, 14),
             }),
             STAFF_EMAIL,
+            'quote1',
         )
+    })
+
+    it('starts from the quote it was opened for', () => {
+        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [buildQuote()], isLoading: false })
+
+        renderInvoices('/admin/invoices?quote=quote1')
+
+        expect(screen.getByLabelText('Name')).toHaveValue('Test Client')
+        expect(screen.getByLabelText('Unit price')).toHaveValue(1000)
+    })
+
+    it('waits for the quote before showing the form', () => {
+        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [], isLoading: true })
+
+        renderInvoices('/admin/invoices?quote=quote1')
+
+        expect(screen.queryByRole('button', { name: 'Issue invoice' })).not.toBeInTheDocument()
     })
 
     it('fills in the customer’s details', async () => {
@@ -104,6 +134,7 @@ describe('AdminInvoices', () => {
         jest.mocked(useInvoiceSources).mockReturnValue({
             customers: [buildCustomer({ name: 'Ruwan', phone: '0770000000' })],
             quotes: [],
+            isLoading: false,
         })
         renderInvoices()
         await user.click(await screen.findByRole('button', { name: 'New invoice' }))
@@ -142,7 +173,7 @@ describe('AdminInvoices', () => {
 
         await user.click(screen.getByRole('button', { name: 'Save payment' }))
 
-        expect(await screen.findByText('Payment saved. The receipt is RCT-000001.')).toBeInTheDocument()
+        expect(await screen.findByText('Payment saved. The receipt is RCT-000001, under Receipts.')).toBeInTheDocument()
         expect(recordPayment).toHaveBeenCalledWith(
             due,
             { amount: 400, paymentDate: TODAY, method: 'bank_transfer' },

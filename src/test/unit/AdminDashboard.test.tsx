@@ -102,14 +102,21 @@ describe('Dashboard', () => {
         )
     })
 
-    it('leaves out unpaid invoices of deleted engagements', async () => {
+    it('leaves deleted engagements out of the money received', async () => {
         signInAs('admin')
-        const abandoned = { id: 'old111', engagementId: 'gone', customerId: 'c', type: 'advance', amount: 900, currency: 'LKR', status: 'pending', createdAt: today() }
-        storeCollections({ invoices: [abandoned] })
+        const old = { customerId: 'c', type: 'advance', amount: 900, currency: 'LKR', status: 'verified', createdAt: today() }
+        const invoices = [
+            { ...old, id: 'aaa111', engagementId: 'gone' },
+            { ...old, id: 'bbb222', engagementId: 'kept', amount: 700 },
+        ]
+        storeCollections({
+            engagements: [{ id: 'kept' }],
+            invoices,
+        })
 
         renderDashboard()
 
-        expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
+        expect(await metric('Received this month')).toHaveTextContent('Rs. 700')
     })
 
     // Asking for a refused collection rejects the whole load and blanks the page.

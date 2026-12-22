@@ -16,9 +16,9 @@ import { StatusPill } from '../components/billing/StatusPill'
 import { VoidForm } from '../components/billing/VoidForm'
 import type { IInvoice, InvoiceStatus } from '../../types'
 
-type Filter = 'all' | 'due' | 'overdue' | 'paid' | 'void'
+type Filter = 'due' | 'overdue' | 'paid' | 'void' | 'all'
 
-type Panel = { kind: 'new'; copyOf: IInvoice | null } | { kind: 'pay' | 'void'; invoice: IInvoice }
+type Panel = { kind: 'new'; copyOf: IInvoice | null; quoteId: string | null } | { kind: 'pay' | 'void'; invoice: IInvoice }
 
 interface InvoiceRowProps {
     invoice: IInvoice
@@ -28,13 +28,14 @@ interface InvoiceRowProps {
 
 const UNPAID: InvoiceStatus[] = ['due', 'partially_paid', 'overdue']
 
-// "Due" is everything still owed, so an overdue invoice is under both.
+// The page opens on what is still owed. A paid invoice is done, so it is listed
+// under Receipts; its tab here is for voiding or copying it.
 const filters: { value: Filter; label: string; statuses: InvoiceStatus[] }[] = [
-    { value: 'all', label: 'All', statuses: [...UNPAID, 'paid', 'void'] },
-    { value: 'due', label: 'Due', statuses: UNPAID },
+    { value: 'due', label: 'Unpaid', statuses: UNPAID },
     { value: 'overdue', label: 'Overdue', statuses: ['overdue'] },
     { value: 'paid', label: 'Paid', statuses: ['paid'] },
     { value: 'void', label: 'Void', statuses: ['void'] },
+    { value: 'all', label: 'All', statuses: [...UNPAID, 'paid', 'void'] },
 ]
 
 const columns = [
@@ -52,6 +53,11 @@ const panelTitle = (panel: Panel | null) => {
     if (!panel) return ''
     if (panel.kind === 'new') return panel.copyOf ? `Copy of ${panel.copyOf.number}` : 'New invoice'
     return panel.kind === 'pay' ? 'Record payment' : `Void ${panel.invoice.number}`
+}
+
+const emptyText = (invoiceCount: number, filter: Filter, term: string) => {
+    if (invoiceCount === 0) return 'No invoices yet.'
+    return filter === 'due' && term === '' ? 'Every invoice is paid. See Receipts.' : 'No invoices match.'
 }
 
 const InvoiceRow = ({ invoice, status, onOpen }: InvoiceRowProps) => (
@@ -96,7 +102,7 @@ const InvoiceRow = ({ invoice, status, onOpen }: InvoiceRowProps) => (
                 type="button"
                 aria-label={`Copy ${invoice.number} to a new invoice`}
                 title="Copy to a new invoice"
-                onClick={() => onOpen({ kind: 'new', copyOf: invoice })}
+                onClick={() => onOpen({ kind: 'new', copyOf: invoice, quoteId: null })}
                 className={adminIconButtonClass}
             >
                 <Copy size={16} aria-hidden="true" />
@@ -120,12 +126,18 @@ export const AdminInvoices = () => {
     const { billing, error, reload } = useBilling()
     const [searchParams, setSearchParams] = useSearchParams()
     const [search, setSearch] = useState(searchParams.get('search') ?? '')
-    // The dashboard's "New invoice" button links here with `?new=1`.
-    const [panel, setPanel] = useState<Panel | null>(searchParams.has('new') ? { kind: 'new', copyOf: null } : null)
+    // The dashboard links here with `?new=1` and a quote's Convert button with `?quote=<id>`.
+    const [panel, setPanel] = useState<Panel | null>(() =>
+        searchParams.has('new') || searchParams.has('quote')
+            ? { kind: 'new', copyOf: null, quoteId: searchParams.get('quote') }
+            : null,
+    )
     const [savedMessage, setSavedMessage] = useState('')
 
     const today = toDay(new Date())
-    const filter = filters.find((option) => option.value === searchParams.get('status')) ?? filters[0]
+    // A link to one invoice has to find it whatever its status is.
+    const chosenStatus = searchParams.get('status') ?? (searchParams.has('search') ? 'all' : null)
+    const filter = filters.find((option) => option.value === chosenStatus) ?? filters[0]
     const invoices = (billing?.invoices ?? []).map((invoice) => ({ invoice, status: invoiceStatus(invoice, today) }))
     const term = search.trim().toLowerCase()
     const visible = invoices.filter(
@@ -156,7 +168,7 @@ export const AdminInvoices = () => {
                             : `${owed.map(({ amount, currency }) => formatMoney(amount, currency)).join(' + ')} still owed to you`}
                     </p>
                 </div>
-                <button type="button" onClick={() => setPanel({ kind: 'new', copyOf: null })} className={adminPrimaryButtonClass}>
+                <button type="button" onClick={() => setPanel({ kind: 'new', copyOf: null, quoteId: null })} className={adminPrimaryButtonClass}>
                     <Plus size={16} aria-hidden="true" />
                     New invoice
                 </button>
@@ -173,7 +185,7 @@ export const AdminInvoices = () => {
                             key={option.value}
                             type="button"
                             aria-pressed={option.value === filter.value}
-                            onClick={() => setSearchParams(option.value === 'all' ? {} : { status: option.value }, { replace: true })}
+                            onClick={() => setSearchParams({ status: option.value }, { replace: true })}
                             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
                                 option.value === filter.value
                                     ? 'bg-admin-accent/15 text-admin-accent'
@@ -211,7 +223,7 @@ export const AdminInvoices = () => {
                     label="Invoices"
                     columns={[...columns]}
                     isEmpty={visible.length === 0}
-                    emptyText={invoices.length === 0 ? 'No invoices yet.' : 'No invoices match.'}
+                    emptyText={emptyText(invoices.length, filter.value, term)}
                 >
                     {visible.map(({ invoice, status }) => (
                         <InvoiceRow key={invoice.id} invoice={invoice} status={status} onOpen={setPanel} />
@@ -223,6 +235,7 @@ export const AdminInvoices = () => {
                 {panel?.kind === 'new' && (
                     <InvoiceForm
                         copyOf={panel.copyOf}
+                        startQuoteId={panel.quoteId}
                         staffEmail={staff.email}
                         onSaved={(number) => finish(`${number} is issued.`)}
                         onCancel={() => setPanel(null)}
@@ -232,7 +245,7 @@ export const AdminInvoices = () => {
                     <PaymentForm
                         invoice={panel.invoice}
                         staffEmail={staff.email}
-                        onSaved={(number) => finish(`Payment saved. The receipt is ${number}.`)}
+                        onSaved={(number) => finish(`Payment saved. The receipt is ${number}, under Receipts.`)}
                         onCancel={() => setPanel(null)}
                     />
                 )}
@@ -241,7 +254,7 @@ export const AdminInvoices = () => {
                         number={panel.invoice.number}
                         effect="Nothing will be owed on this invoice, and it leaves your sales reports."
                         onVoid={async (reason) => {
-                            await voidInvoice(panel.invoice.id, reason, staff.email)
+                            await voidInvoice(panel.invoice, reason, staff.email)
                             finish(`${panel.invoice.number} is void.`)
                         }}
                         onCancel={() => setPanel(null)}

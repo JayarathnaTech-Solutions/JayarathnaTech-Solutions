@@ -154,8 +154,8 @@ const voidMarkFrom = (data: DocumentData): IVoidable =>
 
 // The old engagements feature kept invoices in this same collection: half the
 // engagement's price each, no number, no items, and `status` instead of an
-// amount paid. Only the customer's id was stored, so the name is looked up by
-// the caller (see `loadBilling`).
+// amount paid. The customer's and project's names are looked up by the caller
+// (see `loadBilling`).
 const legacyInvoiceFrom = (id: string, data: DocumentData): IInvoice => {
     const isVerified = data.status === 'verified'
     const createdAt = toIsoString(data.createdAt)
@@ -168,8 +168,8 @@ const legacyInvoiceFrom = (id: string, data: DocumentData): IInvoice => {
         dueDate: null,
         items: [
             {
-                name: data.type === 'advance' ? 'Advance payment' : 'Final payment',
-                description: '',
+                name: 'Project',
+                description: data.type === 'advance' ? 'Advance payment' : 'Final payment',
                 quantity: 1,
                 unitPrice: data.amount,
             },
@@ -182,9 +182,8 @@ const legacyInvoiceFrom = (id: string, data: DocumentData): IInvoice => {
         createdAt,
         engagementId: data.engagementId,
         customerId: data.customerId,
-        ...(isVerified && !data.voidedAt
-            ? { paidOn: toDay(new Date(data.verifiedAt ? toIsoString(data.verifiedAt) : createdAt)) }
-            : {}),
+        partIds: [id],
+        paidWithoutReceipt: isVerified && !data.voidedAt ? data.amount : 0,
         ...voidMarkFrom(data),
     }
 }
@@ -208,6 +207,8 @@ export const invoiceFromDoc = (
         amountPaid: data.amountPaid,
         notes: data.notes ?? '',
         createdAt: toIsoString(data.createdAt),
+        partIds: [doc.id],
+        paidWithoutReceipt: 0,
         ...voidMarkFrom(data),
     }
 }
@@ -230,6 +231,8 @@ export const receiptFromDoc = (
         amount: data.amount,
         currency: data.currency,
         createdAt: toIsoString(data.createdAt),
+        allocations: data.allocations ?? [{ invoiceId: data.invoiceId, amount: data.amount }],
+        hasDocument: true,
         ...voidMarkFrom(data),
     }
 }
@@ -251,6 +254,7 @@ export function quoteFromDoc(
         splitPayment: data.splitPayment ?? defaultSplitPayment,
         includeBankDetails: data.includeBankDetails ?? defaultIncludeBankDetails,
         customerRequirements: data.customerRequirements ?? undefined,
+        invoiceNumber: data.invoiceNumber ?? undefined,
         createdAt: toIsoString(data.createdAt),
     }
 }

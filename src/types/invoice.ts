@@ -50,8 +50,10 @@ export interface IInvoice extends IVoidable {
   /** Only on old engagement invoices, which point at a customer instead of holding `billTo`. */
   engagementId?: string
   customerId?: string
-  /** When an old engagement invoice was confirmed paid; it has no receipt. */
-  paidOn?: string
+  /** The Firestore docs behind it: itself, or both halves of an old split invoice. */
+  partIds: string[]
+  /** Old engagement invoices were marked paid without a receipt; this is that amount. */
+  paidWithoutReceipt: number
 }
 
 export interface IReceipt extends IVoidable {
@@ -68,6 +70,15 @@ export interface IReceipt extends IVoidable {
   amount: number
   currency: Currency
   createdAt: string
+  /** How the amount was split over the invoice docs, so voiding can take it back. */
+  allocations: IPaymentAllocation[]
+  /** False when it only stands for an old payment that was saved without a receipt. */
+  hasDocument: boolean
+}
+
+export interface IPaymentAllocation {
+  invoiceId: string
+  amount: number
 }
 
 export interface INewInvoice {
@@ -102,6 +113,7 @@ export interface IBilling {
 export interface IInvoiceSources {
   customers: Customer[]
   quotes: Quote[]
+  isLoading: boolean
 }
 
 export interface ISalesReportFilter {

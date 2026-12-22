@@ -324,6 +324,20 @@ describe('receipts', () => {
 })
 
 describe('invoices from the old engagements feature', () => {
+    it('can take one payment over both halves', async () => {
+        await seed({ 'invoices/old1': legacyInvoice(), 'invoices/old2': legacyInvoice({ type: 'final' }) })
+        const db = adminDb()
+        const batch = writeBatch(db)
+        batch.set(doc(db, 'counters/receipts'), { last: 1 })
+        batch.set(doc(db, 'receipts/RCT-000001'), receipt({ invoiceId: 'old1', amount: 1500 }))
+        batch.update(doc(db, 'invoices/old1'), { amountPaid: 1000 })
+        batch.update(doc(db, 'invoices/old2'), { amountPaid: 500 })
+
+        const save = batch.commit()
+
+        await assertSucceeds(save)
+    })
+
     it('can still be paid', async () => {
         await seed({ 'invoices/old1': legacyInvoice() })
 

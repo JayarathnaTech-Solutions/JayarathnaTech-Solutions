@@ -134,15 +134,6 @@ describe('buildSalesTrend', () => {
         expect(trend.map((point) => point.received)).toEqual([0, 500])
     })
 
-    // Old engagement invoices were marked paid without a receipt.
-    it('counts an old invoice that was confirmed paid', () => {
-        const billing = { invoices: [buildInvoice({ amountPaid: 700, paidOn: '2026-12-03' })], receipts: [] }
-
-        const [december] = buildSalesTrend({ quotes: [], billing, currency: 'LKR', months: lastMonths(NOW, 1) })
-
-        expect(december.received).toBe(700)
-    })
-
     it('leaves out unpaid invoices, void receipts, draft and rejected quotes, and other currencies', () => {
         const createdAt = localDate(2026, 12, 3)
         const quotes = [

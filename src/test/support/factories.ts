@@ -63,6 +63,8 @@ export const buildInvoice = (overrides: Partial<IInvoice> = {}): IInvoice => ({
     amountPaid: 0,
     notes: '',
     createdAt: '2026-12-10T06:00:00.000Z',
+    partIds: [overrides.id ?? 'INV-000001'],
+    paidWithoutReceipt: 0,
     ...overrides,
 })
 
@@ -79,6 +81,8 @@ export const buildReceipt = (overrides: Partial<IReceipt> = {}): IReceipt => ({
     amount: 1000,
     currency: 'LKR',
     createdAt: '2026-12-12T06:00:00.000Z',
+    allocations: [{ invoiceId: 'INV-000001', amount: overrides.amount ?? 1000 }],
+    hasDocument: true,
     ...overrides,
 })
 
