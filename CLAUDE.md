@@ -151,7 +151,7 @@ jest/             Jest-only support files (see Testing below)
 
 Night headers and bands over light sections. The palette is in `@theme` in
 `src/index.css`: `night`, `ink`, `dusk`, `mist`, `blush`, `iris`. The admin panel has its own
-dark amber look (next section).
+dark look in the logo's blue (next section).
 
 - **Every public page must open with a night section** (`PageHero`, or `bg-night` padded
   by `--nav-bottom`). The navbar is white on glass until the page scrolls, so it is
@@ -170,14 +170,17 @@ dark amber look (next section).
 
 ## Admin look
 
-Dark surfaces, one amber accent, borders instead of shadows, General Sans. Colours are the
+Dark surfaces, the logo's blue as the one accent, borders instead of shadows, General Sans. Colours are the
 `admin-*` tokens in `@theme`; use those in new admin UI.
 
 - `AdminTheme` wraps every admin route (sign-in included) in `.admin-theme` and loads the
   font from Fontshare there, so the public site never requests it.
 - Older admin pages and the shared dialogs and form fields still use slate/blue/white utilities. `src/admin/admin.css` re-points those colours while
   `.admin-theme` is on the page. A colour family new to an admin page needs an entry there.
-- Text on amber, red or green fills is dark, never white (white is under 3:1).
+- Pick the blue by job: `admin-accent` (the exact logo blue) for bars, borders and rings,
+  `admin-accent-light` for text, `admin-accent-fill` behind white text. The logo blue itself
+  fails 4.5:1 both as small text and behind it.
+- Text on red or green fills is dark, never white (white is under 3:1).
 - Pages and their roles are listed once, in `src/admin/adminNav.ts`; the sidebar, page
   search and breadcrumb all read it.
 - Render dialogs outside the sidebar and header. Both are sticky, so they are separate
@@ -211,6 +214,15 @@ Dark surfaces, one amber accent, borders instead of shadows, General Sans. Colou
     `verifiedAt`, the day staff confirmed). `hasDocument: false` means there is no doc to void
   - `dropAbandonedInvoices` leaves out every invoice of a deleted engagement, paid or not.
     That and the project title are why `engagements` is still readable
+
+## Agreements
+
+- Saved in `agreements` (admin and editor only: they hold NIC numbers), read and written
+  through `src/lib/agreements.ts`. They can be edited and deleted.
+- `splitPayment` picks the payment clause in `src/lib/agreementTerms.ts`: 50/50, or
+  everything on signing. The rest of the contract text is in `agreementPdf.tsx`.
+- `signedOn` is the day it was last saved and is printed under our signature, so
+  downloading it again later gives the same document.
 
 ## Roles and access
 

@@ -26,6 +26,15 @@ interface SelectInputProps {
     options: { value: string; label: string }[]
 }
 
+interface SwitchInputProps {
+    id: string
+    label: string
+    /** What the current choice means. */
+    hint: string
+    checked: boolean
+    onChange: (checked: boolean) => void
+}
+
 interface FormFooterProps {
     problem: string | null
     saving: boolean
@@ -80,6 +89,43 @@ export const SelectInput = ({ id, label, value, onChange, options }: SelectInput
             ))}
         </select>
     </Labelled>
+)
+
+/** The whole card is the label, so the switch has a large tap target. */
+export const SwitchInput = ({ id, label, hint, checked, onChange }: SwitchInputProps) => (
+    <label
+        htmlFor={id}
+        className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-admin-line-strong p-4"
+    >
+        <span>
+            <span id={`${id}-label`} className="block text-sm font-medium text-white">
+                {label}
+            </span>
+            <span id={`${id}-hint`} className="mt-0.5 block text-xs text-admin-body">
+                {hint}
+            </span>
+        </span>
+        <span className="relative mt-0.5 inline-flex shrink-0">
+            <input
+                id={id}
+                type="checkbox"
+                role="switch"
+                checked={checked}
+                onChange={(event) => onChange(event.target.checked)}
+                aria-labelledby={`${id}-label`}
+                aria-describedby={`${id}-hint`}
+                className="peer sr-only"
+            />
+            <span
+                aria-hidden="true"
+                className="h-6 w-11 rounded-full bg-admin-line-strong transition-colors peer-checked:bg-admin-accent-fill peer-focus-visible:ring-2 peer-focus-visible:ring-admin-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-admin-surface"
+            />
+            <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 left-0.5 size-5 rounded-full bg-[#ffffff] transition-transform peer-checked:translate-x-5"
+            />
+        </span>
+    </label>
 )
 
 export const FormFooter = ({ problem, saving, submitLabel, onCancel }: FormFooterProps) => (

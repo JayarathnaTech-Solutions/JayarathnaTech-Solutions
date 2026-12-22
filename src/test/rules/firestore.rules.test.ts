@@ -411,6 +411,51 @@ describe('contactMessages', () => {
     })
 })
 
+describe('agreements', () => {
+    const agreement = {
+        clientName: 'Jane',
+        clientAddress: '1 Test Road',
+        clientNic: '200012345678',
+        effectiveDate: '2026-12-24',
+        splitPayment: false,
+        signedOn: '2026-12-24',
+        createdAt: new Date(),
+    }
+
+    const seedAgreement = () =>
+        testEnv.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), 'agreements', 'a1'), agreement))
+
+    it.each([
+        ['admin', () => adminDb()],
+        ['editor', () => editorDb()],
+    ])('lets %s save, change, read and delete one', async (_role, signIn) => {
+        const target = doc(signIn(), 'agreements', 'a1')
+
+        await assertSucceeds(setDoc(target, agreement))
+        await assertSucceeds(updateDoc(target, { splitPayment: true }))
+        await assertSucceeds(getDoc(target))
+        await assertSucceeds(deleteDoc(target))
+    })
+
+    // They hold NIC numbers and addresses.
+    it.each([
+        ['a visitor', () => publicDb()],
+        ['someone never invited', () => outsiderDb()],
+        ['hr', () => hrDb()],
+        ['qa', () => qaDb()],
+    ])('is closed to %s', async (_who, signIn) => {
+        await seedAgreement()
+
+        await assertFails(getDoc(doc(signIn(), 'agreements', 'a1')))
+        await assertFails(setDoc(doc(signIn(), 'agreements', 'a2'), agreement))
+        await assertFails(deleteDoc(doc(signIn(), 'agreements', 'a1')))
+    })
+
+    it('rejects a split choice that is not on or off', async () => {
+        await assertFails(setDoc(doc(adminDb(), 'agreements', 'a1'), { ...agreement, splitPayment: 'half' }))
+    })
+})
+
 describe('testimonials', () => {
     async function seedTestimonial(id: string, status: 'pending' | 'approved') {
         await testEnv.withSecurityRulesDisabled(async (context) => {

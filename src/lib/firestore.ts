@@ -11,6 +11,7 @@ import type {
     Company,
     Customer,
     IBillingContact,
+    IAgreement,
     IInvoice,
     IReceipt,
     IVoidable,
@@ -124,6 +125,20 @@ export function customerFromDoc(
         email: data.email ?? '',
         phone: data.phone ?? '',
         address: data.address ?? '',
+        createdAt: toIsoString(data.createdAt),
+    }
+}
+
+export const agreementFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IAgreement => {
+    const data = doc.data()
+    return {
+        id: doc.id,
+        clientName: data.clientName,
+        clientAddress: data.clientAddress,
+        clientNic: data.clientNic,
+        effectiveDate: data.effectiveDate,
+        splitPayment: data.splitPayment,
+        signedOn: data.signedOn,
         createdAt: toIsoString(data.createdAt),
     }
 }

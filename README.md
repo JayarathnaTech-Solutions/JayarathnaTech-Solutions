@@ -21,6 +21,7 @@ development agency. One React app, route-segmented into a public site and a guar
 - **Invoices, Receipts, Reports** — issue numbered invoices, record full or part payments,
   void mistakes, and export PDFs and a sales report (admin-only)
 - **Customers** — contact details used to fill in invoices (admin-only)
+- **Agreements** — service agreements, saved and downloadable as PDFs, with an optional 50/50 payment split
 - **Staff** — invite and manage teammates by role (admin-only)
 
 ## Tech stack
