@@ -3,12 +3,12 @@
 // component-only-exports shape Fast Refresh expects.
 /* eslint-disable react-refresh/only-export-components */
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
-import { calcPaymentInstallments, calcQuoteTotal, formatCurrency, lineItemTotal } from './quote'
+import { applyMarkup, calcPaymentInstallments, calcQuoteTotal, formatCurrency, lineItemTotal } from './quote'
 import { listBankDetails } from './bankDetails'
 import { siteContact, siteLetterhead } from './siteInfo'
 import { signatureImageUrl } from './signature'
 import logo from '../assets/logo.png'
-import type { BankDetails, IPaymentDetailsProps, IQuoteDocumentProps, Quote, QuoteLineItem } from '../types'
+import type { BankDetails, IPaymentDetailsProps, IQuoteDocumentProps, Quote } from '../types'
 
 const styles = StyleSheet.create({
     page: { padding: 36, fontSize: 11, fontFamily: 'Helvetica', color: '#0f172a' },
@@ -64,15 +64,6 @@ function SignatureBlock() {
             </View>
         </View>
     )
-}
-
-// Buffer/contingency and profit margin % are never shown as their own lines
-// to the client — they're folded into each line item's displayed price so the
-// printed rows sum cleanly to the Grand Total, the same way a normal
-// marked-up price list would.
-function applyMarkup(lineItems: QuoteLineItem[], bufferPercent: number, profitPercent: number): QuoteLineItem[] {
-    const multiplier = 1 + (bufferPercent + profitPercent) / 100
-    return lineItems.map((item) => ({ ...item, unitPrice: item.unitPrice * multiplier }))
 }
 
 // Kept on one page (wrap={false}) so the account number never splits across a

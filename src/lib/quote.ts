@@ -16,6 +16,15 @@ export function calcGrandTotal(subtotal: number, bufferPercent: number, profitPe
     return Math.round(subtotal * (1 + (bufferPercent + profitPercent) / 100) * 100) / 100
 }
 
+// Buffer/contingency and profit margin % are never shown as their own lines
+// to the client — they're folded into each line item's displayed price so the
+// printed rows sum cleanly to the Grand Total, the same way a normal
+// marked-up price list would.
+export const applyMarkup = (lineItems: QuoteLineItem[], bufferPercent: number, profitPercent: number): QuoteLineItem[] => {
+    const multiplier = 1 + (bufferPercent + profitPercent) / 100
+    return lineItems.map((item) => ({ ...item, unitPrice: item.unitPrice * multiplier }))
+}
+
 export function calcBufferAmount(subtotal: number, bufferPercent: number): number {
     return Math.round(subtotal * (bufferPercent / 100) * 100) / 100
 }
