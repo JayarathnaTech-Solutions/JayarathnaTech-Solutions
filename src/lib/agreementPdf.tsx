@@ -3,9 +3,12 @@
 // component-only-exports shape Fast Refresh expects.
 /* eslint-disable react-refresh/only-export-components */
 import { Document, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
+import { agreementPaymentSchedule } from './agreementTerms'
+import { downloadPdf } from './downloadPdf'
 import { siteContact, siteLetterhead } from './siteInfo'
 import { signatureImageUrl } from './signature'
 import logo from '../assets/logo.png'
+import type { IAgreement } from '../types'
 
 const styles = StyleSheet.create({
     // Extra bottom padding reserves room for the fixed footer so flowing
@@ -44,13 +47,6 @@ const styles = StyleSheet.create({
     signatureDateValue: { fontSize: 9, color: '#334155', textAlign: 'center', marginTop: 12 },
 })
 
-export interface AgreementInput {
-    clientName: string
-    clientAddress: string
-    clientNic?: string
-    effectiveDate: string
-}
-
 // Renders the entered value, or a literal bracketed placeholder (matching
 // the client's original agreement template) when the field was left blank —
 // so an incomplete form still produces a printable, hand-fillable document.
@@ -59,20 +55,10 @@ function field(value: string | undefined, placeholder: string): string {
     return trimmed ? trimmed : `[${placeholder}]`
 }
 
-function formatEffectiveDate(effectiveDate: string): string {
-    if (!effectiveDate) return '[Effective Date]'
-    const date = new Date(`${effectiveDate}T00:00:00`)
-    if (Number.isNaN(date.getTime())) return '[Effective Date]'
-    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-}
+const formatLongDate = (day: string) =>
+    new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 
-// The developer's signature is a pre-set image, so its date is stamped as
-// the day the PDF is generated rather than left blank for a wet signature.
-function formatExportDate(): string {
-    return new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-}
-
-function buildSections(input: AgreementInput): { heading: string; body: string }[] {
+function buildSections(input: IAgreement): { heading: string; body: string }[] {
     const clientName = field(input.clientName, 'Client Company / Client Name')
     const clientAddress = field(input.clientAddress, 'Client Address')
 
@@ -91,7 +77,7 @@ function buildSections(input: AgreementInput): { heading: string; body: string }
         },
         {
             heading: 'FINANCIAL TERMS, PAYMENT STRUCTURE, AND CURRENCY',
-            body: 'Payments shall be processed as per the project proposal (in USD or LKR). If invoiced in Sri Lankan Rupees (LKR) for a project priced in United States Dollars (USD), the conversion rate shall be calculated based on the prevailing official exchange rate on the exact date of payment.\n\nPayment Schedule:\nDeposit — 50% of the total project cost is due upon the signing of this Agreement, before project execution begins. This deposit is strictly non-refundable once project execution has commenced.\nBalance — the remaining 50% of the total project cost is due upon completion of the project, prior to final delivery and system sign-off.\n\nOvertime & Extra Expenses: If the Client requests expedited work requiring overtime, an overtime invoice will be issued. Any expenses outside the agreed project budget shall be borne entirely by the Client.',
+            body: `Payments shall be processed as per the project proposal (in USD or LKR). If invoiced in Sri Lankan Rupees (LKR) for a project priced in United States Dollars (USD), the conversion rate shall be calculated based on the prevailing official exchange rate on the exact date of payment.\n\nPayment Schedule:\n${agreementPaymentSchedule(input.splitPayment)}\n\nOvertime & Extra Expenses: If the Client requests expedited work requiring overtime, an overtime invoice will be issued. Any expenses outside the agreed project budget shall be borne entirely by the Client.`,
         },
         {
             heading: 'INTELLECTUAL PROPERTY & OWNERSHIP',
@@ -156,7 +142,7 @@ function Footer() {
     return <Text style={styles.footer} fixed>JayarathnaTech Solutions — {siteContact.email}</Text>
 }
 
-function SignatureBlock() {
+function SignatureBlock({ signedOn }: { signedOn: string }) {
     return (
         <View style={styles.signatureSection}>
             <View style={styles.signatureColumn}>
@@ -164,7 +150,7 @@ function SignatureBlock() {
                 <Image src={signatureImageUrl} style={styles.signatureImage} />
                 <View style={styles.signatureLine} />
                 <Text style={styles.signatureLabel}>Managing Director</Text>
-                <Text style={styles.signatureDateValue}>Date: {formatExportDate()}</Text>
+                <Text style={styles.signatureDateValue}>Date: {formatLongDate(signedOn)}</Text>
             </View>
             <View style={styles.signatureColumn}>
                 <Text style={styles.signatureHeading}>CLIENT</Text>
@@ -178,7 +164,7 @@ function SignatureBlock() {
     )
 }
 
-function AgreementDocument({ input }: { input: AgreementInput }) {
+function AgreementDocument({ input }: { input: IAgreement }) {
     const sections = buildSections(input)
     const clientName = field(input.clientName, 'Client Company / Client Name')
 
@@ -207,7 +193,7 @@ function AgreementDocument({ input }: { input: AgreementInput }) {
                     )}
                     <View style={styles.infoCell}>
                         <Text style={styles.infoLabel}>Effective Date</Text>
-                        <Text style={styles.infoValue}>{formatEffectiveDate(input.effectiveDate)}</Text>
+                        <Text style={styles.infoValue}>{input.effectiveDate ? formatLongDate(input.effectiveDate) : '[Effective Date]'}</Text>
                     </View>
                 </View>
 
@@ -222,7 +208,7 @@ function AgreementDocument({ input }: { input: AgreementInput }) {
 
                 <View wrap={false}>
                     <Text style={styles.heading}>SIGNATURES</Text>
-                    <SignatureBlock />
+                    <SignatureBlock signedOn={input.signedOn} />
                 </View>
 
                 <Footer />
@@ -231,14 +217,7 @@ function AgreementDocument({ input }: { input: AgreementInput }) {
     )
 }
 
-export async function exportAgreementPdf(input: AgreementInput) {
+export async function exportAgreementPdf(input: IAgreement) {
     const blob = await pdf(<AgreementDocument input={input} />).toBlob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `agreement-${input.clientName.trim().replace(/\s+/g, '-').toLowerCase() || 'untitled'}.pdf`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    downloadPdf(blob, `agreement-${input.clientName.trim().replace(/\s+/g, '-').toLowerCase() || 'untitled'}.pdf`)
 }

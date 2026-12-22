@@ -1,102 +1,235 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import { exportAgreementPdf } from '../../lib/agreementPdf'
-import { inputClass } from '../../lib/ui'
+import { deleteAgreement, saveAgreement } from '../../lib/agreements'
+import { formatDay, toDay } from '../../lib/invoices'
+import { adminIconButtonClass, adminPrimaryButtonClass } from '../../lib/ui'
+import { useAgreements } from '../../lib/useAgreements'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { SlidePanel } from '../../components/SlidePanel'
+import { BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
+import { FormFooter, SwitchInput, TextInput } from '../components/billing/FormParts'
+import { useSaving } from '../components/billing/useSaving'
+import type { IAgreement, IAgreementInput } from '../../types'
 
-function todayIsoDate(): string {
-    return new Date().toISOString().slice(0, 10)
+interface AgreementFormProps {
+    agreement: IAgreement | null
+    onSaved: () => void
+    onCancel: () => void
 }
 
-export function AdminAgreements() {
-    const [clientName, setClientName] = useState('')
-    const [clientAddress, setClientAddress] = useState('')
-    const [clientNic, setClientNic] = useState('')
-    const [effectiveDate, setEffectiveDate] = useState(todayIsoDate())
-    const [exporting, setExporting] = useState(false)
+interface AgreementRowProps {
+    agreement: IAgreement
+    onDownload: () => void
+    onEdit: () => void
+    onDelete: () => void
+}
 
-    async function handleExport() {
-        setExporting(true)
-        try {
-            await exportAgreementPdf({ clientName, clientAddress, clientNic, effectiveDate })
-        } finally {
-            setExporting(false)
-        }
+const columns = [
+    { label: 'Client' },
+    { label: 'Effective date' },
+    { label: 'Payment' },
+    { label: 'Saved' },
+    { label: 'Actions', align: 'right' },
+] as const
+
+const startAgreement = (): IAgreementInput => ({
+    clientName: '',
+    clientAddress: '',
+    clientNic: '',
+    effectiveDate: toDay(new Date()),
+    splitPayment: true,
+})
+
+const nameOf = (agreement: IAgreement) => agreement.clientName || 'Unnamed client'
+
+const AgreementForm = ({ agreement, onSaved, onCancel }: AgreementFormProps) => {
+    const [input, setInput] = useState<IAgreementInput>(() => agreement ?? startAgreement())
+    const { saving, problem, save } = useSaving()
+
+    const change = (changes: Partial<IAgreementInput>) => setInput((current) => ({ ...current, ...changes }))
+
+    const handleSubmit = (event: FormEvent) => {
+        event.preventDefault()
+        void save(async () => {
+            await saveAgreement(input, agreement?.id ?? null)
+            onSaved()
+        })
     }
 
     return (
-        <div>
-            <h1 className="text-2xl font-bold">Agreements</h1>
-            <p className="mt-1 text-sm text-slate-500">
-                Fill in the client details below to generate a Software Development Services Agreement PDF. Any field
-                left blank prints as a bracketed placeholder (e.g. <span className="font-mono">[Client Address]</span>)
-                so the document can still be filled in by hand.
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <p className="text-sm text-admin-body">
+                Anything left blank prints as a placeholder, such as [Client Address], to fill in by hand.
             </p>
+            <TextInput
+                id="clientName"
+                label="Client or company name"
+                value={input.clientName}
+                onChange={(clientName) => change({ clientName })}
+                placeholder="FinCorp (Pvt) Ltd"
+            />
+            <TextInput
+                id="clientAddress"
+                label="Client address"
+                value={input.clientAddress}
+                onChange={(clientAddress) => change({ clientAddress })}
+                placeholder="No. 12, Main Street, Colombo, Sri Lanka"
+            />
+            <TextInput
+                id="clientNic"
+                label="Client NIC (individuals only)"
+                value={input.clientNic}
+                onChange={(clientNic) => change({ clientNic })}
+                placeholder="200012345678"
+            />
+            <TextInput
+                id="effectiveDate"
+                label="Effective date"
+                type="date"
+                value={input.effectiveDate}
+                onChange={(effectiveDate) => change({ effectiveDate })}
+            />
+            <SwitchInput
+                id="splitPayment"
+                label="Split payment 50/50"
+                hint={
+                    input.splitPayment
+                        ? '50% deposit on signing, 50% on completion.'
+                        : 'The client pays the full amount on signing.'
+                }
+                checked={input.splitPayment}
+                onChange={(splitPayment) => change({ splitPayment })}
+            />
+            <FormFooter problem={problem} saving={saving} submitLabel="Save agreement" onCancel={onCancel} />
+        </form>
+    )
+}
 
-            <div className="mt-6 max-w-xl space-y-4 rounded-xl border border-slate-200 bg-white p-6">
-                <div>
-                    <label htmlFor="clientName" className="mb-1.5 block text-sm font-medium text-slate-600">
-                        Client Company / Client Name
-                    </label>
-                    <input
-                        id="clientName"
-                        value={clientName}
-                        onChange={(event) => setClientName(event.target.value)}
-                        placeholder="FinCorp (Pvt) Ltd"
-                        className={inputClass}
-                    />
-                </div>
-                <div>
-                    <label htmlFor="clientAddress" className="mb-1.5 block text-sm font-medium text-slate-600">
-                        Client Address
-                    </label>
-                    <input
-                        id="clientAddress"
-                        value={clientAddress}
-                        onChange={(event) => setClientAddress(event.target.value)}
-                        placeholder="No. 12, Main Street, Colombo, Sri Lanka"
-                        className={inputClass}
-                    />
-                </div>
-                <div>
-                    <label htmlFor="clientNic" className="mb-1.5 block text-sm font-medium text-slate-600">
-                        Client NIC <span className="font-normal text-slate-400">(optional — individual clients only)</span>
-                    </label>
-                    <input
-                        id="clientNic"
-                        value={clientNic}
-                        onChange={(event) => setClientNic(event.target.value)}
-                        placeholder="200012345678"
-                        className={inputClass}
-                    />
-                </div>
-                <div>
-                    <label htmlFor="effectiveDate" className="mb-1.5 block text-sm font-medium text-slate-600">
-                        Effective Date
-                    </label>
-                    <input
-                        id="effectiveDate"
-                        type="date"
-                        value={effectiveDate}
-                        onChange={(event) => setEffectiveDate(event.target.value)}
-                        className={inputClass}
-                    />
-                </div>
+const AgreementRow = ({ agreement, onDownload, onEdit, onDelete }: AgreementRowProps) => {
+    const actions = [
+        { label: 'Download', icon: Download, onClick: onDownload },
+        { label: 'Edit', icon: Pencil, onClick: onEdit },
+        { label: 'Delete', icon: Trash2, onClick: onDelete },
+    ]
 
-                <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-                    <p className="font-medium text-slate-700">Payment terms</p>
-                    <p className="mt-1">50% deposit due at project start, 50% balance due on project completion.</p>
-                </div>
-
-                <div className="flex justify-end pt-2">
+    return (
+        <BillingRow>
+            <td className={`${cellClass} max-w-64 truncate font-medium text-white`}>{nameOf(agreement)}</td>
+            <td className={`${cellClass} whitespace-nowrap`}>
+                {agreement.effectiveDate ? formatDay(agreement.effectiveDate) : '—'}
+            </td>
+            <td className={`${cellClass} whitespace-nowrap`}>{agreement.splitPayment ? '50/50 split' : 'Full payment'}</td>
+            <td className={`${cellClass} whitespace-nowrap`}>{formatDay(agreement.signedOn)}</td>
+            <td className={`${cellClass} text-right whitespace-nowrap`}>
+                {actions.map(({ label, icon: Icon, onClick }) => (
                     <button
+                        key={label}
                         type="button"
-                        onClick={handleExport}
-                        disabled={exporting}
-                        className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
+                        aria-label={`${label} ${nameOf(agreement)}’s agreement`}
+                        title={label}
+                        onClick={onClick}
+                        className={adminIconButtonClass}
                     >
-                        {exporting ? 'Exporting…' : 'Export PDF'}
+                        <Icon size={16} aria-hidden="true" />
                     </button>
+                ))}
+            </td>
+        </BillingRow>
+    )
+}
+
+export const AdminAgreements = () => {
+    const { agreements, error, reload } = useAgreements()
+    const [panel, setPanel] = useState<{ agreement: IAgreement | null } | null>(null)
+    const [deleting, setDeleting] = useState<IAgreement | null>(null)
+    const [problem, setProblem] = useState<string | null>(null)
+
+    const run = async (action: () => Promise<unknown>, failure: string) => {
+        setProblem(null)
+        try {
+            await action()
+        } catch {
+            setProblem(failure)
+        }
+    }
+
+    const handleDelete = (agreement: IAgreement) => {
+        setDeleting(null)
+        void run(async () => {
+            await deleteAgreement(agreement.id)
+            await reload()
+        }, 'Couldn’t delete the agreement. Check your connection and try again.')
+    }
+
+    const alert = error ? 'Couldn’t load the agreements. Check your connection and refresh the page.' : problem
+
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-semibold text-white">Agreements</h1>
+                    <p className="mt-1 text-sm text-admin-body">Software development agreements, saved to download again any time.</p>
                 </div>
+                <button type="button" onClick={() => setPanel({ agreement: null })} className={adminPrimaryButtonClass}>
+                    <Plus size={16} aria-hidden="true" />
+                    New agreement
+                </button>
             </div>
+
+            {alert && (
+                <p
+                    role="alert"
+                    className="rounded-xl border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger"
+                >
+                    {alert}
+                </p>
+            )}
+            {!error && !agreements && <BillingLoading />}
+            {agreements && (
+                <BillingTable
+                    label="Agreements"
+                    columns={[...columns]}
+                    isEmpty={agreements.length === 0}
+                    emptyText="No agreements yet."
+                >
+                    {agreements.map((agreement) => (
+                        <AgreementRow
+                            key={agreement.id}
+                            agreement={agreement}
+                            onDownload={() =>
+                                void run(() => exportAgreementPdf(agreement), 'Couldn’t make the PDF. Please try again.')
+                            }
+                            onEdit={() => setPanel({ agreement })}
+                            onDelete={() => setDeleting(agreement)}
+                        />
+                    ))}
+                </BillingTable>
+            )}
+
+            <SlidePanel
+                open={panel !== null}
+                title={panel?.agreement ? 'Edit agreement' : 'New agreement'}
+                onClose={() => setPanel(null)}
+            >
+                {panel && (
+                    <AgreementForm
+                        agreement={panel.agreement}
+                        onSaved={() => {
+                            setPanel(null)
+                            void reload()
+                        }}
+                        onCancel={() => setPanel(null)}
+                    />
+                )}
+            </SlidePanel>
+            <ConfirmDialog
+                open={deleting !== null}
+                title="Delete this agreement?"
+                message={`${deleting ? nameOf(deleting) : ''}’s agreement will be removed for good. PDFs you already downloaded are not affected.`}
+                onConfirm={() => deleting && handleDelete(deleting)}
+                onCancel={() => setDeleting(null)}
+            />
         </div>
     )
 }

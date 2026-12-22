@@ -23,6 +23,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'hr';
     }
 
+    function isEditor() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'editor';
+    }
+
     // Blocks `javascript:`/`data:`/etc. URIs from being stored in fields the
     // UI renders as an `href`/`src` (staff NIC scans) — the app only ever writes Cloudinary HTTPS URLs here,
     // but that's a client-side convention, not something rules can trust;
@@ -217,6 +222,20 @@ service cloud.firestore {
 
     match /quotes/{quoteId} {
       allow read, create, update, delete: if isStaff();
+    }
+
+    // Client addresses and NIC numbers, so only the two roles that have the page.
+    match /agreements/{agreementId} {
+      allow read, delete: if isAdmin() || isEditor();
+      allow create, update: if (isAdmin() || isEditor())
+        && request.resource.data.keys().hasOnly(['clientName', 'clientAddress', 'clientNic', 'effectiveDate',
+             'splitPayment', 'signedOn', 'createdAt'])
+        && request.resource.data.clientName is string
+        && request.resource.data.clientAddress is string
+        && request.resource.data.clientNic is string
+        && request.resource.data.effectiveDate is string
+        && request.resource.data.signedOn is string
+        && request.resource.data.splitPayment is bool;
     }
 
     match /testimonials/{testimonialId} {
