@@ -31,7 +31,7 @@ const ReceiptRow = ({ receipt, onVoid }: { receipt: IReceipt; onVoid: () => void
         <td className={`${cellClass} whitespace-nowrap`}>
             <Link
                 to={`/admin/invoices?search=${receipt.invoiceNumber}`}
-                className="text-admin-accent transition-colors duration-200 hover:text-admin-accent-light"
+                className="text-admin-accent-light transition-colors duration-200 hover:text-white"
             >
                 {receipt.invoiceNumber}
             </Link>

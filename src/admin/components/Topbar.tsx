@@ -30,7 +30,7 @@ const Breadcrumb = ({ role }: { role: StaffRole }) => {
                     <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-admin-label" />
                 </>
             )}
-            <span aria-current="page" className="truncate font-medium text-admin-accent">
+            <span aria-current="page" className="truncate font-medium text-admin-accent-light">
                 {currentLabel}
             </span>
         </nav>
@@ -66,7 +66,7 @@ export const Topbar = ({ staff, mobileNavOpen, onMenuClick }: TopbarProps) => (
             </a>
             <span
                 aria-hidden="true"
-                className="ml-1 flex size-9 shrink-0 rounded-full bg-linear-to-br from-admin-accent to-admin-warning p-0.5"
+                className="ml-1 flex size-9 shrink-0 rounded-full bg-linear-to-br from-admin-accent from-50% to-white to-50% p-0.5"
             >
                 <span className="flex size-full items-center justify-center rounded-full bg-admin-surface text-xs font-bold text-white">
                     {staff.name.charAt(0).toUpperCase() || '?'}

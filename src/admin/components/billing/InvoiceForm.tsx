@@ -124,7 +124,7 @@ const ItemsEditor = ({ items, onChange }: ItemsEditorProps) => {
             <button
                 type="button"
                 onClick={() => onChange([...items, emptyItem])}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-admin-accent transition-colors duration-200 hover:text-admin-accent-light"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-admin-accent-light transition-colors duration-200 hover:text-white"
             >
                 <Plus size={14} aria-hidden="true" />
                 Add item

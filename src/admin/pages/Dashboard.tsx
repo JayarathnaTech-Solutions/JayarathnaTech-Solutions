@@ -88,7 +88,7 @@ const CurrencySwitch = ({ currency, onChange }: CurrencySwitchProps) => (
                 aria-pressed={option === currency}
                 onClick={() => onChange(option)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-200 ease-in-out ${
-                    option === currency ? 'bg-admin-accent/15 text-admin-accent' : 'text-admin-body hover:text-white'
+                    option === currency ? 'bg-admin-accent/15 text-admin-accent-light' : 'text-admin-body hover:text-white'
                 }`}
             >
                 {option}

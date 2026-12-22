@@ -24,8 +24,8 @@ html:has(.admin-theme) {
     --color-slate-950: #000000;
 
     --color-blue-400: var(--color-admin-accent-light);
-    --color-blue-500: var(--color-admin-accent-light);
-    --color-blue-600: var(--color-admin-accent);
+    --color-blue-500: var(--color-admin-accent);
+    --color-blue-600: var(--color-admin-accent-fill);
 
     --color-emerald-400: var(--color-admin-success);
     --color-emerald-500: #6ee7a0;
@@ -56,8 +56,19 @@ html:has(.admin-theme) {
     background-color: var(--color-admin-surface);
 }
 
-/* White on amber, light red or light green is under 3:1. */
-.admin-theme :is(.bg-blue-600, .bg-blue-500, .bg-red-600, .bg-emerald-600).text-white {
+/* The older pages use one blue for buttons and for links; links need the lighter step. */
+.admin-theme .text-blue-600 {
+    --color-blue-600: var(--color-admin-accent-light);
+    --color-blue-500: #ffffff;
+}
+
+/* Hovered buttons keep white text, so they go darker, not lighter. */
+.admin-theme .bg-blue-600 {
+    --color-blue-500: var(--color-admin-accent-fill-hover);
+}
+
+/* White on light red or light green is under 3:1. */
+.admin-theme :is(.bg-red-600, .bg-emerald-600).text-white {
     color: var(--color-admin-bg);
 }
 
@@ -88,9 +99,4 @@ html:has(.admin-theme) {
     .admin-theme ::-webkit-scrollbar-thumb {
         background-color: #4a4a4a !important;
     }
-}
-
-/* Sender names in the chat bubble fade to 70%, which is under 4.5:1 on amber. */
-.admin-theme .bg-blue-600 .opacity-70 {
-    opacity: 1;
 }
