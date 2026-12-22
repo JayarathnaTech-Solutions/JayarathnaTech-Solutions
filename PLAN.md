@@ -427,3 +427,13 @@ this file only tracks scope and progress.
         manually), plus an in-browser-synthesized notification chime — queued
         and played on the visitor's first page interaction if the browser's
         autoplay policy blocked it at the moment of auto-open
+
+## 20. Public — Night Redesign
+- [x] Cinematic home hero (doors, layered skyline, rain loop, one-line pitch with
+      a portfolio button) with a still version for reduced motion and data saver
+- [x] Shared navbar with all links visible at every size, solid after scrolling
+- [x] Night/light palette across Home, About, Services, Projects, Blog, Contact,
+      testimonial submission and 404
+- [x] CC0 page photos stored locally with recorded sources
+- [x] Compressed hero media hosted with the site (`src/assets/hero/`)
+- [ ] Regenerate `public/og-image.jpg` in the new look

@@ -1,0 +1,226 @@
+/*
+ * Everything is placed inside a 16:9 "stage" that always covers the hero, so
+ * the image layers line up at any screen size. cqw/cqh are the hero's own
+ * width and height (it is the size container).
+ */
+.hero {
+    position: relative;
+    isolation: isolate;
+    height: max(100svh, 520px);
+    overflow: hidden;
+    background: var(--color-night);
+    color: #fff;
+    container-type: size;
+}
+
+.hero__stage {
+    --stage-w: max(100cqw, calc(100cqh * 16 / 9));
+    --stage-h: calc(var(--stage-w) * 9 / 16);
+
+    position: absolute;
+    top: calc((100cqh - var(--stage-h)) / 2);
+    left: calc((100cqw - var(--stage-w)) / 2);
+    width: var(--stage-w);
+    height: var(--stage-h);
+}
+
+.hero__layer,
+.hero__media,
+.hero__doors {
+    position: absolute;
+    inset: 0;
+}
+
+.hero__media {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+}
+
+.hero__layer {
+    will-change: transform;
+}
+
+/* Resting 1.5% high leaves a gap at the bottom, which the opaque floor in the front layer hides. */
+.hero__layer--back {
+    transform: translateY(-1.5%);
+    transform-origin: 50% 40%;
+}
+
+.hero__layer--mid {
+    transform-origin: 50% 45%;
+}
+
+.hero__layer--front {
+    transform-origin: 50% 100%;
+}
+
+.hero__rain {
+    opacity: 0;
+    transition: opacity 0.7s linear;
+}
+
+.hero__rain[data-active='true'] {
+    opacity: 1;
+}
+
+.hero__shade {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 45%;
+    background: linear-gradient(rgb(13 8 40 / 0.45), transparent);
+}
+
+/* The cut-out glass is fully clear; this gives it a little body. */
+.hero__glass {
+    position: absolute;
+    top: 57.9%;
+    right: 4.1%;
+    left: 5.2%;
+    height: 25.4%;
+    border-top: 1px solid rgb(255 255 255 / 0.18);
+    background: linear-gradient(
+        rgb(190 200 255 / 0.1),
+        rgb(150 160 230 / 0.05) 60%,
+        rgb(120 130 210 / 0.08)
+    );
+    backdrop-filter: blur(1.2px) saturate(1.05);
+}
+
+.hero__headline {
+    /* Width of "Growth" at 1em, weight 700, -0.045em tracking. Re-measure if the word changes. */
+    --word-em: 3.3;
+    --baseline: calc(var(--stage-h) * 0.43);
+    --baseline-in-hero: calc(var(--baseline) - (var(--stage-h) - 100cqh) / 2);
+    --word-size: min(
+        calc(var(--stage-w) * 0.625 / var(--word-em)),
+        calc(92cqw / var(--word-em)),
+        calc((var(--baseline-in-hero) - var(--nav-bottom) - 3.5cqh) / 0.88)
+    );
+
+    position: absolute;
+    inset-block: 0;
+    left: calc((var(--stage-w) - 100cqw) / 2);
+    width: 100cqw;
+    font-size: var(--word-size);
+    line-height: 1;
+    text-align: center;
+}
+
+/* The figure is much larger on portrait screens, so the word sits higher above his head. */
+@container (max-aspect-ratio: 5 / 6) {
+    .hero__headline {
+        --baseline: calc(var(--stage-h) * 0.362);
+    }
+}
+
+.hero__word,
+.hero__kicker {
+    position: absolute;
+    inset-inline: 0;
+    display: block;
+    white-space: nowrap;
+}
+
+/* Inter's baseline sits 0.864em below the top of a 1em line box. */
+.hero__word {
+    top: calc(var(--baseline) - 0.864em);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+}
+
+/* Hangs from the cap line, in the gap above the lowercase letters. */
+.hero__kicker {
+    top: calc(var(--baseline) - 0.747 * var(--word-size));
+    left: calc(-0.2 * var(--word-size));
+    font-size: calc(0.118 * var(--word-size));
+    font-weight: 300;
+    letter-spacing: -0.01em;
+}
+
+.hero__kicker-text {
+    display: inline-block;
+}
+
+.hero__letter {
+    display: inline-block;
+}
+
+.hero__doors {
+    z-index: 7;
+}
+
+.hero__door {
+    position: absolute;
+    inset-block: 0;
+    width: 50%;
+    background-color: var(--color-night);
+    background-size: 200% 100%;
+}
+
+.hero__door--left {
+    left: 0;
+    background-position: 0 50%;
+}
+
+.hero__door--right {
+    right: 0;
+    background-position: 100% 50%;
+}
+
+/* Sits over the terrace floor; the shade keeps it readable above the bright reflections. */
+.hero__pitch {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: flex-start;
+    padding: 96px calc(100 * var(--nav-u)) max(32px, 5cqh);
+    background: linear-gradient(transparent, rgb(13 10 34 / 0.72) 45%, rgb(13 10 34 / 0.88));
+    font-size: clamp(1.125rem, 1.5cqw, 1.5rem);
+    line-height: 1.35;
+}
+
+.hero__pitch p {
+    max-width: 30ch;
+    text-wrap: balance;
+}
+
+/* Same side gap as the navbar at this size. */
+@media (width < 1024px) {
+    .hero__pitch {
+        padding-inline: 18px;
+    }
+}
+
+/* Leaves room for the chat button, which floats higher on phones. */
+@media (width < 768px) {
+    .hero__pitch {
+        padding-right: 88px;
+        font-size: 1rem;
+    }
+}
+
+/* Start states, so nothing flashes before the clock starts. */
+.hero[data-phase='loading'] :is(.hero__letter, .hero__kicker-text) {
+    opacity: 0;
+}
+
+.hero[data-phase='loading'] .hero__layer--front {
+    transform: translateY(66%);
+}
+
+/* The rest of the page's fixed UI waits outside the doors until the reveal. */
+:root:has(.hero:is([data-phase='loading'], [data-phase='opening'])) .waits-for-hero {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-6px);
+}
+
+.waits-for-hero {
+    transition:
+        opacity 0.3s ease-out,
+        transform 0.3s ease-out;
+}

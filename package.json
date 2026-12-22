@@ -9,7 +9,7 @@
     "generate-sitemap": "node scripts/generate-sitemap.mjs",
     "generate-og-image": "node scripts/generate-og-image.mjs",
     "generate-blog-posts": "node scripts/generate-blog-posts.mjs",
-    "optimize-images": "node scripts/optimize-hero-images.mjs",
+    "fetch-photos": "node scripts/fetch-site-photos.mjs",
     "lint": "eslint .",
     "preview": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite preview",
     "test": "jest",

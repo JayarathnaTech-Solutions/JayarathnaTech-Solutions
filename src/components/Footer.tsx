@@ -1,15 +1,7 @@
 import { Link } from 'react-router'
 import { Logo } from './Logo'
+import { services } from '../lib/services'
 import { siteContact, siteSocial, navLinks } from '../lib/siteInfo'
-
-const serviceLinks = [
-    'Custom Web Development',
-    'E-Commerce Solutions',
-    'Mobile App Development',
-    'UI/UX Design',
-    'SaaS Development',
-    'Maintenance & Support',
-]
 
 const contactRows = [
     {
@@ -82,12 +74,12 @@ function InstagramIcon() {
 
 export function Footer() {
     return (
-        <footer className="border-t border-slate-200 bg-white">
+        <footer className="bg-night text-white">
             <div className="mx-auto max-w-7xl px-6 py-12 sm:py-16">
                 <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-10">
-                    <div className="col-span-2 flex flex-col items-center border-b border-slate-200 pb-10 text-center sm:items-start sm:border-b-0 sm:pb-0 sm:text-left lg:col-span-4">
-                        <Logo />
-                        <p className="mt-4 max-w-xs text-sm text-slate-600">
+                    <div className="col-span-2 flex flex-col items-center border-b border-white/12 pb-10 text-center sm:items-start sm:border-b-0 sm:pb-0 sm:text-left lg:col-span-4">
+                        <Logo variant="dark" />
+                        <p className="mt-4 max-w-xs text-sm text-white/70">
                             We build digital solutions that drive real business growth — web
                             applications, e-commerce platforms, and scalable software systems.
                         </p>
@@ -97,7 +89,7 @@ export function Footer() {
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label="Facebook"
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 transition-colors hover:border-slate-400 hover:text-slate-900"
+                                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 text-white/70 transition-colors hover:border-white/60 hover:text-white"
                             >
                                 <FacebookIcon />
                             </a>
@@ -106,7 +98,7 @@ export function Footer() {
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label="LinkedIn"
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 transition-colors hover:border-slate-400 hover:text-slate-900"
+                                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 text-white/70 transition-colors hover:border-white/60 hover:text-white"
                             >
                                 <LinkedInIcon />
                             </a>
@@ -115,7 +107,7 @@ export function Footer() {
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label="Instagram"
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 transition-colors hover:border-slate-400 hover:text-slate-900"
+                                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 text-white/70 transition-colors hover:border-white/60 hover:text-white"
                             >
                                 <InstagramIcon />
                             </a>
@@ -124,7 +116,7 @@ export function Footer() {
                                 target="_blank"
                                 rel="noreferrer"
                                 aria-label="GitHub"
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 text-slate-500 transition-colors hover:border-slate-400 hover:text-slate-900"
+                                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 text-white/70 transition-colors hover:border-white/60 hover:text-white"
                             >
                                 <GitHubIcon />
                             </a>
@@ -132,13 +124,13 @@ export function Footer() {
                     </div>
 
                     <div className="col-span-1 lg:col-span-2">
-                        <h3 className="text-sm font-semibold text-slate-900">Quick Links</h3>
+                        <h3 className="text-sm font-semibold text-white">Quick Links</h3>
                         <ul className="mt-4 space-y-3 text-sm">
                             {navLinks.map((link) => (
                                 <li key={link.to}>
                                     <Link
                                         to={link.to}
-                                        className="text-slate-600 transition-colors hover:text-slate-900"
+                                        className="text-white/70 transition-colors hover:text-white"
                                     >
                                         {link.label}
                                     </Link>
@@ -148,24 +140,24 @@ export function Footer() {
                     </div>
 
                     <div className="col-span-1 lg:col-span-3">
-                        <h3 className="text-sm font-semibold text-slate-900">Services</h3>
+                        <h3 className="text-sm font-semibold text-white">Services</h3>
                         <ul className="mt-4 space-y-3 text-sm">
-                            {serviceLinks.map((service) => (
-                                <li key={service}>
+                            {services.map((service) => (
+                                <li key={service.title}>
                                     <Link
                                         to="/services"
-                                        className="text-slate-600 transition-colors hover:text-slate-900"
+                                        className="text-white/70 transition-colors hover:text-white"
                                     >
-                                        {service}
+                                        {service.title}
                                     </Link>
                                 </li>
                             ))}
                         </ul>
                     </div>
 
-                    <div className="col-span-2 border-t border-slate-200 pt-10 sm:col-span-2 sm:border-t-0 sm:pt-0 lg:col-span-3">
-                        <h3 className="text-sm font-semibold text-slate-900">Contact</h3>
-                        <ul className="mt-4 space-y-3 text-sm text-slate-600">
+                    <div className="col-span-2 border-t border-white/12 pt-10 sm:col-span-2 sm:border-t-0 sm:pt-0 lg:col-span-3">
+                        <h3 className="text-sm font-semibold text-white">Contact</h3>
+                        <ul className="mt-4 space-y-3 text-sm text-white/70">
                             {contactRows.map((row) => (
                                 <li key={row.value} className="flex items-start gap-2.5">
                                     <svg
@@ -175,12 +167,12 @@ export function Footer() {
                                         fill="none"
                                         stroke="currentColor"
                                         strokeWidth="1.75"
-                                        className="mt-0.5 shrink-0 text-blue-600"
+                                        className="mt-0.5 shrink-0 text-white/60"
                                     >
                                         {row.icon}
                                     </svg>
                                     {row.href ? (
-                                        <a href={row.href} className="transition-colors hover:text-slate-900">
+                                        <a href={row.href} className="transition-colors hover:text-white">
                                             {row.value}
                                         </a>
                                     ) : (
@@ -193,8 +185,8 @@ export function Footer() {
                 </div>
             </div>
 
-            <div className="border-t border-slate-200">
-                <div className="mx-auto max-w-7xl px-6 py-6 text-center text-sm text-slate-500 sm:text-left">
+            <div className="border-t border-white/12">
+                <div className="mx-auto max-w-7xl px-6 py-6 text-center text-sm text-white/70 sm:text-left">
                     <p>&copy; {new Date().getFullYear()} JayarathnaTech Solutions. All rights reserved.</p>
                 </div>
             </div>

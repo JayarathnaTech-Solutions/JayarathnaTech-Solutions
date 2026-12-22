@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { MotionLink } from './MotionLink'
+import { primaryButtonClass } from '../lib/ui'
 
 const SCROLL_SHOW_THRESHOLD = 500
 
-// Mobile-only persistent CTA — the hero's own "Get a Quote" button scrolls
+// Mobile-only persistent CTA — the hero's own "Get a quote" button scrolls
 // out of view quickly on small screens, so this keeps the primary
 // conversion action reachable without following the visitor from the top.
 export function StickyMobileCta() {
@@ -22,7 +23,7 @@ export function StickyMobileCta() {
     <AnimatePresence>
       {isVisible && (
         <motion.div
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-sm md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/12 bg-white/95 p-3 backdrop-blur-sm md:hidden"
           initial={{ y: 80, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
@@ -31,9 +32,9 @@ export function StickyMobileCta() {
           <MotionLink
             to="/contact"
             whileTap={{ scale: 0.97 }}
-            className="flex items-center justify-center rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500"
+            className={`${primaryButtonClass} w-full`}
           >
-            Get a Quote
+            Get a quote
           </MotionLink>
         </motion.div>
       )}

@@ -4,91 +4,54 @@ import { Seo } from '../components/Seo'
 import { JsonLd } from '../components/JsonLd'
 import { buildBreadcrumbSchema, siteContact } from '../lib/siteInfo'
 import { staggerItem, staggerContainer, itemTransition } from '../lib/motion'
-import { publicInputClass } from '../lib/ui'
+import { sitePhotos } from '../lib/sitePhotos'
+import { containerClass, primaryButtonClass, publicInputClass, textLinkClass } from '../lib/ui'
 import { createContactMessage } from '../lib/firestore'
 
 const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY as string
 
 const contactDetails = [
-    {
-        label: 'Email',
-        value: siteContact.email,
-        icon: (
-            <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 8l9 6 9-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
-            />
-        ),
-    },
-    {
-        label: 'Phone',
-        value: siteContact.phone,
-        icon: (
-            <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 5a2 2 0 0 1 2-2h2.28a1 1 0 0 1 .98.804l1.11 5.11a1 1 0 0 1-.502 1.11l-1.62.81a11 11 0 0 0 5.516 5.516l.81-1.62a1 1 0 0 1 1.11-.502l5.11 1.11a1 1 0 0 1 .804.98V19a2 2 0 0 1-2 2h-1C9.163 21 3 14.837 3 7Z"
-            />
-        ),
-    },
-    {
-        label: 'Location',
-        value: siteContact.location,
-        icon: (
-            <>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 21s7-6.5 7-11a7 7 0 1 0-14 0c0 4.5 7 11 7 11Z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 13a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-            </>
-        ),
-    },
+    { label: 'Email', value: siteContact.email, href: `mailto:${siteContact.email}` },
+    { label: 'Phone', value: siteContact.phone, href: `tel:${siteContact.phone.replace(/\s+/g, '')}` },
+    { label: 'Location', value: siteContact.location },
 ]
 
-function Info() {
-    return (
-        <motion.div initial="hidden" animate="visible" variants={staggerContainer}>
-            <motion.span
-                variants={staggerItem}
-                transition={itemTransition}
-                className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-600"
-            >
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-                Get in Touch
-            </motion.span>
+const Info = () => (
+    <motion.div initial="hidden" animate="visible" variants={staggerContainer}>
+        <motion.h1
+            variants={staggerItem}
+            transition={itemTransition}
+            className="text-5xl leading-none font-bold tracking-[-0.04em] text-balance sm:text-7xl"
+        >
+            Tell us about your project
+        </motion.h1>
 
-            <motion.h1
-                variants={staggerItem}
-                transition={itemTransition}
-                className="mt-5 text-4xl font-bold tracking-tight sm:text-6xl"
-            >
-                Let&rsquo;s Build Something
-                <br/>
-                <span className="bg-linear-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Amazing Together</span>
-            </motion.h1>
+        <motion.p variants={staggerItem} transition={itemTransition} className="mt-6 max-w-md text-lg text-white/80">
+            A few lines are enough to start. We reply within 1-2 business days.
+        </motion.p>
 
-            <motion.p variants={staggerItem} transition={itemTransition} className="mt-5 max-w-md text-lg text-slate-600">
-                Have a project in mind or want to learn more about our services? We&rsquo;d love to
-                hear from you.
-            </motion.p>
-
-            <motion.div variants={staggerItem} transition={itemTransition} className="mt-8 space-y-5">
-                {contactDetails.map((detail) => (
-                    <div key={detail.label} className="flex items-center gap-4">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                                {detail.icon}
-                            </svg>
-                        </div>
-                        <div>
-                            <p className="text-sm text-slate-500">{detail.label}</p>
-                            <p className="font-medium">{detail.value}</p>
-                        </div>
-                    </div>
-                ))}
-            </motion.div>
-        </motion.div>
-    )
-}
+        <motion.dl
+            variants={staggerItem}
+            transition={itemTransition}
+            className="mt-12 max-w-md divide-y divide-white/20 border-y border-white/20"
+        >
+            {contactDetails.map((detail) => (
+                <div key={detail.label} className="flex flex-wrap justify-between gap-x-6 py-4">
+                    <dt className="text-white/75">{detail.label}</dt>
+                    <dd className="font-medium">
+                        {detail.href ? (
+                            <a href={detail.href} className="underline-offset-4 hover:underline">
+                                {detail.value}
+                            </a>
+                        ) : (
+                            detail.value
+                        )}
+                    </dd>
+                </div>
+            ))}
+        </motion.dl>
+    </motion.div>
+)
 
 function Field({
     label,
@@ -105,7 +68,7 @@ function Field({
 }) {
     return (
         <div>
-            <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-slate-700">
+            <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-ink">
                 {label}
             </label>
             <input
@@ -125,19 +88,19 @@ type Status = 'idle' | 'submitting' | 'success' | 'error'
 function SuccessState({ onReset }: { onReset: () => void }) {
     return (
         <div className="flex flex-col items-center py-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-500/10 text-blue-600">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blush text-ink">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
                 </svg>
             </div>
-            <h3 className="mt-4 text-lg font-semibold">Message Sent!</h3>
-            <p className="mt-2 text-sm text-slate-600">
+            <h3 className="mt-4 text-lg font-semibold">Message sent</h3>
+            <p className="mt-2 text-sm text-dusk">
                 Thanks for reaching out — we&rsquo;ll get back to you within 1-2 business days.
             </p>
             <button
                 type="button"
                 onClick={onReset}
-                className="mt-6 text-sm font-medium text-blue-600 hover:text-blue-500"
+                className={`mt-6 ${textLinkClass}`}
             >
                 Send another message
             </button>
@@ -189,7 +152,7 @@ function ContactForm() {
 
     return (
         <motion.div
-            className="rounded-xl border border-slate-200 bg-white p-8"
+            className="self-start rounded-2xl bg-white p-6 text-ink sm:p-8"
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
@@ -205,7 +168,7 @@ function ContactForm() {
                     <Field label="Phone" name="phone" type="tel" placeholder="Your phone number" required />
 
                     <div>
-                        <label htmlFor="message" className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="message" className="mb-1.5 block text-sm font-medium text-ink">
                             Message
                         </label>
                         <textarea
@@ -219,18 +182,16 @@ function ContactForm() {
                     </div>
 
                     {status === 'error' && (
-                        <p className="text-sm text-red-400">Something went wrong — please try again.</p>
+                        <p className="text-sm text-red-700">Something went wrong — please try again.</p>
                     )}
 
-                    <motion.button
+                    <button
                         type="submit"
                         disabled={status === 'submitting'}
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
+                        className={`${primaryButtonClass} w-full`}
                     >
                         {status === 'submitting' ? 'Sending…' : 'Send Message'}
-                    </motion.button>
+                    </button>
                 </form>
             )}
         </motion.div>
@@ -252,8 +213,18 @@ export function Contact() {
                 ])}
             />
 
-            <section className="mx-auto max-w-7xl px-6 py-24">
-                <div className="grid gap-12 lg:grid-cols-2">
+            <section className="relative isolate overflow-hidden bg-night text-white">
+                <img
+                    src={sitePhotos.hillDawn.src}
+                    srcSet={sitePhotos.hillDawn.srcSet}
+                    sizes="100vw"
+                    alt=""
+                    className="absolute inset-0 -z-10 h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 -z-10 bg-night/45" />
+                <div
+                    className={`${containerClass} grid gap-14 pt-[calc(var(--nav-bottom)+4rem)] pb-20 sm:pb-28 lg:grid-cols-2 lg:gap-20`}
+                >
                     <Info />
                     <ContactForm />
                 </div>

@@ -3,6 +3,38 @@
 
 @theme {
     --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+    /* Public site palette. Night surfaces take white text; mist and white take ink. */
+    --color-night: #0d0a22;
+    --color-night-raised: #1a1440;
+    --color-ink: #180f3c;
+    --color-dusk: #5b5475;
+    --color-mist: #f6f5fa;
+    --color-blush: #f2b8c0;
+    --color-blush-light: #f7c9d0;
+    --color-iris: #7f70e8;
+}
+
+/* Shared by the navbar and the home hero, whose headline is sized to clear the bar. */
+:root {
+    --nav-u: clamp(0.86px, min(calc(100vw / 1440), calc(100vh / 900)), 1.2px);
+    --nav-top: calc(40 * var(--nav-u));
+    --nav-height: calc(48 * var(--nav-u));
+    --nav-bottom: calc(var(--nav-top) + var(--nav-height));
+}
+
+@media (width < 1024px) {
+    :root {
+        --nav-top: 16px;
+        --nav-height: 88px;
+    }
+}
+
+@media (width < 1024px) and (height <= 500px) and (orientation: landscape) {
+    :root {
+        --nav-top: 12px;
+        --nav-height: 34px;
+    }
 }
 
 @layer base {

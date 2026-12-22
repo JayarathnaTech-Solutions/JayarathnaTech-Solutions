@@ -42,6 +42,6 @@ export default {
     transform,
     transformIgnorePatterns,
     moduleNameMapper: {
-        '\\.(css|png|jpe?g|webp|gif|svg)$': '<rootDir>/jest/file-stub.cjs',
+        '\\.(css|png|jpe?g|webp|gif|svg|mp4)$': '<rootDir>/jest/file-stub.cjs',
     },
 }
