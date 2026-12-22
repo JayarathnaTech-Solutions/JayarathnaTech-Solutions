@@ -437,3 +437,11 @@ this file only tracks scope and progress.
 - [x] CC0 page photos stored locally with recorded sources
 - [x] Compressed hero media hosted with the site (`src/assets/hero/`)
 - [x] Regenerate `public/og-image.jpg` in the new look
+
+## 21. Admin — Dark Amber Redesign
+- [x] Dark theme on every admin page, sign-in included; public site and portal unchanged
+- [x] Grouped sidebar with profile card, breadcrumb, page search (Ctrl/⌘ K)
+- [x] Metric cards with five-month sparklines, per currency (LKR/USD never summed)
+- [x] Sales trend (quoted vs received) and revenue breakdown with a next-action line
+- [x] Recent transactions built from invoices: search, selection totals, engagement link
+- [x] Editor version with quote figures only (invoices and engagements are admin-only)

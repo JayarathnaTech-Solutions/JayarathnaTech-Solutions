@@ -18,3 +18,8 @@ export const textLinkClass =
     'font-medium text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink'
 
 export const containerClass = 'mx-auto w-full max-w-7xl px-6'
+
+// Admin dashboard.
+export const adminLabelClass = 'text-[10px] font-bold uppercase tracking-widest text-admin-label'
+
+export const adminCardClass = 'rounded-xl border border-admin-line bg-admin-surface'

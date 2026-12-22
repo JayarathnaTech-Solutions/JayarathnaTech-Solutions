@@ -1,0 +1,166 @@
+import { describe, expect, it, jest } from '@jest/globals'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { User } from 'firebase/auth'
+import { signOut } from 'firebase/auth'
+import { Route, Routes } from 'react-router'
+import { AdminLayout } from '../../admin/AdminLayout'
+import { useAuth } from '../../admin/AuthContext'
+import { buildStaffMember } from '../support/factories'
+import { renderAtRoute } from '../support/render'
+import type { StaffRole } from '../../types'
+
+jest.mock('../../admin/AuthContext', () => ({
+    ...jest.requireActual<typeof import('../../admin/AuthContext')>('../../admin/AuthContext'),
+    useAuth: jest.fn(),
+}))
+
+jest.mock('firebase/auth', () => ({
+    ...jest.requireActual<typeof import('firebase/auth')>('firebase/auth'),
+    signOut: jest.fn(),
+}))
+
+const renderLayout = (role: StaffRole, route: string) => {
+    jest.mocked(useAuth).mockReturnValue({
+        user: {} as User,
+        staff: buildStaffMember({ role, name: 'Amaya Perera' }),
+    })
+
+    return renderAtRoute(
+        <Routes>
+            <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<p>Dashboard page</p>} />
+                <Route path="quotes" element={<p>Quotes page</p>} />
+                <Route path="staff" element={<p>Staff page</p>} />
+                <Route path="engagements" element={<p>Engagements page</p>} />
+                <Route path="*" element={<p>Some other page</p>} />
+            </Route>
+        </Routes>,
+        route,
+    )
+}
+
+const linkNames = (container: HTMLElement) =>
+    within(container)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+
+describe('AdminLayout', () => {
+    it('groups every page under a heading for admins', () => {
+        renderLayout('admin', '/admin')
+
+        const navigation = screen.getByRole('navigation', { name: 'Admin pages' })
+        expect(linkNames(navigation)).toEqual([
+            'Dashboard',
+            'Projects',
+            'Companies',
+            'Testimonials',
+            'Quotes',
+            'Agreements',
+            'Messages',
+            'Customers',
+            'Engagements',
+            'Staff',
+            'Settings',
+        ])
+        expect(within(navigation).getByRole('heading', { name: 'Main menu' })).toBeInTheDocument()
+    })
+
+    it.each([
+        ['developer', '/admin/engagements', ['Engagements']],
+        ['hr', '/admin/staff', ['Staff']],
+        [
+            'editor',
+            '/admin',
+            ['Dashboard', 'Projects', 'Companies', 'Testimonials', 'Quotes', 'Agreements', 'Messages'],
+        ],
+    ] as const)('shows %s only the pages they can open', (role, route, expected) => {
+        renderLayout(role, route)
+
+        expect(linkNames(screen.getByRole('navigation', { name: 'Admin pages' }))).toEqual(expected)
+    })
+
+    it('leaves out the heading of a group with no pages for the role', () => {
+        renderLayout('hr', '/admin/staff')
+
+        expect(screen.queryByRole('heading', { name: 'Main menu' })).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['developer', 'Engagements page'],
+        ['hr', 'Staff page'],
+    ] as const)('sends %s away from the dashboard', (role, expected) => {
+        renderLayout(role, '/admin')
+
+        expect(screen.getByText(expected)).toBeInTheDocument()
+    })
+
+    it.each([
+        ['/admin', 'Dashboard', 'Overview'],
+        ['/admin/quotes', 'Dashboard', 'Quotes'],
+    ])('shows where %s is in the breadcrumb', (route, parent, current) => {
+        renderLayout('admin', route)
+
+        const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' })
+        expect(within(breadcrumb).getByText(parent)).toBeInTheDocument()
+        expect(within(breadcrumb).getByText(current)).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('focuses the page search with the keyboard shortcut', async () => {
+        const user = userEvent.setup()
+        renderLayout('admin', '/admin')
+
+        await user.keyboard('{Control>}k{/Control}')
+
+        expect(screen.getByRole('searchbox', { name: 'Search pages' })).toHaveFocus()
+    })
+
+    it('opens the first matching page on Enter', async () => {
+        const user = userEvent.setup()
+        renderLayout('admin', '/admin')
+
+        await user.type(screen.getByRole('searchbox', { name: 'Search pages' }), 'quo{Enter}')
+
+        expect(screen.getByText('Quotes page')).toBeInTheDocument()
+    })
+
+    // "st" is also inside "Testimonials", which comes earlier in the menu.
+    it('puts pages that start with the search first', async () => {
+        const user = userEvent.setup()
+        renderLayout('admin', '/admin')
+
+        await user.type(screen.getByRole('searchbox', { name: 'Search pages' }), 'st{Enter}')
+
+        expect(screen.getByText('Staff page')).toBeInTheDocument()
+    })
+
+    it('does not offer a page the role cannot open', async () => {
+        const user = userEvent.setup()
+        renderLayout('editor', '/admin')
+
+        await user.type(screen.getByRole('searchbox', { name: 'Search pages' }), 'settings')
+
+        expect(screen.getByText('No pages found')).toBeInTheDocument()
+    })
+
+    it('asks before signing out', async () => {
+        const user = userEvent.setup()
+        renderLayout('admin', '/admin')
+
+        await user.click(screen.getByRole('button', { name: 'Sign out' }))
+
+        expect(screen.getByRole('dialog', { name: 'Sign out?' })).toBeInTheDocument()
+        expect(signOut).not.toHaveBeenCalled()
+    })
+
+    // The sticky sidebar is its own stacking layer: a dialog inside it is
+    // painted under the header and the charts.
+    it('opens the sign-out dialog outside the sidebar', async () => {
+        const user = userEvent.setup()
+        renderLayout('admin', '/admin')
+
+        await user.click(screen.getByRole('button', { name: 'Sign out' }))
+
+        expect(screen.getByRole('complementary')).not.toContainElement(screen.getByRole('dialog', { name: 'Sign out?' }))
+    })
+})

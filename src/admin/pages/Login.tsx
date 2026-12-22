@@ -54,7 +54,7 @@ export function Login() {
             <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-900">
                 <div className="w-full max-w-sm">
                     <div className="flex justify-center">
-                        <Logo />
+                        <Logo variant="dark" />
                     </div>
 
                     <div className="mt-8 rounded-xl border border-slate-200 bg-white p-8 text-center">
