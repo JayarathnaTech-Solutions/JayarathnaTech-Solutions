@@ -8,23 +8,22 @@ import {
     type DocumentSnapshot,
 } from 'firebase/firestore'
 import { db } from '../firebase/config'
+import { toDay } from './invoices'
 import { defaultIncludeBankDetails, defaultSplitPayment } from './quote'
 import type {
     BankDetails,
-    ChatMessage,
     Company,
     ContactMessage,
     Customer,
-    Engagement,
-    Invoice,
-    Phase,
-    PhaseStatus,
+    IBillingContact,
+    IInvoice,
+    IReceipt,
+    IVoidable,
     Project,
     Quote,
     QuoteCurrency,
     QuoteLineItem,
     QuoteStatus,
-    Sprint,
     StaffMember,
     StaffPersonalInfo,
     Testimonial,
@@ -125,75 +124,12 @@ export function customerFromDoc(
     if (!data) throw new Error(`Customer ${doc.id} does not exist`)
     return {
         id: doc.id,
-        uid: data.uid ?? doc.id,
-        email: data.email,
         name: data.name,
-        company: data.company,
-        mustChangePassword: data.mustChangePassword ?? false,
-        createdBy: data.createdBy,
+        company: data.company ?? '',
+        email: data.email ?? '',
+        phone: data.phone ?? '',
+        address: data.address ?? '',
         createdAt: toIsoString(data.createdAt),
-    }
-}
-
-// `sprints` has gone through two earlier shapes on this feature: originally
-// `string[]` + a separate `currentSprintIndex` pointer, then briefly a flat
-// `{ name, status }[]` (one status per phase, no grouping). Now sprints are
-// nested — each sprint has its own name and its own phase checklist — so
-// reads translate whichever old shape they find into that: a flat legacy
-// list becomes a single "Sprint 1" group; a bare string list derives each
-// phase's status from the old index pointer first.
-function parsePhase(raw: unknown): Phase {
-    if (typeof raw === 'string') return { name: raw, status: 'not_started' }
-    const item = raw as { name?: string; status?: PhaseStatus } | null | undefined
-    return { name: item?.name ?? '', status: item?.status ?? 'not_started' }
-}
-
-function parseSprints(rawSprints: unknown, legacyCurrentIndex: unknown): Sprint[] {
-    if (!Array.isArray(rawSprints) || rawSprints.length === 0) return []
-
-    const first = rawSprints[0] as { phases?: unknown } | string
-    if (typeof first === 'object' && first !== null && Array.isArray(first.phases)) {
-        // Already the current nested shape.
-        return rawSprints.map((group, index) => {
-            const g = group as { name?: string; phases?: unknown[] }
-            return { name: g?.name ?? `Sprint ${index + 1}`, phases: (g?.phases ?? []).map(parsePhase) }
-        })
-    }
-
-    // Flat legacy shape (string[] with currentSprintIndex, or {name,status}[])
-    // — becomes the single "Sprint 1" group.
-    const legacyIndex = typeof legacyCurrentIndex === 'number' ? legacyCurrentIndex : -1
-    const phases: Phase[] = rawSprints.map((item, index) => {
-        if (typeof item === 'string') {
-            const status: PhaseStatus = index < legacyIndex ? 'completed' : index === legacyIndex ? 'in_progress' : 'not_started'
-            return { name: item, status }
-        }
-        return parsePhase(item)
-    })
-    return [{ name: 'Sprint 1', phases }]
-}
-
-export function engagementFromDoc(
-    doc: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
-): Engagement {
-    const data = doc.data()
-    if (!data) throw new Error(`Engagement ${doc.id} does not exist`)
-    return {
-        id: doc.id,
-        customerId: data.customerId,
-        customerEmail: data.customerEmail,
-        title: data.title,
-        description: data.description ?? '',
-        totalValue: data.totalValue ?? 0,
-        currency: data.currency ?? 'USD',
-        status: data.status,
-        assignedDeveloperEmails: data.assignedDeveloperEmails ?? [],
-        sprints: parseSprints(data.sprints, data.currentSprintIndex),
-        advanceInvoiceId: data.advanceInvoiceId ?? '',
-        finalInvoiceId: data.finalInvoiceId ?? '',
-        createdBy: data.createdBy,
-        createdAt: toIsoString(data.createdAt),
-        updatedAt: toIsoString(data.updatedAt),
     }
 }
 
@@ -210,44 +146,96 @@ export function bankDetailsFromDoc(
     }
 }
 
-export function chatMessageFromDoc(
-    doc: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
-): ChatMessage {
-    const data = doc.data()
-    if (!data) throw new Error(`Chat message ${doc.id} does not exist`)
+const billingContactFrom = (data: DocumentData | undefined): IBillingContact => ({
+    name: data?.name ?? '',
+    company: data?.company ?? '',
+    phone: data?.phone ?? '',
+    email: data?.email ?? '',
+    address: data?.address ?? '',
+})
+
+const voidMarkFrom = (data: DocumentData): IVoidable =>
+    data.voidedAt ? { voidedAt: toIsoString(data.voidedAt), voidReason: data.voidReason ?? '' } : {}
+
+// The old engagements feature kept invoices in this same collection: half the
+// engagement's price each, no number, no items, and `status` instead of an
+// amount paid. Only the customer's id was stored, so the name is looked up by
+// the caller (see `loadBilling`).
+const legacyInvoiceFrom = (id: string, data: DocumentData): IInvoice => {
+    const isVerified = data.status === 'verified'
+    const createdAt = toIsoString(data.createdAt)
+
     return {
-        id: doc.id,
-        senderId: data.senderId,
-        senderEmail: data.senderEmail,
-        senderName: data.senderName,
-        senderRole: data.senderRole,
-        text: data.text,
-        attachmentUrl: data.attachmentUrl,
-        attachmentType: data.attachmentType,
-        createdAt: toIsoString(data.createdAt),
+        id,
+        number: id.slice(0, 6).toUpperCase(),
+        billTo: billingContactFrom(undefined),
+        issueDate: toDay(new Date(createdAt)),
+        dueDate: null,
+        items: [
+            {
+                name: data.type === 'advance' ? 'Advance payment' : 'Final payment',
+                description: '',
+                quantity: 1,
+                unitPrice: data.amount,
+            },
+        ],
+        currency: data.currency ?? 'USD',
+        taxPercent: 0,
+        total: data.amount,
+        amountPaid: data.amountPaid ?? (isVerified ? data.amount : 0),
+        notes: '',
+        createdAt,
+        engagementId: data.engagementId,
+        customerId: data.customerId,
+        ...(isVerified && !data.voidedAt
+            ? { paidOn: toDay(new Date(data.verifiedAt ? toIsoString(data.verifiedAt) : createdAt)) }
+            : {}),
+        ...voidMarkFrom(data),
     }
 }
 
-export function invoiceFromDoc(
+export const invoiceFromDoc = (
     doc: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
-): Invoice {
+): IInvoice => {
     const data = doc.data()
     if (!data) throw new Error(`Invoice ${doc.id} does not exist`)
+    if (data.engagementId) return legacyInvoiceFrom(doc.id, data)
     return {
         id: doc.id,
-        engagementId: data.engagementId,
-        customerId: data.customerId,
-        type: data.type,
-        amount: data.amount,
-        currency: data.currency ?? 'USD',
-        paymentMethod: data.paymentMethod,
-        status: data.status,
-        feeLineItem: data.feeLineItem,
-        proofUrl: data.proofUrl,
-        proofSubmittedAt: data.proofSubmittedAt ? toIsoString(data.proofSubmittedAt) : undefined,
-        verifiedBy: data.verifiedBy,
-        verifiedAt: data.verifiedAt ? toIsoString(data.verifiedAt) : undefined,
+        number: data.number,
+        billTo: billingContactFrom(data.billTo),
+        issueDate: data.issueDate,
+        dueDate: data.dueDate,
+        items: data.items,
+        currency: data.currency,
+        taxPercent: data.taxPercent ?? 0,
+        total: data.total,
+        amountPaid: data.amountPaid,
+        notes: data.notes ?? '',
         createdAt: toIsoString(data.createdAt),
+        ...voidMarkFrom(data),
+    }
+}
+
+export const receiptFromDoc = (
+    doc: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
+): IReceipt => {
+    const data = doc.data()
+    if (!data) throw new Error(`Receipt ${doc.id} does not exist`)
+    return {
+        id: doc.id,
+        number: data.number,
+        invoiceId: data.invoiceId,
+        invoiceNumber: data.invoiceNumber,
+        invoiceTotal: data.invoiceTotal,
+        balanceAfter: data.balanceAfter,
+        receivedFrom: billingContactFrom(data.receivedFrom),
+        paymentDate: data.paymentDate,
+        method: data.method,
+        amount: data.amount,
+        currency: data.currency,
+        createdAt: toIsoString(data.createdAt),
+        ...voidMarkFrom(data),
     }
 }
 

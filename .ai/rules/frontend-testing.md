@@ -6,7 +6,7 @@ This file governs **how the JayarathnaTech Solutions React app and `src/lib/` ar
 
 ## Status in This Repository
 
-**Everything under `src/` is covered by these rules** — the public site (`src/pages`), the admin dashboard (`src/admin`), the customer portal (`src/portal`), shared components and `src/lib`. Tests use Jest 30 with `@testing-library/react` + `@testing-library/user-event` and `@testing-library/jest-dom` matchers. Its Jest mechanics (the `jest/` support folder, the Babel transform, ESM `node_modules`) are recorded in `CLAUDE.md` under Testing. If a React Native app is ever added, it follows this file with React Native Testing Library in place of React Testing Library.
+**Everything under `src/` is covered by these rules** — the public site (`src/pages`), the admin dashboard (`src/admin`), shared components and `src/lib`. Tests use Jest 30 with `@testing-library/react` + `@testing-library/user-event` and `@testing-library/jest-dom` matchers. Its Jest mechanics (the `jest/` support folder, the Babel transform, ESM `node_modules`) are recorded in `CLAUDE.md` under Testing. If a React Native app is ever added, it follows this file with React Native Testing Library in place of React Testing Library.
 
 The runner is already set up (`npm test`), so there is no excuse for a component arriving before its test. You cannot write a failing test first if there is nothing to run it with — retrofitting tests onto untested components is a different and much worse job, and much of the existing app is in that position (see `Known gaps` in `AGENTS.md`).
 
@@ -105,13 +105,13 @@ The layers come from [`frontend-react.md`](frontend-react.md). Every layer gets 
 
 | Layer | Tool | What the test proves |
 | --- | --- | --- |
-| **Pages and components** (`src/pages`, `src/admin/pages`, `src/portal/pages`, `src/components`) | RTL `render` + `screen` + `user-event` | What the user sees and can do: rendered output, interaction, loading, empty, error and unauthorized states |
+| **Pages and components** (`src/pages`, `src/admin/pages`, `src/components`) | RTL `render` + `screen` + `user-event` | What the user sees and can do: rendered output, interaction, loading, empty, error and unauthorized states |
 | **Route guards and layouts** (`RequireAuth`, `RequireCustomerAuth`, `AdminLayout` role redirects) | RTL with `MemoryRouter` | Each auth state and role lands on the right screen |
-| **Hooks** (`src/lib/use*.ts`, `src/admin/use*.ts`, `src/portal/use*.ts`) | RTL `renderHook` | Returned values and transitions across rerenders. Prefer testing a hook through a component that uses it; use `renderHook` when the hook is shared and has branches of its own |
+| **Hooks** (`src/lib/use*.ts`, `src/admin/use*.ts`) | RTL `renderHook` | Returned values and transitions across rerenders. Prefer testing a hook through a component that uses it; use `renderHook` when the hook is shared and has branches of its own |
 | **Global state** (`AuthContext`, `CustomerAuthContext`, or Redux slices if ever adopted) | Plain Jest / RTL | Each transition produces the next state — see [`redux.md`](redux.md) |
 | **Data access** (`src/lib/firestore.ts` mappers and writes, `src/lib/customerProvisioning.ts`) | Jest with `firebase/*` mocked | Mappers produce the right interface from a snapshot (missing fields, legacy docs, `Timestamp` → ISO); writes send the right payload; failures surface the right error |
 | **External-service adapters** (`src/lib/cloudinary.ts`, PDF builders, `src/lib/analytics.ts`) | Jest with the vendor mocked | The adapter's own behavior only — what it sends, how it reports progress and failure |
-| **Pure logic** (`src/lib/quote.ts`, `engagement.ts`, `format.ts`, `blog.ts`, …) | Plain Jest | Pure logic, at its boundaries |
+| **Pure logic** (`src/lib/quote.ts`, `invoices.ts`, `format.ts`, `blog.ts`, …) | Plain Jest | Pure logic, at its boundaries |
 
 **Component tests are the primary layer** — they prove that rendering, state, handlers, routing and data loading actually compose. Isolated tests exist for logic with enough branches that driving it through the UI would be slow or indirect.
 
@@ -127,9 +127,9 @@ The happy path is the *start* of coverage, never the whole of it. Walk this list
 | **Empty and absent** | empty list, empty string, missing optional field, explicit `null`, a field an older Firestore document lacks |
 | **Boundaries** | zero, one, many items; first and last page (`chunk` paging); the list exactly at the page size |
 | **Form validation** | each rule that can fail, asserted as a message **against the right input** |
-| **Authentication** | signed out → redirected to the right login (`/admin/login`, `/portal/login`); an unverified customer → the verification gate; `mustChangePassword` → the forced change form |
+| **Authentication** | signed out → redirected to `/admin/login`; signed in but not staff → refused |
 | **Authorization** | each staff role that must be refused (`AdminLayout` redirects, `NotStaff`), and a Firestore `permission-denied` surfaced as a refusal, not a blank screen |
-| **Not found** | a missing project, blog post, engagement or invite → the not-found state, not a crash on `undefined` |
+| **Not found** | a missing project, blog post or invite → the not-found state, not a crash on `undefined` |
 | **Interaction** | the disabled state actually blocks the action; **double submit does not fire two writes**; a click during loading is ignored |
 | **Race and staleness** | a slow response arriving after the input changed must not overwrite newer state; an unmounted component must not set state |
 | **Offline and failure** | network or Firestore error surfaces a retry path; retry actually re-requests |

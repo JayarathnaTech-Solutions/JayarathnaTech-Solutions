@@ -32,7 +32,6 @@ const renderLayout = (role: StaffRole, route: string) => {
                 <Route index element={<p>Dashboard page</p>} />
                 <Route path="quotes" element={<p>Quotes page</p>} />
                 <Route path="staff" element={<p>Staff page</p>} />
-                <Route path="engagements" element={<p>Engagements page</p>} />
                 <Route path="*" element={<p>Some other page</p>} />
             </Route>
         </Routes>,
@@ -56,18 +55,19 @@ describe('AdminLayout', () => {
             'Companies',
             'Testimonials',
             'Quotes',
+            'Invoices',
+            'Receipts',
+            'Reports',
+            'Customers',
             'Agreements',
             'Messages',
-            'Customers',
-            'Engagements',
             'Staff',
             'Settings',
         ])
-        expect(within(navigation).getByRole('heading', { name: 'Main menu' })).toBeInTheDocument()
+        expect(within(navigation).getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
     })
 
     it.each([
-        ['developer', '/admin/engagements', ['Engagements']],
         ['hr', '/admin/staff', ['Staff']],
         [
             'editor',
@@ -87,12 +87,25 @@ describe('AdminLayout', () => {
     })
 
     it.each([
-        ['developer', 'Engagements page'],
-        ['hr', 'Staff page'],
-    ] as const)('sends %s away from the dashboard', (role, expected) => {
-        renderLayout(role, '/admin')
+        ['hr', '/admin', 'Staff page'],
+        ['editor', '/admin/invoices', 'Dashboard page'],
+    ] as const)('sends %s from %s to a page they can open', (role, route, expected) => {
+        renderLayout(role, route)
 
         expect(screen.getByText(expected)).toBeInTheDocument()
+    })
+
+    it.each(['developer', 'qa', 'intern', 'uiux'] as const)('tells %s staff there is nothing for them here', (role) => {
+        renderLayout(role, '/admin')
+
+        expect(screen.getByRole('heading', { name: 'Nothing here for your role yet' })).toBeInTheDocument()
+        expect(screen.queryByText('Dashboard page')).not.toBeInTheDocument()
+    })
+
+    it('shows the company logo in the sidebar', () => {
+        renderLayout('admin', '/admin')
+
+        expect(within(screen.getByRole('complementary')).getByRole('img', { name: 'JayarathnaTech Solutions' })).toBeInTheDocument()
     })
 
     it.each([

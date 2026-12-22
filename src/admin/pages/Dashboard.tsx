@@ -13,6 +13,7 @@ import {
     receivedAmounts,
     totalsByMonth,
 } from '../../lib/dashboardMetrics'
+import { invoiceStatus, toDay } from '../../lib/invoices'
 import { useDashboardData } from '../../lib/useDashboardData'
 import { useAuth } from '../AuthContext'
 import { PendingTestimonials, RecentMessages, TaskCounts } from '../components/dashboard/ActivityCards'
@@ -21,7 +22,7 @@ import { MetricCard } from '../components/dashboard/MetricCard'
 import { RevenueBreakdown } from '../components/dashboard/RevenueBreakdown'
 import { SalesTrendChart } from '../components/dashboard/SalesTrendChart'
 import { TransactionsTable } from '../components/dashboard/TransactionsTable'
-import type { Currency, IDashboardData, IDashboardTask } from '../../types'
+import type { Currency, IDashboardData, IDashboardTask, InvoiceStatus } from '../../types'
 
 const METRIC_MONTHS = 5
 const TREND_MONTHS = 8
@@ -35,18 +36,17 @@ interface CurrencySwitchProps {
 
 const oncePerDate = (items: { createdAt: string }[]) => items.map((item) => ({ date: item.createdAt, amount: 1 }))
 
+const countStatuses = (data: IDashboardData, statuses: InvoiceStatus[]) =>
+    data.billing?.invoices.filter((invoice) => statuses.includes(invoiceStatus(invoice, toDay(new Date())))).length ?? 0
+
 const listTasks = (data: IDashboardData): IDashboardTask[] => [
-    ...(data.payments
+    ...(data.billing
         ? [
+              { label: 'Overdue invoices', count: countStatuses(data, ['overdue']), to: '/admin/invoices?status=overdue' },
               {
-                  label: 'Payments needing review',
-                  count: data.payments.invoices.filter((invoice) => invoice.status === 'proof_submitted').length,
-                  to: '/admin/engagements',
-              },
-              {
-                  label: 'Engagements awaiting advance',
-                  count: data.payments.engagements.filter((engagement) => engagement.status === 'pending_advance').length,
-                  to: '/admin/engagements',
+                  label: 'Invoices not yet due',
+                  count: countStatuses(data, ['due', 'partially_paid']),
+                  to: '/admin/invoices?status=due',
               },
           ]
         : []),
@@ -62,14 +62,14 @@ const listTasks = (data: IDashboardData): IDashboardTask[] => [
 
 // The one thing most worth doing next, money first.
 const pickInsight = (data: IDashboardData): { text: string; to: string | null } => {
-    const inReview = data.payments?.invoices.filter((invoice) => invoice.status === 'proof_submitted').length ?? 0
+    const overdue = countStatuses(data, ['overdue'])
     const unread = data.unreadMessagesCount
     const testimonials = data.pendingTestimonialsCount
 
-    if (inReview > 0) {
+    if (overdue > 0) {
         return {
-            text: inReview === 1 ? '1 payment is waiting for your review' : `${inReview} payments are waiting for your review`,
-            to: '/admin/engagements',
+            text: overdue === 1 ? '1 invoice is overdue' : `${overdue} invoices are overdue`,
+            to: '/admin/invoices?status=overdue',
         }
     }
     if (unread > 0) {
@@ -135,11 +135,11 @@ const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Curr
 
     return (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {data.payments && (
+            {data.billing && (
                 <MetricCard
                     title="Received this month"
-                    hint={`Verified payments in ${currency}`}
-                    monthlyTotals={totalsByMonth(receivedAmounts(data.payments.invoices, currency), months)}
+                    hint={`Payments received in ${currency}`}
+                    monthlyTotals={totalsByMonth(receivedAmounts(data.billing, currency), months)}
                     format={money}
                 />
             )}
@@ -149,11 +149,11 @@ const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Curr
                 monthlyTotals={totalsByMonth(quotedAmounts(data.quotes, currency), months)}
                 format={money}
             />
-            {data.payments ? (
+            {data.billing ? (
                 <MetricCard
-                    title="New engagements"
-                    hint="Engagements created this month"
-                    monthlyTotals={totalsByMonth(oncePerDate(data.payments.engagements), months)}
+                    title="New invoices"
+                    hint="Invoices issued this month, void ones left out"
+                    monthlyTotals={totalsByMonth(oncePerDate(data.billing.invoices.filter((invoice) => !invoice.voidedAt)), months)}
                 />
             ) : (
                 <>
@@ -180,7 +180,8 @@ const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Curr
 
 const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: Currency }) => {
     const now = new Date()
-    const invoices = data.payments?.invoices ?? null
+    const today = toDay(now)
+    const invoices = data.billing?.invoices ?? null
     const insight = pickInsight(data)
 
     return (
@@ -188,19 +189,24 @@ const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: 
             <Metrics data={data} currency={currency} now={now} />
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <SalesTrendChart
-                    points={buildSalesTrend({ quotes: data.quotes, invoices, currency, months: lastMonths(now, TREND_MONTHS) })}
+                    points={buildSalesTrend({
+                        quotes: data.quotes,
+                        billing: data.billing,
+                        currency,
+                        months: lastMonths(now, TREND_MONTHS),
+                    })}
                     currency={currency}
                 />
                 <RevenueBreakdown
                     title={invoices ? 'Revenue breakdown' : 'Quote breakdown'}
                     totalLabel={invoices ? 'invoiced' : 'in total'}
-                    rows={invoices ? paymentBreakdown(invoices, currency) : quoteBreakdown(data.quotes, currency)}
+                    rows={invoices ? paymentBreakdown(invoices, currency, today) : quoteBreakdown(data.quotes, currency)}
                     currency={currency}
                     weeklyQuotes={countPerWeek(data.quotes.map((quote) => quote.createdAt), now, QUOTE_WEEKS)}
-                    insight={<InsightBar text={insight.text} to={insight.to} showSettings={data.payments !== null} />}
+                    insight={<InsightBar text={insight.text} to={insight.to} showSettings={data.billing !== null} />}
                 />
             </div>
-            {data.payments && <TransactionsTable transactions={buildTransactions(data.payments)} />}
+            {invoices && <TransactionsTable transactions={buildTransactions(invoices, today)} />}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <TaskCounts tasks={listTasks(data)} />
                 <RecentMessages messages={data.recentMessages} />
@@ -216,7 +222,7 @@ export const Dashboard = () => {
     const [dismissed, setDismissed] = useState(false)
     const [chosenCurrency, setChosenCurrency] = useState<Currency | null>(null)
 
-    const records = data ? [...data.quotes, ...(data.payments?.invoices ?? [])] : []
+    const records = data ? [...data.quotes, ...(data.billing?.invoices ?? [])] : []
     const currency = chosenCurrency ?? mainCurrency(records)
     const usesBothCurrencies = CURRENCIES.every((option) => records.some((record) => record.currency === option))
 

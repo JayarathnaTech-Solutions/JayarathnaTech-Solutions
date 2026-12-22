@@ -65,16 +65,6 @@
     gap: calc(28 * var(--nav-u));
 }
 
-.site-nav__account {
-    color: rgb(255 255 255 / 0.9);
-}
-
-.site-nav__account:hover {
-    color: #fff;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-}
-
 .site-nav__quote {
     display: flex;
     align-items: center;
@@ -204,15 +194,5 @@
         height: 32px;
         padding-inline: 14px;
         font-size: 12px;
-    }
-
-    .site-nav__account {
-        font-size: 12px;
-    }
-}
-
-@media (width < 740px) and (height <= 500px) and (orientation: landscape) {
-    .site-nav__account {
-        display: none;
     }
 }

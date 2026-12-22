@@ -4,24 +4,25 @@
 
 ## Project
 
-JayarathnaTech Solutions agency website. **One React SPA, not a monorepo**, with three
+JayarathnaTech Solutions agency website. **One React SPA, not a monorepo**, with two
 route trees in `src/App.tsx`:
 
 - **Public site** (`/`): Home, About, Services, Projects + detail, Blog + post, Contact,
   tokenized testimonial submission (`/testimonial/:token`), 404. Floating Gemini chat
   widget on every public page.
 - **Admin dashboard** (`/admin/*`, Google sign-in, invite-only staff): Dashboard,
-  Projects, Companies, Testimonials, Quotes (AI requirement refinement, optional 50/50
-  deposit/balance split, optional bank details on the PDF), Agreements, Inbox, Staff,
-  Customers, Engagements (+ detail), Settings (the one company bank account).
-- **Customer portal** (`/portal/*`, email/password, admin-created accounts): dashboard
-  of the customer's engagements, engagement detail with sprint progress, invoices,
-  bank-transfer receipt upload, and team chat.
+  Projects, Companies, Testimonials, Accounts (Quotes with AI requirement refinement,
+  optional 50/50 split and bank details on the PDF; Invoices; Receipts; Reports),
+  Customers (contact records, no login), Agreements, Inbox, Staff, Settings (the one
+  company bank account).
+
+There is no customer login. The old engagements feature and `/portal` were removed; see
+"Invoices and receipts" for what is left of their data.
 
 **Admin is served only on the admin subdomain.** `App.tsx` compares
 `window.location.hostname` against `ADMIN_URL` (`src/lib/siteInfo.ts`,
 `admin.jayarathnatechsolutions.com`). On that host it renders *only* admin routes; on
-every other host (including `localhost`) it renders *only* public + portal routes, so
+every other host (including `localhost`) it renders *only* public routes, so
 `/admin` hits the 404 page during plain `npm run dev`. Same Vercel deployment serves
 both hosts. Any link the admin panel hands to a customer (testimonial invites, and
 anything similar) must be built from `SITE_URL`, never `window.location.origin`, or it
@@ -77,9 +78,9 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
 - **Firebase** — Auth + Firestore only, **Spark (free) tier: no Cloud Functions, no
   Firebase Storage**. Project: `jayarathnatech-solutions`
   - Staff: Google sign-in, `staff` collection keyed by **email**
-  - Customers: email/password, `customers` collection keyed by **uid**
+  - Nobody else signs in; `customers` holds contact records
 - **Cloudinary** — unsigned client-side uploads (`src/lib/cloudinary.ts`), with
-  separate presets for public images, receipts/chat attachments, and staff NIC images
+  separate presets for public images and staff NIC images
 - **Vercel** — hosting (live at `www.jayarathnatechsolutions.com` +
   `admin.` subdomain) and **Edge Functions** in `api/` for Gemini calls
 - **Gemini** (`gemini-3.1-flash-lite`) — site chat, quote requirement refinement, and
@@ -125,21 +126,18 @@ api/              Vercel Edge Functions (chat, quoteAi). Each
 scripts/          Node build/content scripts (sitemap, blog generation, images)
 src/pages/        Public routes
 src/components/   Shared/public UI (Navbar, Footer, Seo, JsonLd, ChatWidget,
-                  ChatThread, SlidePanel, ConfirmDialog, motion primitives, ...)
+                  SlidePanel, ConfirmDialog, motion primitives, ...)
 src/admin/        Admin layout, RequireAuth + useAuthStatus/AuthContext,
                   AdminTheme + admin.css, adminNav, pages/, components/ (Sidebar,
-                  Topbar, PageSearch, dashboard/, NicImageUpload)
-src/portal/       Portal layout, RequireCustomerAuth + customer auth hooks,
-                  pages/, components/ (email-verification gate, forced password change,
-                  bank details)
+                  Topbar, PageSearch, dashboard/, billing/, NicImageUpload)
 src/lib/          Cross-cutting logic: Firestore mappers (`firestore.ts`), data hooks
-                  (`useFirestoreCollection`, `useEngagementDetail`, `useBankDetails`,
-                  ...), quote math
-                  (`quote.ts`), engagement helpers, PDF generators, Cloudinary upload,
+                  (`useFirestoreCollection`, `useBilling`, `useBankDetails`, ...),
+                  quote math (`quote.ts`), invoice rules (`invoices.ts`), invoice and
+                  receipt writes (`billing.ts`), PDF generators, Cloudinary upload,
                   site constants (`siteInfo.ts`), blog loader
 src/content/blog/ Blog metadata (`posts.ts` + plain-data mirror `posts.json`) and
                   markdown bodies (`posts/*.md`, loaded via `import.meta.glob`)
-src/firebase/     `config.ts` (primary app) and `secondaryApp.ts` (see below)
+src/firebase/     `config.ts`, the one app
 src/types/        Shared TS types, one file per domain, re-exported by `index.ts`
 src/test/         `setup.ts`, `unit/` (jsdom), `rules/` (emulator), `support/` (render
                   helper `renderAtRoute`, factories like `buildStaffMember`, Firestore
@@ -152,7 +150,7 @@ jest/             Jest-only support files (see Testing below)
 
 Night headers and bands over light sections. The palette is in `@theme` in
 `src/index.css`: `night`, `ink`, `dusk`, `mist`, `blush`, `iris`. The admin panel has its own
-dark amber look (next section); the portal keeps the slate/blue one.
+dark amber look (next section).
 
 - **Every public page must open with a night section** (`PageHero`, or `bg-night` padded
   by `--nav-bottom`). The navbar is white on glass until the page scrolls, so it is
@@ -176,8 +174,7 @@ Dark surfaces, one amber accent, borders instead of shadows, General Sans. Colou
 
 - `AdminTheme` wraps every admin route (sign-in included) in `.admin-theme` and loads the
   font from Fontshare there, so the public site never requests it.
-- Older admin pages and the dialogs, forms and chat shared with the portal still use
-  slate/blue/white utilities. `src/admin/admin.css` re-points those colours while
+- Older admin pages and the shared dialogs and form fields still use slate/blue/white utilities. `src/admin/admin.css` re-points those colours while
   `.admin-theme` is on the page. A colour family new to an admin page needs an entry there.
 - Text on amber, red or green fills is dark, never white (white is under 3:1).
 - Pages and their roles are listed once, in `src/admin/adminNav.ts`; the sidebar, page
@@ -185,23 +182,40 @@ Dark surfaces, one amber accent, borders instead of shadows, General Sans. Colou
 - Render dialogs outside the sidebar and header. Both are sticky, so they are separate
   stacking layers and a dialog inside one is painted under the other.
 - Dashboard figures are pure functions in `src/lib/dashboardMetrics.ts`; `useDashboardData`
-  loads them and must not read invoices, engagements or customers for non-admins, because
+  loads them and must not read invoices, receipts or customers for non-admins, because
   the rules refuse those and one refused read fails the whole load.
+
+## Invoices and receipts
+
+- Numbers (`INV-000001`, `RCT-000001`) are the doc ids. They come from `counters/{invoices,
+  receipts}`, taken in the same transaction that saves the document, so they never repeat.
+- **All writes go through `src/lib/billing.ts`.** A receipt and its invoice's `amountPaid`
+  always change together; `firestore.rules` refuses one without the other.
+- Nothing is edited or deleted. A mistake is voided with a reason (one-way) and issued
+  again. An invoice with payments needs its receipts voided first.
+- Status is worked out from the balance and due date (`invoiceStatus`), never stored.
+  Dates are plain `yyyy-mm-dd` days; don't pass them to `new Date()` directly.
+- Void documents never count in totals or the sales report. The report is before tax and
+  never mixes currencies.
+- The PDFs' status seal is `src/lib/pdfSeal.tsx`, drawn under the text.
+- **Old engagement invoices** live in the same `invoices` collection with a different shape
+  (`engagementId`, `status`, `amount`); `invoiceFromDoc` converts them. Unpaid ones whose
+  engagement was deleted are dropped by `dropAbandonedInvoices`; that check is the only
+  reason `engagements` is still readable.
 
 ## Roles and access
 
 `StaffRole` = `admin | editor | developer | hr | qa | intern | uiux`.
 
-- `admin` — everything, including Staff, Customers, Settings, invoice verification
+- `admin` — everything, including Invoices, Receipts, Reports, Staff, Customers, Settings
 - `editor` — Dashboard, Projects, Companies, Testimonials, Quotes, Agreements, Messages;
-  no Staff, Customers, Engagements, or Settings
-- `developer` / `qa` / `intern` / `uiux` — Engagements only, scoped to engagements whose
-  `assignedDeveloperEmails` include them
+  none of the admin-only pages above
+- `developer` / `qa` / `intern` / `uiux` — no pages; `AdminLayout` tells them so
 - `hr` — Staff page only, plus `staffRecords` (personal info/NIC images), never for
   admin targets
 
-UI enforcement is `visibleTo` in `src/admin/adminNav.ts` plus the redirects for
-engagement-only roles and HR in `src/admin/AdminLayout.tsx`. **The real enforcement is `firestore.rules`**; when adding
+UI enforcement is `visibleTo` in `src/admin/adminNav.ts`; `src/admin/AdminLayout.tsx` sends
+a role away from pages it isn't listed for. **The real enforcement is `firestore.rules`**; when adding
 a role or page, update both, plus the rules tests.
 
 ## Firebase / security notes
@@ -212,21 +226,18 @@ a role or page, update both, plus the rules tests.
 - No backend besides Firestore rules and the stateless Gemini proxies, so
   `firestore.rules` is the only data-access safeguard. Treat rules changes as
   security-sensitive and cover them in `src/test/rules/`. Key invariants:
-  - Engagement status moves `pending_advance → in_progress → delivered` only when the
-    advance/final invoice is `verified`; invoice pointer ids lock once set
-  - Customers can submit payment proof but never set `status: 'verified'`
-  - Customers must have a verified email before customer-scoped writes
-  - Chat messages are immutable; URL fields must be `https://`
+  - Invoices, receipts, counters and customers are admin-only; old engagements are
+    admin-read, never written, and their chat is closed to everyone
+  - Counters only go up by one, and a new document must use the number just taken
+  - Voiding is one-way and needs a reason; invoices and receipts are never deleted
+  - URL fields must be `https://`
   - Catch-all `match /{document=**}` denies everything not listed
 - Rules/index changes are **not live** until deployed:
   `firebase deploy --only firestore --project jayarathnatech-solutions`
 - The company bank account is one doc, `settings/bankDetails` (admin-write, readable by
-  any signed-in user), read through `useBankDetails`. Quotes store only the
+  staff), read through `useBankDetails`. Quotes store only the
   `includeBankDetails` tick, never the account: the quote PDF prints whatever account
   Settings holds at export time, so changing it in Settings updates later PDFs.
-- Customer accounts are created from the admin panel via `src/firebase/secondaryApp.ts`
-  (a second named Firebase app) so `createUserWithEmailAndPassword` doesn't replace the
-  admin's session. See `src/lib/customerProvisioning.ts`.
 - Auth providers and Firestore DB setup are done in the Firebase console/CLI, not code.
 
 ## API / env gotchas
@@ -307,17 +318,12 @@ incomplete.
   (`no-restricted-syntax`) or import direction (`no-restricted-imports`).
 - **TypeScript `strict` is off** in `tsconfig.app.json`, `tsconfig.node.json` and
   `api/tsconfig.json`.
-- **Data access in components**: several admin/portal pages, `ChatWidget.tsx`,
-  `Contact.tsx` (Web3Forms) and `ChatThread.tsx` query Firestore, subscribe, or call
-  `fetch` inline instead of through `src/lib` hooks/functions.
+- **Data access in components**: several admin pages, `ChatWidget.tsx` and
+  `Contact.tsx` (Web3Forms) query Firestore or call `fetch` inline instead of through `src/lib` hooks/functions.
 - **Swallowed errors**: `useFirestoreCollection` turns any read failure into an empty
-  list, and `ChatThread`'s listener error callback shows an empty thread instead of a
-  denial.
+  list, so Customers and the invoice form's pickers look empty when a read fails.
 - **Test infrastructure**: `restoreMocks` not set in `jest.config.js` (`clearMocks` is); the
   render helper doesn't provide auth contexts yet; most pages have no tests.
-- **Deleting an engagement orphans its invoices and chat.** `firestore.rules` denies
-  deleting `invoices` and `engagements/{id}/messages`, so `deleteEngagement`
-  (`src/lib/engagements.ts`) removes only the engagement doc. A deleted engagement's
-  `proof_submitted` invoice keeps counting in the Dashboard's "payments needing review"
-  with no page left to verify it.
-- **Deferred features**: PayPal checkout and email notifications (PLAN.md section 18).
+- **Leftover data**: old `engagements`, their chat and the customers' email/password Auth
+  accounts are still in the Firebase project, unused.
+- **Deferred features**: sending invoices by email.

@@ -1,8 +1,6 @@
 import type { ContactMessage } from './contact'
 import type { Currency } from './currency'
-import type { Customer } from './customer'
-import type { Engagement } from './engagement'
-import type { Invoice, InvoiceStatus, InvoiceType } from './invoice'
+import type { IBilling, InvoiceStatus } from './invoice'
 import type { Project } from './project'
 import type { Quote } from './quote'
 import type { Testimonial } from './testimonial'
@@ -34,26 +32,17 @@ export interface IBreakdownRow {
   amount: number
 }
 
-/** An invoice joined with the engagement and customer it belongs to. */
+/** An invoice as one row of the dashboard's list. */
 export interface ITransaction {
   id: string
   reference: string
   customer: string
-  project: string
-  /** Null when the engagement was deleted and only its invoice remains. */
-  engagementId: string | null
-  type: InvoiceType
+  /** What it is for, e.g. `Website + 2 more`. */
+  summary: string
   status: InvoiceStatus
   date: string
   amount: number
   currency: Currency
-}
-
-/** Admin-only collections; the Firestore rules refuse them to every other role. */
-export interface IDashboardPayments {
-  invoices: Invoice[]
-  engagements: Engagement[]
-  customers: Customer[]
 }
 
 export interface IDashboardData {
@@ -65,7 +54,8 @@ export interface IDashboardData {
   unreadMessagesCount: number
   pendingTestimonials: Testimonial[]
   pendingTestimonialsCount: number
-  payments: IDashboardPayments | null
+  /** Null for staff who aren't admins; the Firestore rules refuse them these collections. */
+  billing: IBilling | null
 }
 
 /** One thing waiting on staff, with the page that deals with it. */

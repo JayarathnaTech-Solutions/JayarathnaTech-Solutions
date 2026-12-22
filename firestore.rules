@@ -15,100 +15,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'admin';
     }
 
-    function isDeveloper() {
-      return request.auth != null
-        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'developer';
-    }
-
-    // Same one-function-per-role shape as isAdmin()/isDeveloper() above —
-    // see the comment near isEngagementAssignee() for why this file avoids
-    // a single generic "resolved role" helper.
+    // One boolean function per role, rather than one returning the role as a
+    // string: an earlier version doing that tripped a "Null value error" in
+    // the rules evaluator.
     function isHr() {
       return request.auth != null
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'hr';
     }
 
-    function isQa() {
-      return request.auth != null
-        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'qa';
-    }
-
-    function isIntern() {
-      return request.auth != null
-        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'intern';
-    }
-
-    function isUiux() {
-      return request.auth != null
-        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'uiux';
-    }
-
-    // A customer can authenticate before verifying their email (Firebase's
-    // email/password sign-in doesn't block it), but must not be able to write
-    // anything customer-scoped until they do — there's no server here to
-    // double-check, so this has to be enforced in rules, not just the app's UI.
-    function isVerifiedCustomer() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/customers/$(request.auth.uid));
-    }
-
-    // Rules can't run `where` queries, so the payment gates below rely on the
-    // engagement doc knowing exactly which invoice doc to check.
-    function invoiceVerified(invoiceId) {
-      return invoiceId != ''
-        && get(/databases/$(database)/documents/invoices/$(invoiceId)).data.status == 'verified';
-    }
-
-    // Only two forward transitions exist, each gated on its invoice being
-    // verified; same-status writes (editing other fields) are always fine.
-    function engagementStatusTransitionAllowed() {
-      return request.resource.data.status == resource.data.status
-        || (resource.data.status == 'pending_advance'
-          && request.resource.data.status == 'in_progress'
-          && invoiceVerified(resource.data.advanceInvoiceId))
-        || (resource.data.status == 'in_progress'
-          && request.resource.data.status == 'delivered'
-          && invoiceVerified(resource.data.finalInvoiceId));
-    }
-
-    // advanceInvoiceId/finalInvoiceId are set together, once, when the
-    // contract value is set — after that they must never change, since the
-    // status-transition gates above trust them completely.
-    function engagementInvoicePointersLocked() {
-      return resource.data.advanceInvoiceId == ''
-        || (request.resource.data.advanceInvoiceId == resource.data.advanceInvoiceId
-          && request.resource.data.finalInvoiceId == resource.data.finalInvoiceId);
-    }
-
-    // Split into one function per role (rather than a single function
-    // returning the resolved role as a string) — an earlier version using a
-    // nested ternary returning 'admin'/'developer'/'customer'/null tripped a
-    // "Null value error" in the rules evaluator; this boolean-per-branch
-    // form is the same shape as the rest of this file and is proven to work.
-    // developer/qa/intern are all "assigned to the engagement" roles — same
-    // assignedDeveloperEmails list, same access, just three different job
-    // titles — so this composes the three booleans rather than adding a
-    // third near-identical isEngagement*() function per new role.
-    function isAssignedToEngagement(assignedEmails) {
-      return (isDeveloper() || isQa() || isIntern() || isUiux())
-        && request.auth.token.email in assignedEmails;
-    }
-    function isEngagementAssignee(engagementId) {
-      let eng = get(/databases/$(database)/documents/engagements/$(engagementId)).data;
-      return isAssignedToEngagement(eng.assignedDeveloperEmails);
-    }
-    function isEngagementCustomer(engagementId) {
-      let eng = get(/databases/$(database)/documents/engagements/$(engagementId)).data;
-      return isVerifiedCustomer() && request.auth.uid == eng.customerId;
-    }
-    function engagementParticipant(engagementId) {
-      return isAdmin() || isEngagementAssignee(engagementId) || isEngagementCustomer(engagementId);
-    }
-
     // Blocks `javascript:`/`data:`/etc. URIs from being stored in fields the
-    // UI renders as an `href`/`src` (invoice payment proof, chat
-    // attachments) — the app only ever writes Cloudinary HTTPS URLs here,
+    // UI renders as an `href`/`src` (staff NIC scans) — the app only ever writes Cloudinary HTTPS URLs here,
     // but that's a client-side convention, not something rules can trust;
     // this is the actual enforcement.
     function isHttpsUrl(url) {
@@ -170,105 +86,122 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isHr() && !targetIsAdmin(staffId));
     }
 
-    // `customers` doc id is the Auth uid, not email — unlike `staff` invites,
-    // a customer's uid is already known at the moment the admin action that
-    // creates them runs (see src/lib/customerProvisioning.ts), so there's no
-    // need for an email-keyed lookup-before-signin workaround here.
-    match /customers/{uid} {
-      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
-      allow list: if isAdmin();
-      allow create, delete: if isAdmin();
-      // Customer self-service is limited to clearing mustChangePassword after
-      // a forced first-login password change, and editing their own name.
-      allow update: if isAdmin()
-        || (request.auth != null && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword', 'name']));
+    // Contact details for quotes and invoices. Older docs are keyed by the
+    // Auth uid of a customer portal login; that portal is gone, so an account
+    // that can still sign in must not reach anything here.
+    match /customers/{customerId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0;
     }
 
-    // Single global doc (settings/bankDetails) — any signed-in staff or
-    // customer can read it (it's shown on every bank-transfer invoice), only
-    // admin can change it.
+    // Single global doc (settings/bankDetails), printed on quotes by any staff
+    // member; only admin can change it.
     match /settings/{settingId} {
-      allow get: if request.auth != null;
+      allow get: if isStaff();
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
-    // A customer's paid engagement — distinct from the public `projects`
-    // portfolio above. Never written by customers or developers: every
-    // status change funnels through the payment gates above.
+    // The engagements feature was removed. Its records stay readable so the
+    // admin panel can tell which old invoices belong to a deleted engagement.
     match /engagements/{engagementId} {
-      allow get: if isAdmin()
-        || isAssignedToEngagement(resource.data.assignedDeveloperEmails)
-        || (request.auth != null && request.auth.uid == resource.data.customerId);
-
-      // Split per role so each branch is provable against its own query
-      // filter (an unfiltered `list` only ever succeeds for admin).
-      allow list: if isAdmin();
-      allow list: if isAssignedToEngagement(resource.data.assignedDeveloperEmails);
-      allow list: if request.auth != null && request.auth.uid == resource.data.customerId;
-
-      allow create: if isAdmin()
-        && request.resource.data.status == 'pending_advance'
-        && request.resource.data.advanceInvoiceId == ''
-        && request.resource.data.finalInvoiceId == '';
-
-      allow update: if isAdmin()
-        && engagementStatusTransitionAllowed()
-        && engagementInvoicePointersLocked();
-
-      allow delete: if isAdmin();
+      allow read: if isAdmin();
     }
 
-    // Advance/final invoices for an engagement. `create` is always
-    // admin-triggered (never customer-initiated); a customer may only ever
-    // move a pending bank-transfer invoice to `proof_submitted` — they can
-    // never write `status: 'verified'` themselves, and a verified invoice
-    // becomes fully immutable to them.
+    // The last number given out for `invoices` and `receipts`. It only ever
+    // moves forward by one, so a number is never skipped or handed out twice.
+    match /counters/{counterId} {
+      allow get: if isAdmin();
+      allow create: if isAdmin()
+        && counterId in ['invoices', 'receipts']
+        && request.resource.data.keys().hasOnly(['last'])
+        && request.resource.data.last == 1;
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['last'])
+        && request.resource.data.last == resource.data.last + 1;
+    }
+
+    // The doc id is the printed number, which is what makes it unique. It must
+    // be the one the counter gives out in the same transaction.
+    function takesNextNumber(counterId, prefix, documentId) {
+      return documentId.matches(prefix + '-[0-9]{6,}')
+        && request.resource.data.number == documentId
+        && int(documentId.split('-')[1]) == getAfter(/databases/$(database)/documents/counters/$(counterId)).data.last;
+    }
+
+    // Voiding is one-way: it adds the reason and who did it, and a voided
+    // document can never change again.
+    function voidsDocument() {
+      return resource.data.get('voidedAt', null) == null
+        && request.resource.data.voidedAt == request.time
+        && request.resource.data.voidedBy == request.auth.token.email
+        && request.resource.data.voidReason is string
+        && request.resource.data.voidReason.size() > 0;
+    }
+
+    // Issued invoices are records: never edited, never deleted. Only the
+    // amount paid moves (with a receipt), or the invoice is voided.
     match /invoices/{invoiceId} {
-      allow get: if isAdmin() || (request.auth != null && request.auth.uid == resource.data.customerId);
-      allow list: if isAdmin();
-      allow list: if request.auth != null && request.auth.uid == resource.data.customerId;
+      // Invoices from the old engagements feature have no `total` or
+      // `amountPaid`: they hold one `amount`, paid once `status` is verified.
+      function invoiceTotal() {
+        return resource.data.get('total', resource.data.get('amount', 0));
+      }
+
+      allow read: if isAdmin();
 
       allow create: if isAdmin()
-        && request.resource.data.status == 'pending'
-        && request.resource.data.type in ['advance', 'final'];
+        && takesNextNumber('invoices', 'INV', invoiceId)
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.currency in ['LKR', 'USD']
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.amountPaid == 0
+        && !('voidedAt' in request.resource.data);
 
       allow update: if isAdmin()
-        || (
-          request.auth != null
-          && request.auth.uid == resource.data.customerId
-          && resource.data.status != 'verified'
-          && resource.data.paymentMethod == 'bank_transfer'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proofUrl', 'status', 'proofSubmittedAt'])
-          && request.resource.data.status == 'proof_submitted'
-          && isHttpsUrl(request.resource.data.proofUrl)
-        );
+        && resource.data.get('voidedAt', null) == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountPaid'])
+        && request.resource.data.amountPaid is number
+        && request.resource.data.amountPaid >= 0
+        && request.resource.data.amountPaid <= invoiceTotal();
 
-      allow delete: if false;
+      // Nothing may still count as paid on a void invoice, so its receipts
+      // have to be voided first.
+      allow update: if isAdmin()
+        && voidsDocument()
+        && request.resource.data.amountPaid == 0
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['amountPaid', 'voidedAt', 'voidedBy', 'voidReason']);
     }
 
-    // One chat thread per engagement; immutable log once posted.
-    match /engagements/{engagementId}/messages/{messageId} {
-      allow get, list: if engagementParticipant(engagementId);
+    match /receipts/{receiptId} {
+      function invoicePath(invoiceId) {
+        return /databases/$(database)/documents/invoices/$(invoiceId);
+      }
 
-      // senderRole is pinned to whichever branch actually authorized the
-      // caller — a participant can't claim a higher-trust role than they
-      // actually have (e.g. a customer posting as senderRole: 'admin').
-      allow create: if (
-          (isAdmin() && request.resource.data.senderRole == 'admin')
-          // qa/intern are assignees too, and post under the same
-          // 'developer' senderRole tag — see EngagementDetail.tsx's
-          // senderRole mapping for the client-side half of this.
-          || (isEngagementAssignee(engagementId) && request.resource.data.senderRole == 'developer')
-          || (isEngagementCustomer(engagementId) && request.resource.data.senderRole == 'customer')
-        )
-        && request.resource.data.senderId == request.auth.uid
-        && request.resource.data.senderEmail == request.auth.token.email
-        && (request.resource.data.text is string || isHttpsUrl(request.resource.data.attachmentUrl))
-        && (!('text' in request.resource.data) || request.resource.data.text.size() <= 4000);
+      allow read: if isAdmin();
 
-      allow update, delete: if false;
+      // Creating or voiding a receipt has to move the invoice's paid amount in
+      // the same transaction, or the two would disagree. Direction only: the
+      // exact sum is rounded to cents by the app and may differ in float maths.
+      allow create: if isAdmin()
+        && takesNextNumber('receipts', 'RCT', receiptId)
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && !('voidedAt' in request.resource.data)
+        && get(invoicePath(request.resource.data.invoiceId)).data.get('voidedAt', null) == null
+        && getAfter(invoicePath(request.resource.data.invoiceId)).data.amountPaid
+             > get(invoicePath(request.resource.data.invoiceId)).data.get('amountPaid', 0);
+
+      allow update: if isAdmin()
+        && voidsDocument()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voidedAt', 'voidedBy', 'voidReason'])
+        && getAfter(invoicePath(resource.data.invoiceId)).data.amountPaid
+             < get(invoicePath(resource.data.invoiceId)).data.amountPaid;
     }
 
     match /projects/{projectId} {

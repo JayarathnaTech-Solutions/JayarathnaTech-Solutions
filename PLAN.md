@@ -349,6 +349,7 @@ this file only tracks scope and progress.
 - [ ] Post-deploy smoke test of all public pages + admin login
 
 ## 18. Customer Portal
+_Removed in section 22, together with engagements._
 - [x] Extend `StaffRole` with a **Developer** role (engagement-scoped access,
       reuses the existing Google-sign-in `staff` mechanism — no new auth provider)
 - [x] `customers` collection (doc id = uid) + `src/firebase/secondaryApp.ts` +
@@ -445,3 +446,14 @@ this file only tracks scope and progress.
 - [x] Sales trend (quoted vs received) and revenue breakdown with a next-action line
 - [x] Recent transactions built from invoices: search, selection totals, engagement link
 - [x] Editor version with quote figures only (invoices and engagements are admin-only)
+
+## 22. Admin — Accounts
+Replaces engagements and the customer portal (section 18).
+- [x] Accounts group in the sidebar: Quotes, Invoices, Receipts, Reports; company logo on top
+- [x] Numbered invoices, filled in from a quote or a customer, with due dates and an overdue state
+- [x] Full and part payments, each with its own numbered receipt
+- [x] Void invoices and receipts with a reason; nothing is edited or deleted
+- [x] Invoice and receipt PDFs with a status seal; sales report on screen and as a PDF
+- [x] Dashboard figures from invoices and receipts, without unpaid invoices of deleted engagements
+- [x] Customers are contact records; engagements, chat and customer login removed
+- [ ] Deploy the new Firestore rules together with the site

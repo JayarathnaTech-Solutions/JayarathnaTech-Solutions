@@ -33,9 +33,6 @@ export const Navbar = () => {
         </nav>
 
         <div className="site-nav__actions">
-          <Link to="/portal/login" className="site-nav__account">
-            Account
-          </Link>
           <Link to="/contact" className="site-nav__quote">
             Get a quote
           </Link>

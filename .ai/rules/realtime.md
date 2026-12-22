@@ -2,16 +2,16 @@
 
 Sources: <https://firebase.google.com/docs/firestore/query-data/listen> and <https://firebase.google.com/docs/rules> (normative), and the installed `firebase` source in `node_modules`.
 
-JayarathnaTech Solutions pushes changes to connected clients with **Firestore real-time listeners** (`onSnapshot`) — today, the engagement group chat in `src/components/ChatThread.tsx`, shared by the admin and portal engagement pages. Auth state is the other subscription (`onAuthStateChanged` in `useAuthStatus` / `useCustomerAuthStatus`). There is no WebSocket server, no broadcast layer and no Cloud Functions. A listener shows data that has already been committed; every screen must still be correct after a plain reload.
+JayarathnaTech Solutions pushes changes to connected clients with **Firestore real-time listeners** (`onSnapshot`) when a screen needs them. None does today; auth state (`onAuthStateChanged` in `useAuthStatus`) is the only subscription. There is no WebSocket server, no broadcast layer and no Cloud Functions. A listener shows data that has already been committed; every screen must still be correct after a plain reload.
 
 ## Server Side — Rules for Listened Collections
 
 ### Access
 
-- **Every listened collection is private.** Chat messages, engagements and invoices are participant data; a listener on a collection open to everyone is never correct here.
-- **A listener is a `list` query, and the rules must allow it exactly.** Firestore rejects a whole query that *could* return a document the user cannot read, so the client's `where`/`orderBy` must line up with the rule (e.g. `engagements/{id}/messages` is readable only by `engagementParticipant(engagementId)`).
+- **Every listened collection is private.** A listener on a collection open to everyone is never correct here.
+- **A listener is a `list` query, and the rules must allow it exactly.** Firestore rejects a whole query that *could* return a document the user cannot read, so the client's `where`/`orderBy` must line up with the rule.
 - **One `match` block per listened collection**, using the named role helpers. The rule is the whole access decision, and it is tested through the emulator — see [`testing.md`](testing.md).
-- **Judge the token and the documents the rule `get()`s, not the UI's idea of the role.** Rules read `request.auth.token.email`, `uid` and `email_verified`, plus the `staff` / `engagements` docs. A customer who just verified their email keeps `email_verified: false` in their token until it is refreshed (`getIdToken(true)`).
+- **Judge the token and the documents the rule `get()`s, not the UI's idea of the role.** Rules read `request.auth.token.email` plus the `staff` docs.
 
 ### Messages
 
@@ -22,16 +22,16 @@ JayarathnaTech Solutions pushes changes to connected clients with **Firestore re
 
 ### Testing
 
-- Rules tests prove, for every listened collection: a participant can `list`, a non-participant and an unverified customer cannot, the create shape is enforced, and updates and deletes are refused.
+- Rules tests prove, for every listened collection: an allowed role can `list`, every other role cannot, the create shape is enforced, and updates and deletes are refused.
 - Seed with `withSecurityRulesDisabled`, run against the emulator; never against the live project.
 
 ## Client Side
 
 ### One Subscription Owner
 
-- **`onSnapshot` and `onAuthStateChanged` are called from a hook or the one component that owns the subscription**, never from several places for the same data. New subscriptions live in a `src/lib/use<Name>.ts` hook that returns this project's types; `ChatThread` currently subscribes inline (known gap — extract when a second caller appears).
+- **`onSnapshot` and `onAuthStateChanged` are called from a hook or the one component that owns the subscription**, never from several places for the same data. New subscriptions live in a `src/lib/use<Name>.ts` hook that returns this project's types.
 - **The effect returns the unsubscribe function.** Open in the effect, unsubscribe in its cleanup, nothing else, so it survives React StrictMode running it twice and never leaks after unmount.
-- **Always pass the error callback.** A `permission-denied` on a listener is a real outcome (customer not yet verified, developer unassigned); show it, do not leave an endless spinner.
+- **Always pass the error callback.** A `permission-denied` on a listener is a real outcome (a role changed, a session expired); show it, do not leave an endless spinner.
 - **Map every snapshot through its `<name>FromDoc` mapper**, so SDK types never reach components.
 
 ### State That Takes Pushed Data

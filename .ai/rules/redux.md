@@ -1,6 +1,6 @@
 # Redux
 
-Redux Toolkit is JayarathnaTech Solutions' chosen state library for global client state **if and when the app needs one**. It is not installed today: the only global state is authentication, held in two React contexts — `src/admin/AuthContext.ts` (staff) and `src/portal/CustomerAuthContext.ts` (customers) — and everything else is local component state or data loaded by `src/lib` hooks. Adding `@reduxjs/toolkit` and `react-redux` is a dependency change and needs the user's approval. These rules are mandatory from the moment Redux is in use.
+Redux Toolkit is JayarathnaTech Solutions' chosen state library for global client state **if and when the app needs one**. It is not installed today: the only global state is authentication, held in one React context, `src/admin/AuthContext.ts`, and everything else is local component state or data loaded by `src/lib` hooks. Adding `@reduxjs/toolkit` and `react-redux` is a dependency change and needs the user's approval. These rules are mandatory from the moment Redux is in use.
 
 **Local state stays local.** Redux is for state that genuinely spans feature areas. `useState`, lifting to the nearest common parent, and a narrow context still cover most cases — see [`frontend-react.md`](frontend-react.md). Putting form state or a toggle in the store is a smell, not thoroughness.
 
@@ -144,7 +144,7 @@ export const useAppSelector = useSelector.withTypes<RootState>();
 - **`extraReducers` uses the builder callback.** The object form was removed in Redux Toolkit 2.
 - **Handle all three lifecycle cases** — `pending`, `fulfilled`, `rejected` — for every thunk. A missing `rejected` case is a silent failure in the UI.
 - **Use `rejectWithValue` for expected failures** so the reducer gets the normalized, serializable `IApiError` rather than a raw `FirebaseError` or `Response`.
-- **`store/` is a shared-tier module.** It must not import from `admin/`, `portal/`, `pages/` or `App.tsx` — that would break the unidirectional flow in [`frontend-react.md`](frontend-react.md), and it would be circular, since the areas import the typed hooks and selectors from here.
+- **`store/` is a shared-tier module.** It must not import from `admin/`, `pages/` or `App.tsx` — that would break the unidirectional flow in [`frontend-react.md`](frontend-react.md), and it would be circular, since the areas import the typed hooks and selectors from here.
 - **A thunk calls the data layer directly** — a `src/lib` data-access function or mapper for Firestore, `fetch` for `/api/*` — per [`api-client.md`](api-client.md). There is no separate per-resource request module to call instead. axios stays forbidden.
 - **A thunk returns domain data, not a `Response` or `DocumentSnapshot`.** Either in a payload breaks the serializability rule below.
 - **The slice imports `RootState` as a type only** (`import type`). The runtime import direction is slice → store for types and store → slice for the reducer; a value import would make that circular.

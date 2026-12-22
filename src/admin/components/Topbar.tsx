@@ -22,7 +22,7 @@ const Breadcrumb = ({ role }: { role: StaffRole }) => {
 
     return (
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-            {home.label !== currentLabel && (
+            {home && home.label !== currentLabel && (
                 <>
                     <Link to={home.to} className="text-admin-body transition-colors duration-200 hover:text-white">
                         {home.label}

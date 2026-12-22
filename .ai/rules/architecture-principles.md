@@ -20,7 +20,7 @@ Source-code dependencies point **inward**, toward policy. Details — the DOM, F
 
 Concretely in this codebase:
 
-- Pure business logic (`src/lib/quote.ts`, `src/lib/engagement.ts`, `src/lib/format.ts`, …) **must not** import React, `firebase/*`, `fetch`, `window`, or `import.meta.env`. It takes typed arguments and returns typed values. Components and handlers adapt to it and back.
+- Pure business logic (`src/lib/quote.ts`, `src/lib/invoices.ts`, `src/lib/format.ts`, …) **must not** import React, `firebase/*`, `fetch`, `window`, or `import.meta.env`. It takes typed arguments and returns typed values. Components and handlers adapt to it and back.
 - An `api/*Handler.ts` must not know it is running on Vercel's Edge runtime: it takes the API key and the parsed body and returns `{ status, body }`. The `api/<name>.ts` wrapper and the Vite dev plugin adapt HTTP to it.
 - A vendor SDK's types (`DocumentSnapshot`, `Timestamp`, `UploadApiResponse`, Gemini response shapes) must not appear in a signature outside its adapter. `src/lib/firestore.ts` already converts `Timestamp` to ISO strings at the boundary — keep it that way.
 
@@ -46,7 +46,7 @@ Catalog names from the published AntiPatterns catalog (Brown, Malveau, McCormick
 
 | Anti-pattern | How it shows up here | Cure |
 | --- | --- | --- |
-| **The Blob** (God Class) | A page component (`EngagementDetail.tsx`, `Quotes.tsx`) that owns fetching, validation, business rules, PDF export and every sub-view for a resource | Extract Component / Extract Function along the axis of change |
+| **The Blob** (God Class) | A page component (`Quotes.tsx`) that owns fetching, validation, business rules, PDF export and every sub-view for a resource | Extract Component / Extract Function along the axis of change |
 | **Spaghetti Code** | Deeply nested conditionals in render; logic spread across component, hook, and rules with no boundary | Guard clauses, then extract functions into `src/lib/` |
 | **Cut-and-Paste Programming** | The same Firestore query, mapper, or validation copied between pages | Extract Function → a `src/lib` helper or hook (`useFirestoreCollection` exists for exactly this) |
 | **Lava Flow** | Dead routes, commented-out blocks, and unreachable branches kept "just in case" | Delete. Git remembers |

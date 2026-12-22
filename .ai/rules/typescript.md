@@ -8,16 +8,15 @@ Applies to **all TypeScript in JayarathnaTech Solutions**: `src/`, `api/`, `vite
 
 ```
 src/types/
-├── engagement.ts   # Engagement, Sprint, Phase, EngagementStatus, PhaseStatus
-├── invoice.ts      # Invoice, InvoiceFeeLineItem, InvoiceType, InvoiceStatus, PaymentMethod
+├── invoice.ts      # IInvoice, IReceipt, InvoiceStatus, PaymentMethod, ISalesReport, …
 ├── staff.ts        # StaffMember, StaffPersonalInfo, StaffRole
-├── currency.ts     # Currency — shared by quote, engagement and invoice
-├── …               # blog, chat, company, contact, customer, project, quote, settings, testimonial
+├── currency.ts     # Currency — shared by quote and invoice
+├── …               # blog, company, contact, customer, project, quote, settings, testimonial
 └── index.ts        # barrel: `export type * from './<domain>'` per file
 ```
 
 - Group interfaces by domain, one file per domain, named after it in camelCase.
-- Re-export everything from `index.ts` with `export type * from './<domain>'`, so consumers import from one place: `import type { Engagement } from '../types'`. Never import a domain file directly.
+- Re-export everything from `index.ts` with `export type * from './<domain>'`, so consumers import from one place: `import type { IInvoice } from '../types'`. Never import a domain file directly.
 - A new domain gets its own file and a line in `index.ts`; a domain file imports another domain's types with `import type` (as `quote.ts` imports `Currency`).
 - Shared component prop interfaces, when a second component needs one, go in `props.ts`.
 - Import interfaces with `import type`, always. They are erased at build time and a value import can create a cycle. (`verbatimModuleSyntax` is on, so the compiler enforces this.)
@@ -57,7 +56,7 @@ TypeScript cannot express these as an interface. This list is closed — anythin
 
 | Case | Example |
 | --- | --- |
-| Union types | `type EngagementStatus = 'pending_advance' \| 'in_progress' \| 'delivered';` |
+| Union types | `type ReceiptStatus = 'valid' \| 'void';` |
 | Function and callback types | `type Formatter = (value: number) => string;` |
 | Tuple types | `type Coordinate = [number, number];` |
 | Mapped, conditional, and utility-derived types | `type PartialProject = Partial<IProject>;` |
@@ -71,19 +70,19 @@ interface IUploadState {
 }
 ```
 
-Name a union only when two or more places genuinely need it — the same "two real callers" rule as [`index.md`](index.md). `StaffRole`, `EngagementStatus` and `InvoiceStatus` are shared by components, `src/lib` and tests, so they are correctly named.
+Name a union only when two or more places genuinely need it — the same "two real callers" rule as [`index.md`](index.md). `StaffRole`, `QuoteStatus` and `InvoiceStatus` are shared by components, `src/lib` and tests, so they are correctly named.
 
 ## Naming
 
-**Every interface starts with a capital `I`**, followed by PascalCase: `IProject`, `IEngagement`, `IButtonProps`.
+**Every interface starts with a capital `I`**, followed by PascalCase: `IProject`, `IInvoice`, `IButtonProps`.
 
-- Component props: `I<ComponentName>Props` — `IChatThreadProps` for `ChatThread`.
+- Component props: `I<ComponentName>Props` — `ISlidePanelProps` for `SlidePanel`.
 - Context values: `I<Name>ContextValue` — `IAuthContextValue`.
 - Global state, if ever added: `I<SliceName>State` — see [`redux.md`](redux.md).
 - API payloads: `I<Name>Request` / `I<Name>Response`.
 - The `I` prefix applies to interfaces only. A `type` alias from the table above takes no prefix.
 
-**The existing interfaces predate this rule** (`StaffMember`, `Engagement`, `Invoice`, …). New interfaces use the prefix; renaming the existing ones is one dedicated, behavior-neutral refactoring commit, not a piecemeal rename inside feature work.
+**The existing interfaces predate this rule** (`StaffMember`, `Quote`, `Project`, …). New interfaces use the prefix; renaming the existing ones is one dedicated, behavior-neutral refactoring commit, not a piecemeal rename inside feature work.
 
 Many style guides — including the TypeScript handbook — advise against Hungarian prefixes. This project uses one anyway. Marked here so it is not stripped by a future agent or a linter rule.
 

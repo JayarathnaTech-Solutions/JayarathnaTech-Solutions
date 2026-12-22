@@ -1,6 +1,6 @@
 # Project Rules Index
 
-Rules for **JayarathnaTech Solutions**: one React + TypeScript + Vite single-page app (public site, `/admin` dashboard, `/portal` customer portal) on Firebase Auth + Firestore (Spark plan, no Cloud Functions), with Vercel Edge Functions in `api/` for the Gemini calls. There is no server you own beyond `firestore.rules` and those stateless functions.
+Rules for **JayarathnaTech Solutions**: one React + TypeScript + Vite single-page app (public site, `/admin` dashboard) on Firebase Auth + Firestore (Spark plan, no Cloud Functions), with Vercel Edge Functions in `api/` for the Gemini calls. There is no server you own beyond `firestore.rules` and those stateless functions.
 
 Read every rule file whose globs cover the paths you are about to touch. Read them **before** planning and **before** the first edit, not after review.
 
@@ -16,10 +16,10 @@ Read every rule file whose globs cover the paths you are about to touch. Read th
 | *(any commit)* | [`git.md`](git.md) | Commit message format and scope |
 | `src/**/*.tsx`, `src/**/*.ts`, and any future React Native app | [`frontend-react.md`](frontend-react.md) | React structure, import direction, hook and rendering rules, function style |
 | `src/test/unit/**`, `src/test/support/**`, `src/test/setup.ts`, `jest.config.js`, `jest/**` | [`frontend-testing.md`](frontend-testing.md) | TDD with Jest + React Testing Library, AAA structure, what to test at each layer, frontend edge cases |
-| Any global client state (`src/admin/AuthContext.ts`, `src/portal/CustomerAuthContext.ts`, a future `src/store/**`) | [`redux.md`](redux.md) | When global state is justified, and the Redux Toolkit layout to use if it is ever adopted |
+| Any global client state (`src/admin/AuthContext.ts`, a future `src/store/**`) | [`redux.md`](redux.md) | When global state is justified, and the Redux Toolkit layout to use if it is ever adopted |
 | `*.ts`, `*.tsx`, `src/types/**` | [`typescript.md`](typescript.md) | Interfaces only, `I` prefix, all interfaces under `src/types/` |
 | `src/lib/firestore.ts`, `src/lib/use*.ts`, `src/lib/cloudinary.ts`, `src/firebase/**`, any `fetch` or Firestore call | [`api-client.md`](api-client.md) | The data-access layer: Firestore SDK, `fetch` for HTTP, one module per external service, error normalization |
-| `src/components/ChatThread.tsx`, any `onSnapshot` / `onAuthStateChanged` subscription | [`realtime.md`](realtime.md) | Firestore real-time listeners, cleanup, and state that takes pushed data |
+| Any `onSnapshot` / `onAuthStateChanged` subscription | [`realtime.md`](realtime.md) | Firestore real-time listeners, cleanup, and state that takes pushed data |
 | *(any change)* | [`references.md`](references.md) | Which external sources to consult, and how much weight each carries |
 
 The first five apply to **every** change to `firestore.rules`, `api/`, or the logic in `src/lib/`; they are one workflow, not five topics — see below. [`frontend-react.md`](frontend-react.md), [`frontend-testing.md`](frontend-testing.md), [`redux.md`](redux.md), [`typescript.md`](typescript.md) and [`api-client.md`](api-client.md) apply to everything under `src/` and to any future React Native app. **[`frontend-testing.md`](frontend-testing.md) applies first**: Jest is set up (`npm test`), and the first test is written and seen to fail before the component exists. [`realtime.md`](realtime.md) covers every live subscription, whichever area of the app opens it. [`documentation.md`](documentation.md) and [`git.md`](git.md) apply whenever you change anything and commit it, whatever the change touched.
@@ -42,7 +42,7 @@ Before writing or editing `firestore.rules`, anything under `api/`, or logic und
 ## Non-Negotiables
 
 - **Docs move with the code.** Every change ends with a `CLAUDE.md` / `AGENTS.md` review, in the same commit. The two files stay byte-identical.
-- **Policy does not depend on details.** No React, Firebase SDK, `Request`/`Response`, or other vendor type inside pure business logic (`src/lib/quote.ts`, `src/lib/engagement.ts`, …). See [`architecture-principles.md`](architecture-principles.md).
+- **Policy does not depend on details.** No React, Firebase SDK, `Request`/`Response`, or other vendor type inside pure business logic (`src/lib/quote.ts`, `src/lib/invoices.ts`, …). See [`architecture-principles.md`](architecture-principles.md).
 - **Security lives in `firestore.rules`, not the UI.** Hiding a button is not access control. Every rule change ships with rules tests that prove both the allowed and the denied case.
 - **Test first, always.** No implementation code that no failing test demanded — Jest for UI, `src/lib` and `api/` handlers; Jest against the Firestore emulator for rules. Never weaken or delete a test to make a change pass.
 - **No speculative abstraction.** One caller is not a reason for an interface. Introduce a pattern on the second real use case or when a test is otherwise impossible to write — not before. Speculative Generality is itself a smell.

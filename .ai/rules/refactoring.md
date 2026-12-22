@@ -27,7 +27,7 @@ Grouped by the catalog's categories. These are the ones that come up repeatedly 
 
 ### Moving Features between Objects
 
-- **Move Function** — the cure for Feature Envy. Behavior about a domain type belongs in its `src/lib` module (`engagement.ts`, `quote.ts`); orchestration with side effects belongs in a named operation or hook.
+- **Move Function** — the cure for Feature Envy. Behavior about a domain type belongs in its `src/lib` module (`invoices.ts`, `quote.ts`); orchestration with side effects belongs in a named operation or hook.
 - **Extract Module / Extract Component** — the cure for Large Class, Divergent Change, and Data Clumps. Split along the axis of change, not alphabetically.
 - **Hide Delegate** — the cure for Message Chains. Also removes repeated deep property access in render.
 - **Inline Function** / **Remove Middle Man** — the cure for a lazy wrapper. Deleting a layer is a refactoring too, and usually the most valuable one.

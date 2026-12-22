@@ -3,10 +3,28 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { signOut } from 'firebase/auth'
 import { auth } from '../firebase/config'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Logo } from '../components/Logo'
+import { adminSecondaryButtonClass } from '../lib/ui'
+import { findNavItem, navItemsFor, roleLabels } from './adminNav'
 import { useAuth } from './AuthContext'
 import { MobileNavDrawer, Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
 import type { StaffRole } from '../types'
+
+// Developers, QA, interns and UI/UX only ever had the engagement pages, which
+// are gone. They can still sign in, so tell them instead of showing a blank panel.
+const NoPages = ({ staffRole }: { staffRole: StaffRole }) => (
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-admin-bg p-6 text-center">
+        <Logo variant="dark" />
+        <h1 className="mt-4 text-xl font-semibold text-white">Nothing here for your role yet</h1>
+        <p className="max-w-sm text-sm text-admin-body">
+            You are signed in as {roleLabels[staffRole]}, which has no admin pages. Ask an admin to change your role if you need one.
+        </p>
+        <button type="button" onClick={() => signOut(auth)} className={adminSecondaryButtonClass}>
+            Sign out
+        </button>
+    </main>
+)
 
 export function AdminLayout() {
     const { staff } = useAuth()
@@ -19,19 +37,12 @@ export function AdminLayout() {
         setSignOutOpen(true)
     }
 
-    // Developer/QA/Intern only have Engagements in the nav — bounce them out
-    // of any other admin route (e.g. the `/admin` dashboard index) instead
-    // of rendering a page they otherwise can't get to via the sidebar.
-    const engagementOnlyRoles: StaffRole[] = ['developer', 'qa', 'intern', 'uiux']
-    if (engagementOnlyRoles.includes(staff.role) && !pathname.startsWith('/admin/engagements')) {
-        return <Navigate to="/admin/engagements" replace />
-    }
+    const [firstPage] = navItemsFor(staff.role)
+    if (!firstPage) return <NoPages staffRole={staff.role} />
 
-    // HR is scoped to staff management only — nav hiding alone wouldn't stop
-    // a direct URL hit to e.g. /admin/settings, so enforce it here too.
-    if (staff.role === 'hr' && !pathname.startsWith('/admin/staff')) {
-        return <Navigate to="/admin/staff" replace />
-    }
+    // Hiding a page from the sidebar doesn't stop someone opening its address.
+    const currentPage = findNavItem(pathname)
+    if (currentPage && !currentPage.visibleTo.includes(staff.role)) return <Navigate to={firstPage.to} replace />
 
     return (
         <div className="flex min-h-screen bg-admin-bg text-sm text-white">

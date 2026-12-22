@@ -14,7 +14,7 @@ import {
     totalsByCurrency,
     totalsByMonth,
 } from '../../lib/dashboardMetrics'
-import { buildCustomer, buildEngagement, buildInvoice, buildQuote } from '../support/factories'
+import { buildBillingContact, buildInvoice, buildQuote, buildReceipt } from '../support/factories'
 
 const NOW = new Date(2026, 11, 22, 12)
 const localDate = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).toISOString()
@@ -123,34 +123,39 @@ describe('mainCurrency', () => {
 })
 
 describe('buildSalesTrend', () => {
-    it('counts a payment in the month it was verified, not the month it was billed', () => {
-        const invoices = [
-            buildInvoice({
-                status: 'verified',
-                amount: 500,
-                createdAt: localDate(2026, 11, 2),
-                verifiedAt: localDate(2026, 12, 3),
-            }),
-        ]
+    it('counts a payment in the month it was paid, not the month it was billed', () => {
+        const billing = {
+            invoices: [buildInvoice({ issueDate: '2026-11-02', amountPaid: 500 })],
+            receipts: [buildReceipt({ paymentDate: '2026-12-01', amount: 500 })],
+        }
 
-        const trend = buildSalesTrend({ quotes: [], invoices, currency: 'LKR', months: lastMonths(NOW, 2) })
+        const trend = buildSalesTrend({ quotes: [], billing, currency: 'LKR', months: lastMonths(NOW, 2) })
 
         expect(trend.map((point) => point.received)).toEqual([0, 500])
     })
 
-    it('leaves out unverified payments, draft and rejected quotes, and other currencies', () => {
+    // Old engagement invoices were marked paid without a receipt.
+    it('counts an old invoice that was confirmed paid', () => {
+        const billing = { invoices: [buildInvoice({ amountPaid: 700, paidOn: '2026-12-03' })], receipts: [] }
+
+        const [december] = buildSalesTrend({ quotes: [], billing, currency: 'LKR', months: lastMonths(NOW, 1) })
+
+        expect(december.received).toBe(700)
+    })
+
+    it('leaves out unpaid invoices, void receipts, draft and rejected quotes, and other currencies', () => {
         const createdAt = localDate(2026, 12, 3)
         const quotes = [
             buildQuote({ status: 'draft', createdAt }),
             buildQuote({ status: 'rejected', createdAt }),
             buildQuote({ status: 'sent', currency: 'USD', createdAt }),
         ]
-        const invoices = [
-            buildInvoice({ status: 'proof_submitted', createdAt }),
-            buildInvoice({ status: 'verified', currency: 'USD', createdAt, verifiedAt: createdAt }),
-        ]
+        const billing = {
+            invoices: [buildInvoice()],
+            receipts: [buildReceipt({ voidedAt: createdAt }), buildReceipt({ currency: 'USD' })],
+        }
 
-        const [december] = buildSalesTrend({ quotes, invoices, currency: 'LKR', months: lastMonths(NOW, 1) })
+        const [december] = buildSalesTrend({ quotes, billing, currency: 'LKR', months: lastMonths(NOW, 1) })
 
         expect(december).toMatchObject({ quoted: 0, received: 0 })
     })
@@ -160,96 +165,92 @@ describe('buildSalesTrend', () => {
             buildQuote({ status: 'accepted', bufferPercent: 10, profitPercent: 20, createdAt: localDate(2026, 12, 3) }),
         ]
 
-        const [december] = buildSalesTrend({ quotes, invoices: [], currency: 'LKR', months: lastMonths(NOW, 1) })
+        const [december] = buildSalesTrend({ quotes, billing: { invoices: [], receipts: [] }, currency: 'LKR', months: lastMonths(NOW, 1) })
 
         expect(december.quoted).toBe(1300)
     })
 
     it('has no received amount for staff without access to invoices', () => {
-        const [december] = buildSalesTrend({ quotes: [], invoices: null, currency: 'LKR', months: lastMonths(NOW, 1) })
+        const [december] = buildSalesTrend({ quotes: [], billing: null, currency: 'LKR', months: lastMonths(NOW, 1) })
 
         expect(december.received).toBeNull()
     })
 })
 
 describe('paymentBreakdown', () => {
-    it('splits invoices by how far each payment has got', () => {
+    it('splits what was invoiced into received, due and overdue', () => {
         const rows = paymentBreakdown(
             [
-                buildInvoice({ status: 'verified', amount: 300 }),
-                buildInvoice({ status: 'verified', amount: 200 }),
-                buildInvoice({ status: 'proof_submitted', amount: 50 }),
-                buildInvoice({ status: 'pending', amount: 10 }),
-                buildInvoice({ status: 'pending', amount: 999, currency: 'USD' }),
+                buildInvoice({ total: 300, amountPaid: 300 }),
+                buildInvoice({ total: 200, amountPaid: 50, dueDate: '2026-12-22' }),
+                buildInvoice({ total: 80, amountPaid: 30, dueDate: '2026-12-21' }),
+                buildInvoice({ total: 999, voidedAt: '2026-12-20T06:00:00.000Z' }),
+                buildInvoice({ total: 999, currency: 'USD' }),
             ],
             'LKR',
+            '2026-12-22',
         )
 
         expect(rows).toEqual([
-            { label: 'Received', amount: 500 },
-            { label: 'In review', amount: 50 },
-            { label: 'Awaiting payment', amount: 10 },
+            { label: 'Received', amount: 380 },
+            { label: 'Due', amount: 150 },
+            { label: 'Overdue', amount: 50 },
         ])
     })
 })
 
 describe('buildTransactions', () => {
-    it('joins each invoice to its customer and project, newest first', () => {
-        const transactions = buildTransactions({
-            invoices: [
-                buildInvoice({ id: 'older-invoice', createdAt: localDate(2026, 11, 1) }),
-                buildInvoice({ id: 'newer-invoice', createdAt: localDate(2026, 12, 1) }),
+    it('shows who each invoice is for, what it is for and where it stands', () => {
+        const [transaction] = buildTransactions(
+            [
+                buildInvoice({
+                    billTo: buildBillingContact({ name: 'Amaya Perera' }),
+                    items: [
+                        { name: 'Booking site', description: '', quantity: 1, unitPrice: 900 },
+                        { name: 'Hosting', description: '', quantity: 1, unitPrice: 100 },
+                    ],
+                    dueDate: '2026-12-21',
+                }),
             ],
-            engagements: [buildEngagement({ title: 'Booking site' })],
-            customers: [buildCustomer({ name: 'Amaya Perera' })],
-        })
-
-        expect(transactions.map((transaction) => transaction.id)).toEqual(['newer-invoice', 'older-invoice'])
-        expect(transactions[0]).toMatchObject({
-            reference: 'NEWER-',
-            customer: 'Amaya Perera',
-            project: 'Booking site',
-            engagementId: 'eng1',
-        })
-    })
-
-    it('falls back to the engagement email when the customer account is gone', () => {
-        const [transaction] = buildTransactions({
-            invoices: [buildInvoice()],
-            engagements: [buildEngagement({ customerEmail: 'gone@example.com' })],
-            customers: [],
-        })
-
-        expect(transaction.customer).toBe('gone@example.com')
-    })
-
-    it('keeps an invoice whose engagement was deleted, without a link target', () => {
-        const [transaction] = buildTransactions({ invoices: [buildInvoice()], engagements: [], customers: [] })
+            '2026-12-22',
+        )
 
         expect(transaction).toMatchObject({
-            customer: 'Unknown customer',
-            project: 'Deleted engagement',
-            engagementId: null,
+            reference: 'INV-000001',
+            customer: 'Amaya Perera',
+            summary: 'Booking site + 1 more',
+            status: 'overdue',
         })
+    })
+
+    it('says so when the customer is not known', () => {
+        const [transaction] = buildTransactions([buildInvoice({ billTo: buildBillingContact({ name: '' }) })], '2026-12-22')
+
+        expect(transaction.customer).toBe('Unknown customer')
     })
 })
 
 describe('filterTransactions', () => {
-    const transactions = buildTransactions({
-        invoices: [
-            buildInvoice({ id: 'aaa111', engagementId: 'eng1', customerId: 'customer1' }),
-            buildInvoice({ id: 'bbb222', engagementId: 'eng2', customerId: 'customer2', status: 'verified' }),
+    const transactions = buildTransactions(
+        [
+            buildInvoice({ id: 'one', billTo: buildBillingContact({ name: 'Amaya' }) }),
+            buildInvoice({
+                id: 'two',
+                number: 'INV-000002',
+                billTo: buildBillingContact({ name: 'Ruwan' }),
+                items: [{ name: 'Shop', description: '', quantity: 1, unitPrice: 1000 }],
+                amountPaid: 1000,
+            }),
         ],
-        engagements: [buildEngagement({ title: 'Booking site' }), buildEngagement({ id: 'eng2', title: 'Shop' })],
-        customers: [buildCustomer({ name: 'Amaya' }), buildCustomer({ id: 'customer2', name: 'Ruwan' })],
-    })
+        '2026-12-22',
+    )
 
     it.each([
-        ['ruwan', ['bbb222']],
-        ['  BOOKING ', ['aaa111']],
-        ['BBB2', ['bbb222']],
-        ['paid', ['bbb222']],
-        ['', ['aaa111', 'bbb222']],
+        ['ruwan', ['two']],
+        ['  WEBSITE ', ['one']],
+        ['000002', ['two']],
+        ['paid', ['two']],
+        ['', ['one', 'two']],
         ['nothing like this', []],
     ])('searching %p finds %p', (search, expected) => {
         const found = filterTransactions(transactions, search)

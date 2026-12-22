@@ -1,12 +1,12 @@
+import { invoiceBalance, invoiceStatus, invoiceStatusLabels, roundMoney } from './invoices'
 import { calcGrandTotal, calcQuoteTotal, currencyPrefixes } from './quote'
 import type {
     Currency,
     IBreakdownRow,
-    IDashboardPayments,
+    IBilling,
     IDatedAmount,
+    IInvoice,
     IMonthBucket,
-    Invoice,
-    InvoiceStatus,
     ISalesTrendPoint,
     ITransaction,
     Quote,
@@ -22,17 +22,7 @@ const EMPTY_BAR_HEIGHT = 8
 const MIN_BAR_HEIGHT = 30
 const MAX_BAR_HEIGHT = 95
 
-const REFERENCE_LENGTH = 6
-
-export const paymentStatusLabels: Record<InvoiceStatus, string> = {
-    pending: 'Awaiting payment',
-    proof_submitted: 'In review',
-    verified: 'Paid',
-}
-
 const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-
-const roundMoney = (amount: number) => Math.round(amount * 100) / 100
 
 const sumAmounts = (items: { amount: number }[]) => roundMoney(items.reduce((sum, item) => sum + item.amount, 0))
 
@@ -85,37 +75,49 @@ export const quotedAmounts = (quotes: Quote[], currency: Currency): IDatedAmount
         .filter((quote) => quote.currency === currency && (quote.status === 'sent' || quote.status === 'accepted'))
         .map((quote) => ({ date: quote.createdAt, amount: quoteAmount(quote) }))
 
-/** Verified payments, dated by when staff confirmed the money arrived. */
-export const receivedAmounts = (invoices: Invoice[], currency: Currency): IDatedAmount[] =>
-    invoices
-        .filter((invoice) => invoice.currency === currency && invoice.status === 'verified')
-        .map((invoice) => ({ date: invoice.verifiedAt ?? invoice.createdAt, amount: invoice.amount }))
+// Noon, because a bare date is read as midnight UTC, which is the day before
+// in any timezone west of it.
+const noonOf = (day: string) => `${day}T12:00:00`
+
+/** Money that arrived, dated by the day it was paid. */
+export const receivedAmounts = ({ invoices, receipts }: IBilling, currency: Currency): IDatedAmount[] => [
+    ...receipts
+        .filter((receipt) => receipt.currency === currency && !receipt.voidedAt)
+        .map((receipt) => ({ date: noonOf(receipt.paymentDate), amount: receipt.amount })),
+    // Old engagement invoices were confirmed paid without a receipt.
+    ...invoices.flatMap((invoice) =>
+        invoice.currency === currency && invoice.paidOn
+            ? [{ date: noonOf(invoice.paidOn), amount: invoice.amountPaid }]
+            : [],
+    ),
+]
 
 export const buildSalesTrend = ({
     quotes,
-    invoices,
+    billing,
     currency,
     months,
 }: {
     quotes: Quote[]
-    invoices: Invoice[] | null
+    billing: IBilling | null
     currency: Currency
     months: IMonthBucket[]
 }): ISalesTrendPoint[] => {
     const quoted = totalsByMonth(quotedAmounts(quotes, currency), months)
-    const received = invoices ? totalsByMonth(receivedAmounts(invoices, currency), months) : null
+    const received = billing ? totalsByMonth(receivedAmounts(billing, currency), months) : null
 
     return months.map((month, index) => ({ ...month, quoted: quoted[index], received: received ? received[index] : null }))
 }
 
-export const paymentBreakdown = (invoices: Invoice[], currency: Currency): IBreakdownRow[] => {
-    const amountWith = (status: InvoiceStatus) =>
-        sumAmounts(invoices.filter((invoice) => invoice.currency === currency && invoice.status === status))
+export const paymentBreakdown = (invoices: IInvoice[], currency: Currency, today: string): IBreakdownRow[] => {
+    const counted = invoices.filter((invoice) => invoice.currency === currency && !invoice.voidedAt)
+    const isOverdue = (invoice: IInvoice) => invoiceStatus(invoice, today) === 'overdue'
+    const owed = (group: IInvoice[]) => sumAmounts(group.map((invoice) => ({ amount: invoiceBalance(invoice) })))
 
     return [
-        { label: 'Received', amount: amountWith('verified') },
-        { label: 'In review', amount: amountWith('proof_submitted') },
-        { label: 'Awaiting payment', amount: amountWith('pending') },
+        { label: 'Received', amount: sumAmounts(counted.map((invoice) => ({ amount: invoice.amountPaid }))) },
+        { label: 'Due', amount: owed(counted.filter((invoice) => !isOverdue(invoice))) },
+        { label: 'Overdue', amount: owed(counted.filter(isOverdue)) },
     ]
 }
 
@@ -142,36 +144,26 @@ export const countPerWeek = (dates: string[], now: Date, weeks: number): number[
         return dates.filter((date) => Math.floor((now.getTime() - new Date(date).getTime()) / WEEK_MS) === weeksAgo).length
     })
 
-export const buildTransactions = ({ invoices, engagements, customers }: IDashboardPayments): ITransaction[] => {
-    const engagementsById = new Map(engagements.map((engagement) => [engagement.id, engagement]))
-    const customersById = new Map(customers.map((customer) => [customer.id, customer]))
+const summarizeItems = ({ items: [first, ...others] }: IInvoice) =>
+    others.length === 0 ? first.name : `${first.name} + ${others.length} more`
 
-    return [...invoices]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map((invoice) => {
-            const engagement = engagementsById.get(invoice.engagementId)
-
-            return {
-                id: invoice.id,
-                reference: invoice.id.slice(0, REFERENCE_LENGTH).toUpperCase(),
-                customer:
-                    customersById.get(invoice.customerId)?.name || engagement?.customerEmail || 'Unknown customer',
-                project: engagement?.title ?? 'Deleted engagement',
-                engagementId: engagement?.id ?? null,
-                type: invoice.type,
-                status: invoice.status,
-                date: invoice.createdAt,
-                amount: invoice.amount,
-                currency: invoice.currency,
-            }
-        })
-}
+export const buildTransactions = (invoices: IInvoice[], today: string): ITransaction[] =>
+    invoices.map((invoice) => ({
+        id: invoice.id,
+        reference: invoice.number,
+        customer: invoice.billTo.name || 'Unknown customer',
+        summary: summarizeItems(invoice),
+        status: invoiceStatus(invoice, today),
+        date: invoice.issueDate,
+        amount: invoice.total,
+        currency: invoice.currency,
+    }))
 
 export const filterTransactions = (transactions: ITransaction[], search: string): ITransaction[] => {
     const term = search.trim().toLowerCase()
 
     return transactions.filter((transaction) =>
-        [transaction.reference, transaction.customer, transaction.project, paymentStatusLabels[transaction.status]].some(
+        [transaction.reference, transaction.customer, transaction.summary, invoiceStatusLabels[transaction.status]].some(
             (field) => field.toLowerCase().includes(term),
         ),
     )

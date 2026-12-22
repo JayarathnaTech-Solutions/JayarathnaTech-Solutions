@@ -2,16 +2,14 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { MoreHorizontal, Plus, Search } from 'lucide-react'
 import { filterTransactions, formatMoney, totalsByCurrency } from '../../../lib/dashboardMetrics'
-import { formatDate } from '../../../lib/format'
+import { formatDay } from '../../../lib/invoices'
 import { adminCardClass, adminLabelClass } from '../../../lib/ui'
-import { PaymentStatusPill } from './PaymentStatusPill'
-import type { InvoiceType, ITransaction } from '../../../types'
+import { StatusPill } from '../billing/StatusPill'
+import type { ITransaction } from '../../../types'
 
 const RECENT_COUNT = 8
 
-const typeLabels: Record<InvoiceType, string> = { advance: 'Advance', final: 'Final' }
-
-const columns = ['ID', 'Customer', 'Project', 'Status', 'Type', 'Date', 'Total']
+const columns = ['Invoice', 'Customer', 'For', 'Status', 'Date', 'Total']
 
 const checkboxClass = 'size-3.5 cursor-pointer accent-admin-accent align-middle'
 
@@ -32,28 +30,25 @@ const TransactionRow = ({ transaction, selected, onToggle }: TransactionRowProps
                 className={checkboxClass}
             />
         </td>
-        <td className="px-3 py-3 font-medium whitespace-nowrap">#{transaction.reference}</td>
+        <td className="px-3 py-3 font-medium whitespace-nowrap">{transaction.reference}</td>
         <td className="max-w-48 truncate px-3 py-3 font-medium text-white">{transaction.customer}</td>
-        <td className="max-w-56 truncate px-3 py-3">{transaction.project}</td>
+        <td className="max-w-56 truncate px-3 py-3">{transaction.summary}</td>
         <td className="px-3 py-3">
-            <PaymentStatusPill status={transaction.status} />
+            <StatusPill status={transaction.status} />
         </td>
-        <td className="px-3 py-3">{typeLabels[transaction.type]}</td>
-        <td className="px-3 py-3 whitespace-nowrap">{formatDate(transaction.date)}</td>
+        <td className="px-3 py-3 whitespace-nowrap">{formatDay(transaction.date)}</td>
         <td className="px-3 py-3 text-right font-medium whitespace-nowrap text-white tabular-nums">
             {formatMoney(transaction.amount, transaction.currency)}
         </td>
         <td className="py-3 pr-4 pl-2 text-right">
-            {transaction.engagementId && (
-                <Link
-                    to={`/admin/engagements/${transaction.engagementId}`}
-                    aria-label={`Open ${transaction.project}`}
-                    title="Open engagement"
-                    className="inline-flex size-7 items-center justify-center rounded-lg text-admin-body transition-colors duration-200 hover:bg-admin-line-strong hover:text-white"
-                >
-                    <MoreHorizontal size={16} aria-hidden="true" />
-                </Link>
-            )}
+            <Link
+                to={`/admin/invoices?search=${transaction.reference}`}
+                aria-label={`Open ${transaction.reference}`}
+                title="Open invoice"
+                className="inline-flex size-7 items-center justify-center rounded-lg text-admin-body transition-colors duration-200 hover:bg-admin-line-strong hover:text-white"
+            >
+                <MoreHorizontal size={16} aria-hidden="true" />
+            </Link>
         </td>
     </tr>
 )
@@ -113,11 +108,11 @@ export const TransactionsTable = ({ transactions }: { transactions: ITransaction
                         />
                     </div>
                     <Link
-                        to="/admin/engagements"
+                        to="/admin/invoices?new=1"
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-admin-accent px-3 text-xs font-semibold whitespace-nowrap text-admin-bg transition-colors duration-200 ease-in-out hover:bg-admin-accent-light"
                     >
                         <Plus size={14} aria-hidden="true" />
-                        New engagement
+                        New invoice
                     </Link>
                 </div>
             </div>
