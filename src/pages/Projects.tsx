@@ -8,6 +8,7 @@ import {
     startAfter,
     type QueryDocumentSnapshot,
     type DocumentData,
+    type QuerySnapshot,
 } from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { projectFromDoc } from '../lib/firestore'
@@ -26,6 +27,21 @@ import { chunk } from '../lib/chunk'
 import type { Project } from '../types'
 
 const PAGE_SIZE = 6
+
+// Every request asks for one project more than a page shows. Whether that
+// extra one comes back is the only way to know there is a next page: a full
+// page on its own can also be the last one.
+const REQUEST_SIZE = PAGE_SIZE + 1
+
+const toProjectsPage = (snapshot: QuerySnapshot<DocumentData>) => {
+    const pageDocs = snapshot.docs.slice(0, PAGE_SIZE)
+
+    return {
+        projects: pageDocs.map(projectFromDoc),
+        cursor: pageDocs.at(-1) ?? null,
+        hasMore: snapshot.docs.length > PAGE_SIZE,
+    }
+}
 
 function BriefcaseIcon() {
     return (
@@ -46,12 +62,13 @@ function useProjects() {
     useEffect(() => {
         let cancelled = false
 
-        getDocs(query(collection(db, 'projects'), orderBy('createdAt', 'desc'), limit(PAGE_SIZE)))
+        getDocs(query(collection(db, 'projects'), orderBy('createdAt', 'desc'), limit(REQUEST_SIZE)))
             .then((snapshot) => {
                 if (cancelled) return
-                setProjects(snapshot.docs.map(projectFromDoc))
-                setCursor(snapshot.docs.at(-1) ?? null)
-                setHasMore(snapshot.docs.length === PAGE_SIZE)
+                const page = toProjectsPage(snapshot)
+                setProjects(page.projects)
+                setCursor(page.cursor)
+                setHasMore(page.hasMore)
             })
             .catch(() => {
                 if (!cancelled) {
@@ -69,11 +86,12 @@ function useProjects() {
         if (!cursor || loadingMore) return
         setLoadingMore(true)
 
-        getDocs(query(collection(db, 'projects'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(PAGE_SIZE)))
+        getDocs(query(collection(db, 'projects'), orderBy('createdAt', 'desc'), startAfter(cursor), limit(REQUEST_SIZE)))
             .then((snapshot) => {
-                setProjects((prev) => [...(prev ?? []), ...snapshot.docs.map(projectFromDoc)])
-                setCursor(snapshot.docs.at(-1) ?? null)
-                setHasMore(snapshot.docs.length === PAGE_SIZE)
+                const page = toProjectsPage(snapshot)
+                setProjects((prev) => [...(prev ?? []), ...page.projects])
+                setCursor(page.cursor)
+                setHasMore(page.hasMore)
             })
             .catch(() => setHasMore(false))
             .finally(() => setLoadingMore(false))

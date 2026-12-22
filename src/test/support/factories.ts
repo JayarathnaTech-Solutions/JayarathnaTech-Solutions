@@ -1,4 +1,4 @@
-import type { BankDetails, Engagement, StaffMember } from '../../types'
+import type { BankDetails, Engagement, Project, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -36,5 +36,15 @@ export const buildEngagement = (overrides: Partial<Engagement> = {}): Engagement
     createdBy: 'admin@example.com',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    ...overrides,
+})
+
+export const buildProject = (overrides: Partial<Project> = {}): Project => ({
+    id: 'project1',
+    title: 'Ticketing Platform',
+    description: 'Sells event tickets.',
+    coverImageUrl: 'https://res.cloudinary.com/demo/cover.jpg',
+    createdAt: '2026-08-06T00:00:00.000Z',
+    category: 'Web Application',
     ...overrides,
 })
