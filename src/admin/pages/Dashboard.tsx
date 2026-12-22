@@ -16,7 +16,7 @@ import {
 import { invoiceStatus, toDay } from '../../lib/invoices'
 import { useDashboardData } from '../../lib/useDashboardData'
 import { useAuth } from '../AuthContext'
-import { PendingTestimonials, RecentMessages, TaskCounts } from '../components/dashboard/ActivityCards'
+import { PendingTestimonials, TaskCounts } from '../components/dashboard/ActivityCards'
 import { InsightBar } from '../components/dashboard/InsightBar'
 import { MetricCard } from '../components/dashboard/MetricCard'
 import { RevenueBreakdown } from '../components/dashboard/RevenueBreakdown'
@@ -50,7 +50,6 @@ const listTasks = (data: IDashboardData): IDashboardTask[] => [
               },
           ]
         : []),
-    { label: 'Unread messages', count: data.unreadMessagesCount, to: '/admin/inbox' },
     { label: 'Pending testimonials', count: data.pendingTestimonialsCount, to: '/admin/testimonials' },
     {
         label: 'Open quotes',
@@ -63,7 +62,6 @@ const listTasks = (data: IDashboardData): IDashboardTask[] => [
 // The one thing most worth doing next, money first.
 const pickInsight = (data: IDashboardData): { text: string; to: string | null } => {
     const overdue = countStatuses(data, ['overdue'])
-    const unread = data.unreadMessagesCount
     const testimonials = data.pendingTestimonialsCount
 
     if (overdue > 0) {
@@ -71,9 +69,6 @@ const pickInsight = (data: IDashboardData): { text: string; to: string | null } 
             text: overdue === 1 ? '1 invoice is overdue' : `${overdue} invoices are overdue`,
             to: '/admin/invoices?status=overdue',
         }
-    }
-    if (unread > 0) {
-        return { text: unread === 1 ? '1 message is unread' : `${unread} messages are unread`, to: '/admin/inbox' }
     }
     if (testimonials > 0) {
         return {
@@ -134,7 +129,7 @@ const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Curr
     const money = (amount: number) => formatCompactMoney(amount, currency)
 
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={`grid grid-cols-1 gap-4 ${data.billing ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'}`}>
             {data.billing && (
                 <MetricCard
                     title="Received this month"
@@ -149,31 +144,25 @@ const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Curr
                 monthlyTotals={totalsByMonth(quotedAmounts(data.quotes, currency), months)}
                 format={money}
             />
-            {data.billing ? (
+            {data.billing && (
                 <MetricCard
                     title="New invoices"
                     hint="Invoices issued this month, void ones left out"
                     monthlyTotals={totalsByMonth(oncePerDate(data.billing.invoices.filter((invoice) => !invoice.voidedAt)), months)}
                 />
-            ) : (
-                <>
-                    <MetricCard
-                        title="New quotes"
-                        hint="Quotes created this month, drafts included"
-                        monthlyTotals={totalsByMonth(oncePerDate(data.quotes), months)}
-                    />
-                    <MetricCard
-                        title="New projects"
-                        hint="Portfolio projects added this month"
-                        monthlyTotals={totalsByMonth(oncePerDate(data.projects), months)}
-                    />
-                </>
             )}
             <MetricCard
-                title="New messages"
-                hint="Contact form and chat messages this month"
-                monthlyTotals={totalsByMonth(oncePerDate(data.messagesInWindow), months)}
+                title="New quotes"
+                hint="Quotes created this month, drafts included"
+                monthlyTotals={totalsByMonth(oncePerDate(data.quotes), months)}
             />
+            {!data.billing && (
+                <MetricCard
+                    title="New projects"
+                    hint="Portfolio projects added this month"
+                    monthlyTotals={totalsByMonth(oncePerDate(data.projects), months)}
+                />
+            )}
         </div>
     )
 }
@@ -207,9 +196,8 @@ const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: 
                 />
             </div>
             {invoices && <TransactionsTable transactions={buildTransactions(invoices, today)} />}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <TaskCounts tasks={listTasks(data)} />
-                <RecentMessages messages={data.recentMessages} />
                 <PendingTestimonials testimonials={data.pendingTestimonials} />
             </div>
         </>
@@ -218,7 +206,7 @@ const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: 
 
 export const Dashboard = () => {
     const { staff } = useAuth()
-    const { data, error } = useDashboardData(staff.role === 'admin', METRIC_MONTHS)
+    const { data, error } = useDashboardData(staff.role === 'admin')
     const [dismissed, setDismissed] = useState(false)
     const [chosenCurrency, setChosenCurrency] = useState<Currency | null>(null)
 

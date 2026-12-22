@@ -25,7 +25,6 @@ import { AdminInvoices } from './admin/pages/Invoices'
 import { AdminReceipts } from './admin/pages/Receipts'
 import { AdminReports } from './admin/pages/Reports'
 import { AdminAgreements } from './admin/pages/Agreements'
-import { AdminInbox } from './admin/pages/Inbox'
 import { AdminStaff } from './admin/pages/Staff'
 import { AdminCustomers } from './admin/pages/Customers'
 import { AdminSettings } from './admin/pages/Settings'
@@ -53,7 +52,6 @@ const adminRoutes = (
       <Route path="receipts" element={<AdminReceipts />} />
       <Route path="reports" element={<AdminReports />} />
       <Route path="agreements" element={<AdminAgreements />} />
-      <Route path="inbox" element={<AdminInbox />} />
       <Route path="staff" element={<AdminStaff />} />
       <Route path="customers" element={<AdminCustomers />} />
       <Route path="settings" element={<AdminSettings />} />

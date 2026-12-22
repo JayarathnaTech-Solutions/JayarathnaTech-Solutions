@@ -1,19 +1,14 @@
 import {
     Timestamp,
-    addDoc,
-    collection,
-    serverTimestamp,
     type DocumentData,
     type QueryDocumentSnapshot,
     type DocumentSnapshot,
 } from 'firebase/firestore'
-import { db } from '../firebase/config'
 import { toDay } from './invoices'
 import { defaultIncludeBankDetails, defaultSplitPayment } from './quote'
 import type {
     BankDetails,
     Company,
-    ContactMessage,
     Customer,
     IBillingContact,
     IInvoice,
@@ -273,39 +268,4 @@ export function testimonialFromDoc(
         status: data.status,
         createdAt: toIsoString(data.createdAt),
     }
-}
-
-export function contactMessageFromDoc(
-    doc: QueryDocumentSnapshot<DocumentData> | DocumentSnapshot<DocumentData>,
-): ContactMessage {
-    const data = doc.data()
-    if (!data) throw new Error(`Contact message ${doc.id} does not exist`)
-    return {
-        id: doc.id,
-        name: data.name,
-        email: data.email,
-        phone: data.phone,
-        message: data.message,
-        read: data.read,
-        createdAt: toIsoString(data.createdAt),
-        source: data.source ?? 'contact-form',
-    }
-}
-
-export function createContactMessage(input: {
-    name: string
-    email: string
-    message: string
-    phone?: string
-    source?: 'contact-form' | 'chat'
-}) {
-    return addDoc(collection(db, 'contactMessages'), {
-        name: input.name,
-        email: input.email,
-        message: input.message,
-        ...(input.phone ? { phone: input.phone } : {}),
-        ...(input.source ? { source: input.source } : {}),
-        read: false,
-        createdAt: serverTimestamp(),
-    })
 }

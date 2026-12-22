@@ -6,9 +6,7 @@ import { buildBreadcrumbSchema, siteContact } from '../lib/siteInfo'
 import { staggerItem, staggerContainer, itemTransition } from '../lib/motion'
 import { sitePhotos } from '../lib/sitePhotos'
 import { containerClass, primaryButtonClass, publicInputClass, textLinkClass } from '../lib/ui'
-import { createContactMessage } from '../lib/firestore'
-
-const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY as string
+import { sendContactEmail } from '../lib/contactEmail'
 
 const contactDetails = [
     { label: 'Email', value: siteContact.email, href: `mailto:${siteContact.email}` },
@@ -116,35 +114,11 @@ function ContactForm() {
         setStatus('submitting')
 
         const form = event.currentTarget
-        const formData = new FormData(form)
-        const name = String(formData.get('name') ?? '').trim()
-        const email = String(formData.get('email') ?? '').trim()
-        const phone = String(formData.get('phone') ?? '').trim()
-        const message = String(formData.get('message') ?? '').trim()
-
-        formData.append('access_key', WEB3FORMS_ACCESS_KEY)
 
         try {
-            const response = await fetch('https://api.web3forms.com/submit', {
-                method: 'POST',
-                headers: { Accept: 'application/json' },
-                body: formData,
-            })
-            const result = await response.json()
-
-            if (result.success) {
-                form.reset()
-                setStatus('success')
-                void createContactMessage({
-                    name,
-                    email,
-                    phone,
-                    message,
-                    source: 'contact-form',
-                }).catch(() => {})
-            } else {
-                setStatus('error')
-            }
+            await sendContactEmail(new FormData(form))
+            form.reset()
+            setStatus('success')
         } catch {
             setStatus('error')
         }

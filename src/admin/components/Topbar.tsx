@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import { Bell, ChevronRight, Menu, Monitor, X } from 'lucide-react'
+import { ChevronRight, Menu, Monitor, X } from 'lucide-react'
 import { SITE_URL } from '../../lib/siteInfo'
 import { findNavItem, navItemsFor } from '../adminNav'
 import { PageSearch } from './PageSearch'
@@ -54,11 +54,6 @@ export const Topbar = ({ staff, mobileNavOpen, onMenuClick }: TopbarProps) => (
 
         <div className="flex items-center gap-2">
             <PageSearch role={staff.role} />
-            {navItemsFor(staff.role).some((item) => item.to === '/admin/inbox') && (
-                <Link to="/admin/inbox" aria-label="Messages" title="Messages" className={iconButtonClass}>
-                    <Bell size={16} strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-            )}
             <a
                 href={SITE_URL}
                 target="_blank"
