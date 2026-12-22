@@ -60,7 +60,6 @@ describe('AdminLayout', () => {
             'Reports',
             'Customers',
             'Agreements',
-            'Messages',
             'Staff',
             'Settings',
         ])
@@ -72,7 +71,7 @@ describe('AdminLayout', () => {
         [
             'editor',
             '/admin',
-            ['Dashboard', 'Projects', 'Companies', 'Testimonials', 'Quotes', 'Agreements', 'Messages'],
+            ['Dashboard', 'Projects', 'Companies', 'Testimonials', 'Quotes', 'Agreements'],
         ],
     ] as const)('shows %s only the pages they can open', (role, route, expected) => {
         renderLayout(role, route)

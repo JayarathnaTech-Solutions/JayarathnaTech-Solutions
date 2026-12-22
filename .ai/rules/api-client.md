@@ -19,7 +19,7 @@ Every other external service has exactly one module that talks to it:
 | Cloudinary uploads | `src/lib/cloudinary.ts` | `XMLHttpRequest` — the only place it is allowed, because `fetch` cannot report upload progress |
 | Gemini | `api/*Handler.ts` (server side only) | `fetch` |
 | This project's `/api/*` endpoints | a `src/lib` function or hook per endpoint, when it has a second caller | `fetch` |
-| Web3Forms | `src/pages/Contact.tsx` today; a `src/lib` module once a second caller exists | `fetch` |
+| Web3Forms | `src/lib/contactEmail.ts` | `fetch` |
 | Google Analytics | `src/lib/analytics.ts` | `gtag` |
 
 Real-time listeners are not part of this layer: they follow [`realtime.md`](realtime.md).

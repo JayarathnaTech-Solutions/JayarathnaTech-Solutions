@@ -392,9 +392,10 @@ describe('quotes', () => {
     })
 })
 
+// Enquiries are emailed now. The old ones stay in the database, closed.
 describe('contactMessages', () => {
-    it('allows a public create with valid required fields and read: false', async () => {
-        await assertSucceeds(
+    it('no longer accepts new messages', async () => {
+        await assertFails(
             setDoc(doc(publicDb(), 'contactMessages', 'm1'), {
                 name: 'Jane',
                 email: 'jane@example.com',
@@ -405,43 +406,8 @@ describe('contactMessages', () => {
         )
     })
 
-    it('rejects a public create missing a required field', async () => {
-        await assertFails(
-            setDoc(doc(publicDb(), 'contactMessages', 'm2'), {
-                name: '',
-                email: 'jane@example.com',
-                message: 'Hello',
-                read: false,
-                createdAt: new Date(),
-            }),
-        )
-    })
-
-    it('rejects a public create that claims to already be read', async () => {
-        await assertFails(
-            setDoc(doc(publicDb(), 'contactMessages', 'm3'), {
-                name: 'Jane',
-                email: 'jane@example.com',
-                message: 'Hello',
-                read: true,
-                createdAt: new Date(),
-            }),
-        )
-    })
-
-    it('is staff-only for read', async () => {
-        await testEnv.withSecurityRulesDisabled(async (context) => {
-            await setDoc(doc(context.firestore(), 'contactMessages', 'm4'), {
-                name: 'Jane',
-                email: 'jane@example.com',
-                message: 'Hello',
-                read: false,
-                createdAt: new Date(),
-            })
-        })
-
-        await assertFails(getDoc(doc(publicDb(), 'contactMessages', 'm4')))
-        await assertSucceeds(getDoc(doc(editorDb(), 'contactMessages', 'm4')))
+    it('is closed to staff', async () => {
+        await assertFails(getDoc(doc(adminDb(), 'contactMessages', 'm4')))
     })
 })
 

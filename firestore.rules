@@ -219,17 +219,6 @@ service cloud.firestore {
       allow read, create, update, delete: if isStaff();
     }
 
-    match /contactMessages/{messageId} {
-      allow create: if request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.email is string
-        && request.resource.data.email.size() > 0
-        && request.resource.data.message is string
-        && request.resource.data.message.size() > 0
-        && request.resource.data.read == false;
-      allow read, update, delete: if isStaff();
-    }
-
     match /testimonials/{testimonialId} {
       allow read: if resource.data.status == 'approved' || isStaff();
       allow create: if request.resource.data.status == 'pending'

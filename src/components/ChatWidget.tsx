@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { SITE_NAME, SITE_URL } from '../lib/siteInfo'
-import { createContactMessage } from '../lib/firestore'
+import { sendContactEmail } from '../lib/contactEmail'
 
 interface ChatMessage {
   role: 'user' | 'model'
@@ -193,13 +193,13 @@ export function ChatWidget() {
     const transcript = messages.map((message) => `${message.role === 'user' ? 'Visitor' : 'Assistant'}: ${message.text}`).join('\n')
 
     try {
-      await createContactMessage({
-        name,
-        email,
-        ...(phone ? { phone } : {}),
-        message: transcript,
-        source: 'chat',
-      })
+      const fields = new FormData()
+      fields.append('subject', `Website chat: ${name}`)
+      fields.append('name', name)
+      fields.append('email', email)
+      if (phone) fields.append('phone', phone)
+      fields.append('message', transcript)
+      await sendContactEmail(fields)
       sessionStorage.setItem(LEAD_CAPTURED_SESSION_KEY, 'true')
       setLeadCardState('submitted')
     } catch {

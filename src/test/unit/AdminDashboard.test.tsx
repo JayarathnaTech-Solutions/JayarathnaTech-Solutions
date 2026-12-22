@@ -183,7 +183,6 @@ describe('Dashboard', () => {
         renderDashboard()
 
         expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
-        expect(screen.getByText('No messages yet.')).toBeInTheDocument()
         expect(screen.getByText('No pending testimonials.')).toBeInTheDocument()
     })
 

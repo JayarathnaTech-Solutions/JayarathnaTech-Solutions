@@ -6,7 +6,6 @@ import {
     Folder,
     HandCoins,
     LayoutGrid,
-    Mail,
     ReceiptText,
     Settings,
     Star,
@@ -43,7 +42,6 @@ const navGroups: IAdminNavGroup[] = [
         items: [
             { to: '/admin/customers', label: 'Customers', visibleTo: ['admin'], icon: Users },
             { to: '/admin/agreements', label: 'Agreements', visibleTo: CONTENT_ROLES, icon: FileSignature },
-            { to: '/admin/inbox', label: 'Messages', visibleTo: CONTENT_ROLES, icon: Mail },
         ],
     },
     {

@@ -1,4 +1,3 @@
-import type { ContactMessage } from './contact'
 import type { Currency } from './currency'
 import type { IBilling, InvoiceStatus } from './invoice'
 import type { Project } from './project'
@@ -48,10 +47,6 @@ export interface ITransaction {
 export interface IDashboardData {
   quotes: Quote[]
   projects: Project[]
-  /** Messages inside the metric cards' month window. */
-  messagesInWindow: ContactMessage[]
-  recentMessages: ContactMessage[]
-  unreadMessagesCount: number
   pendingTestimonials: Testimonial[]
   pendingTestimonialsCount: number
   /** Null for staff who aren't admins; the Firestore rules refuse them these collections. */

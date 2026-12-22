@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Avatar } from '../../../components/Avatar'
 import { timeAgo } from '../../../lib/format'
 import { adminCardClass } from '../../../lib/ui'
-import type { ContactMessage, IDashboardTask, Testimonial } from '../../../types'
+import type { IDashboardTask, Testimonial } from '../../../types'
 
 interface CardProps {
     title: string
@@ -67,20 +67,6 @@ export const TaskCounts = ({ tasks }: { tasks: IDashboardTask[] }) => (
                 </li>
             ))}
         </ul>
-    </Card>
-)
-
-export const RecentMessages = ({ messages }: { messages: ContactMessage[] }) => (
-    <Card title="Recent messages" viewAll={{ to: '/admin/inbox', label: 'View all messages' }}>
-        {messages.length === 0 ? (
-            <EmptyText>No messages yet.</EmptyText>
-        ) : (
-            <ul className="mt-4 space-y-4">
-                {messages.map((message) => (
-                    <PersonRow key={message.id} name={message.name} text={message.message} date={message.createdAt} />
-                ))}
-            </ul>
-        )}
     </Card>
 )
 
