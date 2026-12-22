@@ -54,7 +54,7 @@ export const calcPaymentInstallments = (total: number, splitPayment: boolean): I
           ]
         : []
 
-const currencyPrefixes: Record<QuoteCurrency, string> = {
+export const currencyPrefixes: Record<QuoteCurrency, string> = {
     USD: '$',
     LKR: 'Rs. ',
 }
