@@ -9,7 +9,6 @@ Applies to all client code in JayarathnaTech Solutions, and to any future React 
 ```
 src/firebase/
 ├── config.ts        # the configured app, auth, db — the whole SDK setup
-└── secondaryApp.ts  # the one deliberate second app: creating customers without replacing the admin's session
 ```
 
 Every other external service has exactly one module that talks to it:
@@ -55,7 +54,7 @@ const response = await fetch('/api/quoteAi', {
 **A hook or a `src/lib` operation calls Firestore or `fetch` directly.** The component calls that, not the SDK:
 
 ```ts
-export const useEngagementInvoices = (engagementId: string) => {
+export const useBilling = () => {
   // getDocs + invoiceFromDoc, owning the query and the mapping
 };
 ```
@@ -85,7 +84,7 @@ Map both contracts onto it:
 
 | Source | Meaning | Handling |
 | --- | --- | --- |
-| Firestore `unauthenticated` / signed out | No session | Send the user to the right login (`/admin/login` or `/portal/login`) |
+| Firestore `unauthenticated` / signed out | No session | Send the user to `/admin/login` |
 | Firestore `permission-denied` | Signed in but the rules refuse it (wrong role, unverified customer, not assigned) | Show a denial. Do not retry, and do not sign the user out |
 | Firestore `not-found` / missing doc | Not found, or a record that is not theirs | Show a not-found state |
 | `/api/*` `400` | Validation failed | Show the handler's `error` message against the input |

@@ -1,8 +1,7 @@
 /*
- * The dark admin theme. The admin pages (and the dialogs, forms and chat they
- * share with the portal) are written in slate/blue/white utilities, so the
- * theme re-points those colours while an admin page is on screen. The portal
- * never renders .admin-theme and keeps its light look.
+ * The dark admin theme. The older admin pages, and the dialogs and form fields
+ * they use, are written in slate/blue/white utilities, so the theme re-points
+ * those colours while an admin page is on screen.
  *
  * Set on <html> so it also covers the page background and scrollbars.
  */

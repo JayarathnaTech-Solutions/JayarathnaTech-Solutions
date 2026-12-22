@@ -10,7 +10,7 @@ Catalog reference: <https://refactoring.guru/design-patterns/catalog>. This file
 
 | Pattern | Here | Verdict |
 | --- | --- | --- |
-| **Singleton** | An ES module is evaluated once; `src/firebase/config.ts` exports the one `app`, `auth` and `db` | **Use module scope.** Never write a `getInstance()` class or a mutable static. The one deliberate second instance is `src/firebase/secondaryApp.ts`, a *named* Firebase app that exists so creating a customer doesn't replace the admin's session — keep that reasoning in its comment. |
+| **Singleton** | An ES module is evaluated once; `src/firebase/config.ts` exports the one `app`, `auth` and `db` | **Use module scope.** Never write a `getInstance()` class or a mutable static. |
 | **Factory Method** | A plain function, or a `Record<Key, () => T>` lookup | **Use for runtime-chosen implementations** (PDF by document type, upload preset by purpose). A lookup object beats a `switch` in a factory function. |
 | **Abstract Factory** | — | **Refuse by default.** Families of related objects are rare in a web app. Config plus plain functions covers the real cases. |
 | **Builder** | — | **Rarely write your own.** Prefer a typed object literal passed in one call. A builder is justified only when construction is genuinely stepwise and order-dependent. |
@@ -38,14 +38,14 @@ Catalog reference: <https://refactoring.guru/design-patterns/catalog>. This file
 | **Observer** | `onSnapshot`, `onAuthStateChanged`, React state and context | **Use the platform's.** Never write your own event emitter. Every subscription is unsubscribed in the effect's cleanup — see [`realtime.md`](realtime.md). |
 | **Mediator** | React context (`AuthContext`, `CustomerAuthContext`), lifting state to a common parent | **Use context or lifting.** A hand-written mediator object is a god object with a polite name. |
 | **Iterator** | Array methods, generators, `src/lib/chunk.ts` | **Use the language's.** Writing an `Iterator` class to page a result set is reinventing a loop. |
-| **State** | Engagement status (`pending_advance → in_progress → delivered`), invoice status | **Use when transitions carry rules.** Here the transitions are enforced in `firestore.rules` (`engagementStatusTransitionAllowed()`); the client mirrors them in `src/lib/engagement.ts`. Never scatter `if (status === …)` across components. |
+| **State** | Invoice status (due, part paid, overdue, paid, void) | **Use when transitions carry rules.** Here the transitions are enforced in `firestore.rules`; the client mirrors them in `src/lib/invoices.ts`. Never scatter `if (status === …)` across components. |
 | **Template Method** | — | **Use sparingly.** Prefer composition, hooks, and render props over a shared skeleton. |
 | **Memento** | — | **Narrow use.** Only for real snapshot/undo/versioning needs (a draft quote, a form reset). |
 | **Visitor** | — | **Refuse by default.** Justified only for operations over a stable, closed structure (e.g. walking a markdown AST). Not for domain types. |
 
 ## Data Access (Required)
 
-Every Firestore collection that the app reads gets a mapper in `src/lib/firestore.ts` (`<name>FromDoc`) that converts the snapshot into this project's interface, and every repeated query or write gets a named function or hook in `src/lib/` (`createContactMessage`, `useFirestoreCollection`, `useEngagementDetail`, …). This is the project's persistence boundary — the role a Repository plays in a server codebase. Firebase does not supply it itself, which is why it gets a house rule here instead of a catalog verdict.
+Every Firestore collection that the app reads gets a mapper in `src/lib/firestore.ts` (`<name>FromDoc`) that converts the snapshot into this project's interface, and every repeated query or write gets a named function or hook in `src/lib/` (`createContactMessage`, `useFirestoreCollection`, `useBilling`, …). This is the project's persistence boundary — the role a Repository plays in a server codebase. Firebase does not supply it itself, which is why it gets a house rule here instead of a catalog verdict.
 
 - **Segregate by consumer.** One growing `firestore.ts` is not a waiver against Interface Segregation (see [`architecture-principles.md`](architecture-principles.md)) — when a domain's access grows, split it into its own module rather than exporting thirty functions from one file.
 - **The data-access function owns query construction** — collection path, `where`, `orderBy`, `limit`, batching with `chunk`. Components depend on the function or hook, never on `collection()`/`query()` directly. Existing pages still call the SDK directly; new code does not (see `Known gaps` in `AGENTS.md`).

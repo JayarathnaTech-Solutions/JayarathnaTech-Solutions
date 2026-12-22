@@ -21,11 +21,11 @@ What follows is this project's equivalent of "what guards an endpoint is declare
 
 ## Collection Rules Live on the Collection
 
-**In `firestore.rules`, each collection has its own `match` block that states every operation explicitly** — `get`, `list`, `create`, `update`, `delete` — using the named role helpers (`isAdmin()`, `isStaff()`, `isVerifiedCustomer()`, `isAssignedToEngagement()`, …).
+**In `firestore.rules`, each collection has its own `match` block that states every operation explicitly** — `get`, `list`, `create`, `update`, `delete` — using the named role helpers (`isAdmin()`, `isStaff()`, …).
 
 - **One function per role**, as the file already does. A helper returning a role string tripped a "Null value error" in the rules evaluator before; do not reintroduce it.
 - **Writes validate shape**: a key allowlist with `hasOnly`, type checks, and `isHttpsUrl()` for anything rendered as an `href`/`src`.
-- **State transitions are gated in rules** (`engagementStatusTransitionAllowed()`), never only in the UI.
+- **State transitions are gated in rules** (voiding an invoice, moving a counter), never only in the UI.
 - **Never widen the catch-all.** `match /{document=**}` denies everything; a new collection gets its own block.
 
 ## The Exceptions

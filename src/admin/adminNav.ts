@@ -1,11 +1,13 @@
 import {
     Building2,
-    ClipboardList,
+    ChartColumn,
     FileSignature,
     FileText,
     Folder,
+    HandCoins,
     LayoutGrid,
     Mail,
+    ReceiptText,
     Settings,
     Star,
     UserCog,
@@ -15,7 +17,7 @@ import type { IAdminNavGroup, IAdminNavItem, StaffRole } from '../types'
 
 const CONTENT_ROLES: StaffRole[] = ['admin', 'editor']
 
-// Hiding a link is only for tidiness: AdminLayout's redirects and
+// Hiding a link is only for tidiness: AdminLayout's redirect and
 // firestore.rules are what keep a role out of a page.
 const navGroups: IAdminNavGroup[] = [
     {
@@ -28,23 +30,20 @@ const navGroups: IAdminNavGroup[] = [
         ],
     },
     {
-        heading: 'Sales',
+        heading: 'Accounts',
         items: [
             { to: '/admin/quotes', label: 'Quotes', visibleTo: CONTENT_ROLES, icon: FileText },
-            { to: '/admin/agreements', label: 'Agreements', visibleTo: CONTENT_ROLES, icon: FileSignature },
-            { to: '/admin/inbox', label: 'Messages', visibleTo: CONTENT_ROLES, icon: Mail },
+            { to: '/admin/invoices', label: 'Invoices', visibleTo: ['admin'], icon: ReceiptText },
+            { to: '/admin/receipts', label: 'Receipts', visibleTo: ['admin'], icon: HandCoins },
+            { to: '/admin/reports', label: 'Reports', visibleTo: ['admin'], icon: ChartColumn },
         ],
     },
     {
         heading: 'Customers',
         items: [
             { to: '/admin/customers', label: 'Customers', visibleTo: ['admin'], icon: Users },
-            {
-                to: '/admin/engagements',
-                label: 'Engagements',
-                visibleTo: ['admin', 'developer', 'qa', 'intern', 'uiux'],
-                icon: ClipboardList,
-            },
+            { to: '/admin/agreements', label: 'Agreements', visibleTo: CONTENT_ROLES, icon: FileSignature },
+            { to: '/admin/inbox', label: 'Messages', visibleTo: CONTENT_ROLES, icon: Mail },
         ],
     },
     {
@@ -63,7 +62,7 @@ export const navGroupsFor = (role: StaffRole): IAdminNavGroup[] =>
 
 export const navItemsFor = (role: StaffRole): IAdminNavItem[] => navGroupsFor(role).flatMap((group) => group.items)
 
-/** The nav item a path belongs to; `/admin/engagements/abc` belongs to Engagements. */
+/** The nav item a path belongs to. */
 export const findNavItem = (pathname: string): IAdminNavItem | undefined =>
     navGroups
         .flatMap((group) => group.items)

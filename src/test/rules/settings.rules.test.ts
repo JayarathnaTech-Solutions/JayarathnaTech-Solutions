@@ -55,10 +55,13 @@ function publicDb() {
 }
 
 describe('settings/bankDetails', () => {
-    it('lets any signed-in staff or customer read it', async () => {
+    it('lets staff read it', async () => {
         await assertSucceeds(getDoc(doc(adminDb(), 'settings', 'bankDetails')))
         await assertSucceeds(getDoc(doc(editorDb(), 'settings', 'bankDetails')))
-        await assertSucceeds(getDoc(doc(customerDb(), 'settings', 'bankDetails')))
+    })
+
+    it('blocks a former portal customer who can still sign in', async () => {
+        await assertFails(getDoc(doc(customerDb(), 'settings', 'bankDetails')))
     })
 
     it('blocks an unauthenticated read', async () => {

@@ -84,7 +84,7 @@ The happy path is the *start* of coverage, never the whole of it. Before calling
 | **Empty and absent** | empty string, empty array, missing optional field, explicit `null`, a field omitted from the write |
 | **Validation** | each rule that can fail: a key outside the `hasOnly` allowlist, a wrong type, a non-`https://` URL; for handlers, each `400` with its message |
 | **Authentication** | unauthenticated request → denied (rules) / rejected (handlers that require sign-in) |
-| **Authorization** | every role that must be denied: editor vs admin, HR targeting an admin, a developer not assigned to the engagement, another customer's engagement, an **unverified** customer |
+| **Authorization** | every role that must be denied: editor vs admin, HR targeting an admin, a role without pages, someone signed in who isn't staff |
 | **Not found** | reading or updating a document that does not exist; a referenced invoice id that does not exist |
 | **Uniqueness** | duplicate create (staff invite by an email that exists, customer email already in use) |
 | **State transitions** | every illegal transition rejected (`pending_advance → delivered`, moving forward with an unverified invoice, changing locked invoice pointers), not just the legal ones accepted |
@@ -101,7 +101,7 @@ A behavior with branches is not covered until **every branch has a test**. Each 
 
 Every server-side change ships with the tests for its layer. They catch different defects and neither substitutes for the other.
 
-**Rules tests — `src/test/rules/`.** The primary layer for data access. One file per collection or concern (`customers`, `engagements`, `invoices`, `chat`, `settings`, plus `firestore.rules.test.ts` for the rest), exercised through the real Firestore emulator with `@firebase/rules-unit-testing`. These prove that the rules, the role helpers and the documents they `get()` actually compose. Every collection needs, at minimum: each allowed operation per role, each denied role, and each shape violation.
+**Rules tests — `src/test/rules/`.** The primary layer for data access. One file per collection or concern (`billing`, `settings`, plus `firestore.rules.test.ts` for the rest), exercised through the real Firestore emulator with `@firebase/rules-unit-testing`. These prove that the rules, the role helpers and the documents they `get()` actually compose. Every collection needs, at minimum: each allowed operation per role, each denied role, and each shape violation.
 
 **Handler tests — for `api/*Handler.ts`.** No HTTP and no network: call `handleChatRequest(apiKey, body)` directly with `fetch` mocked, and assert on the returned `{ status, body }`. Cover:
 

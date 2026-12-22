@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Timestamp, collection, getCountFromServer, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
 import { db } from '../firebase/config'
+import { loadBilling } from './billing'
 import {
     contactMessageFromDoc,
-    customerFromDoc,
-    engagementFromDoc,
-    invoiceFromDoc,
     projectFromDoc,
     quoteFromDoc,
     testimonialFromDoc,
 } from './firestore'
-import type { IDashboardData, IDashboardPayments } from '../types'
+import type { IDashboardData } from '../types'
 
 const LIST_SIZE = 5
 
@@ -22,21 +20,7 @@ const emptyData: IDashboardData = {
     unreadMessagesCount: 0,
     pendingTestimonials: [],
     pendingTestimonialsCount: 0,
-    payments: null,
-}
-
-const loadPayments = async (): Promise<IDashboardPayments> => {
-    const [invoices, engagements, customers] = await Promise.all([
-        getDocs(collection(db, 'invoices')),
-        getDocs(collection(db, 'engagements')),
-        getDocs(collection(db, 'customers')),
-    ])
-
-    return {
-        invoices: invoices.docs.map(invoiceFromDoc),
-        engagements: engagements.docs.map(engagementFromDoc),
-        customers: customers.docs.map(customerFromDoc),
-    }
+    billing: null,
 }
 
 const loadDashboardData = async (isAdmin: boolean, monthsShown: number): Promise<IDashboardData> => {
@@ -53,7 +37,7 @@ const loadDashboardData = async (isAdmin: boolean, monthsShown: number): Promise
         unreadMessages,
         pendingTestimonials,
         pendingTestimonialsCount,
-        payments,
+        billing,
     ] = await Promise.all([
         getDocs(collection(db, 'quotes')),
         getDocs(collection(db, 'projects')),
@@ -64,7 +48,7 @@ const loadDashboardData = async (isAdmin: boolean, monthsShown: number): Promise
         getCountFromServer(pendingTestimonialsQuery),
         // The Firestore rules refuse these collections to every other role, and
         // one refused read would reject the whole Promise.all and blank the page.
-        isAdmin ? loadPayments() : null,
+        isAdmin ? loadBilling() : null,
     ])
 
     return {
@@ -75,7 +59,7 @@ const loadDashboardData = async (isAdmin: boolean, monthsShown: number): Promise
         unreadMessagesCount: unreadMessages.data().count,
         pendingTestimonials: pendingTestimonials.docs.map(testimonialFromDoc),
         pendingTestimonialsCount: pendingTestimonialsCount.data().count,
-        payments,
+        billing,
     }
 }
 

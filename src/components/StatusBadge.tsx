@@ -12,13 +12,6 @@ const statusStyles: Record<string, string> = {
     qa: 'bg-orange-500/10 text-orange-600',
     intern: 'bg-pink-500/10 text-pink-600',
     uiux: 'bg-fuchsia-500/10 text-fuchsia-600',
-    'pending advance': 'bg-amber-500/10 text-amber-600',
-    'in progress': 'bg-blue-500/10 text-blue-600',
-    delivered: 'bg-emerald-500/10 text-emerald-600',
-    proof_submitted: 'bg-amber-500/10 text-amber-600',
-    verified: 'bg-emerald-500/10 text-emerald-600',
-    'not started': 'bg-slate-200 text-slate-700',
-    completed: 'bg-emerald-500/10 text-emerald-600',
 }
 
 export function StatusBadge({ status }: { status: string }) {

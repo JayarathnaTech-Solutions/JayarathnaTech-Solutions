@@ -1,4 +1,4 @@
-import type { BankDetails, Customer, Engagement, Invoice, Project, Quote, StaffMember } from '../../types'
+import type { BankDetails, Customer, IBillingContact, IInvoice, IReceipt, Project, Quote, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -20,25 +20,6 @@ export const buildBankDetails = (overrides: Partial<BankDetails> = {}): BankDeta
     ...overrides,
 })
 
-export const buildEngagement = (overrides: Partial<Engagement> = {}): Engagement => ({
-    id: 'eng1',
-    customerId: 'customer1',
-    customerEmail: 'customer@example.com',
-    title: 'Website Rebuild',
-    description: '',
-    totalValue: 0,
-    currency: 'USD',
-    status: 'pending_advance',
-    assignedDeveloperEmails: [],
-    sprints: [],
-    advanceInvoiceId: '',
-    finalInvoiceId: '',
-    createdBy: 'admin@example.com',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...overrides,
-})
-
 export const buildProject = (overrides: Partial<Project> = {}): Project => ({
     id: 'project1',
     title: 'Ticketing Platform',
@@ -51,25 +32,53 @@ export const buildProject = (overrides: Partial<Project> = {}): Project => ({
 
 export const buildCustomer = (overrides: Partial<Customer> = {}): Customer => ({
     id: 'customer1',
-    uid: 'customer1',
-    email: 'customer@example.com',
     name: 'Test Customer',
-    mustChangePassword: false,
-    createdBy: 'admin@example.com',
+    company: '',
+    email: 'customer@example.com',
+    phone: '',
+    address: '',
     createdAt: '2026-08-01T00:00:00.000Z',
     ...overrides,
 })
 
-export const buildInvoice = (overrides: Partial<Invoice> = {}): Invoice => ({
-    id: 'invoice1',
-    engagementId: 'eng1',
-    customerId: 'customer1',
-    type: 'advance',
+export const buildBillingContact = (overrides: Partial<IBillingContact> = {}): IBillingContact => ({
+    name: 'Test Customer',
+    company: '',
+    phone: '',
+    email: 'customer@example.com',
+    address: '',
+    ...overrides,
+})
+
+export const buildInvoice = (overrides: Partial<IInvoice> = {}): IInvoice => ({
+    id: 'INV-000001',
+    number: 'INV-000001',
+    billTo: buildBillingContact(),
+    issueDate: '2026-12-10',
+    dueDate: '2026-12-24',
+    items: [{ name: 'Website', description: '', quantity: 1, unitPrice: 1000 }],
+    currency: 'LKR',
+    taxPercent: 0,
+    total: 1000,
+    amountPaid: 0,
+    notes: '',
+    createdAt: '2026-12-10T06:00:00.000Z',
+    ...overrides,
+})
+
+export const buildReceipt = (overrides: Partial<IReceipt> = {}): IReceipt => ({
+    id: 'RCT-000001',
+    number: 'RCT-000001',
+    invoiceId: 'INV-000001',
+    invoiceNumber: 'INV-000001',
+    invoiceTotal: 1000,
+    balanceAfter: 0,
+    receivedFrom: buildBillingContact(),
+    paymentDate: '2026-12-12',
+    method: 'bank_transfer',
     amount: 1000,
     currency: 'LKR',
-    paymentMethod: 'bank_transfer',
-    status: 'pending',
-    createdAt: '2026-12-10T06:00:00.000Z',
+    createdAt: '2026-12-12T06:00:00.000Z',
     ...overrides,
 })
 

@@ -10,7 +10,7 @@ Catalog reference: <https://refactoring.guru/refactoring/smells>. A smell is a *
 | --- | --- | --- |
 | **Long Method** | An event handler that validates, checks permissions, writes to Firestore, uploads to Cloudinary, and sets five pieces of state | Extract Function; move the business operation to `src/lib/` |
 | **Large Class** | The fat page component — every concern for a resource in one file (fetching, forms, tables, dialogs, PDF export) | Extract Component; move data access to a hook, business rules to `src/lib/` |
-| **Primitive Obsession** | `status: string`, a money amount as a bare `number` with the currency elsewhere, an address as loose strings | Replace Data Value with Object; a string-literal union for status (as `EngagementStatus` already is), an interface for money and addresses |
+| **Primitive Obsession** | `status: string`, a money amount as a bare `number` with the currency elsewhere, an address as loose strings | Replace Data Value with Object; a string-literal union for status (as `InvoiceStatus` already is), an interface for money and addresses |
 | **Long Parameter List** | `createThing(name, email, plan, trialDays, referrer, ...)` | Introduce Parameter Object — a single typed object argument (as `createCustomerAccount({ … })` does) |
 | **Data Clumps** | The same three or four fields travelling together through several props or signatures | Extract interface / Introduce Parameter Object |
 
@@ -18,7 +18,7 @@ Catalog reference: <https://refactoring.guru/refactoring/smells>. A smell is a *
 
 | Smell | How it shows up here | Cure |
 | --- | --- | --- |
-| **Switch Statements** | A `switch`/ternary chain on a status or role, repeated in more than one component | Replace Conditional with Polymorphism → a `Record<Status, …>` lookup (see `engagementStatusLabels`) or a Strategy |
+| **Switch Statements** | A `switch`/ternary chain on a status or role, repeated in more than one component | Replace Conditional with Polymorphism → a `Record<Status, …>` lookup (see `invoiceStatusLabels`) or a Strategy |
 | **Temporary Field** | A `useState` or module variable set only during one operation | Make it a local or a function parameter |
 | **Refused Bequest** | A component accepting a broad props interface and using almost none of it | Narrow the props; Replace Inheritance with Delegation |
 | **Alternative Classes with Different Interfaces** | Two upload or PDF helpers doing the same job with different signatures | Extract Interface; align the signatures |
@@ -39,24 +39,24 @@ Catalog reference: <https://refactoring.guru/refactoring/smells>. A smell is a *
 | **Dead Code** | Unused routes, components, exports, commented-out blocks | Delete it. Git remembers |
 | **Speculative Generality** | An interface with one implementation; an env flag nothing reads; a generic component with one caller | Inline / Collapse. **Do not write it in the first place** |
 | **Lazy Class** | A module that only forwards one call | Inline it |
-| **Data Class** | A type with no behavior while every rule about it lives in components | Move Function — put the rules beside the type in `src/lib/` (as `engagement.ts` does for engagements) |
+| **Data Class** | A type with no behavior while every rule about it lives in components | Move Function — put the rules beside the type in `src/lib/` (as `invoices.ts` does for invoices) |
 | **Comments** | A comment explaining *what* a confusing block does | Extract Function with a name that says it. Keep comments that explain *why* — this codebase relies on them for platform quirks |
 
 ## Couplers
 
 | Smell | How it shows up here | Cure |
 | --- | --- | --- |
-| **Feature Envy** | A component reaching deep into an engagement's sprints and invoices to compute its progress | Move Function into `src/lib/engagement.ts` |
-| **Message Chains** | `engagement.sprints[engagement.currentSprint].phases.find(...).status` repeated in render | Hide Delegate — a named helper |
+| **Feature Envy** | A component adding up an invoice's items and payments to work out its balance | Move Function into `src/lib/invoices.ts` |
+| **Message Chains** | `billing.invoices.find(...).billTo.address.split(...)` repeated in render | Hide Delegate — a named helper |
 | **Middle Man** | A module whose functions forward one-for-one to another with no narrowing, translation, or added behavior. **A data-access function is not Middle Man**; see below | Remove Middle Man; call the wrapped function directly |
-| **Inappropriate Intimacy** | The portal reaching into admin-only modules, or a component mutating another feature's state | Move Function, or lift the shared concern into `src/lib/` or `src/components/` |
+| **Inappropriate Intimacy** | A public page reaching into admin-only modules, or a component mutating another feature's state | Move Function, or lift the shared concern into `src/lib/` or `src/components/` |
 | **Incomplete Library Class** | A vendor SDK missing what you need | Wrap it in an Adapter. Never patch `node_modules/` |
 
 ### The Data-Access Function Is Not a Middle Man
 
 A function in `src/lib/firestore.ts` whose whole body is one Firestore call plus a mapper is doing its job. The forwarding is not the point — the boundary is: it converts SDK types (`Timestamp`, `DocumentSnapshot`) into this project's interfaces, it is the one place a collection's shape is known, and it is the seam tests mock. Three requirements make it a boundary rather than a pass-through, full rules in [`design-patterns.md`](design-patterns.md):
 
-- **It returns this project's types, never SDK types** — `Engagement`, not `DocumentSnapshot<DocumentData>`. New interfaces carry the `I` prefix per [`typescript.md`](typescript.md).
+- **It returns this project's types, never SDK types** — `IInvoice`, not `DocumentSnapshot<DocumentData>`. New interfaces carry the `I` prefix per [`typescript.md`](typescript.md).
 - **It is segregated by consumer** — Interface Segregation. A page that needs one query must not import a module exposing thirty. Split by domain rather than growing one file forever.
 - **It owns the query** — collection path, `where`, `orderBy`, `limit`, and the mapper live inside it. A component assembling a query and handing it over has put the detail back on the wrong side of the boundary.
 

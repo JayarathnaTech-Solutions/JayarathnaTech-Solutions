@@ -1,215 +1,126 @@
 import { useState, type FormEvent } from 'react'
 import { collection, orderBy, query } from 'firebase/firestore'
+import { Pencil, Plus } from 'lucide-react'
 import { db } from '../../firebase/config'
+import { saveCustomer } from '../../lib/customers'
 import { customerFromDoc } from '../../lib/firestore'
-import { useFirestoreCollection } from '../../lib/useFirestoreCollection'
 import { formatDate } from '../../lib/format'
-import { CustomerAlreadyExistsError, createCustomerAccount, generateTempPassword } from '../../lib/customerProvisioning'
-import { useAuth } from '../AuthContext'
+import { adminIconButtonClass, adminPrimaryButtonClass } from '../../lib/ui'
+import { useFirestoreCollection } from '../../lib/useFirestoreCollection'
 import { SlidePanel } from '../../components/SlidePanel'
-import { StatusBadge } from '../../components/StatusBadge'
-import { Field } from '../../components/FormField'
-import { Skeleton } from '../../components/Skeleton'
+import { BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
+import { ContactFields } from '../components/billing/ContactFields'
+import { FormFooter } from '../components/billing/FormParts'
+import { useSaving } from '../components/billing/useSaving'
+import type { Customer, IBillingContact } from '../../types'
 
-function useCustomers() {
-    const { data: customers, reload } = useFirestoreCollection(
-        () => query(collection(db, 'customers'), orderBy('createdAt', 'desc')),
-        customerFromDoc,
-    )
-
-    return { customers, reload }
-}
-
-function CreatedPanel({ email, tempPassword, onDone }: { email: string; tempPassword: string; onDone: () => void }) {
-    const [copied, setCopied] = useState(false)
-
-    async function handleCopy() {
-        await navigator.clipboard.writeText(tempPassword)
-        setCopied(true)
-    }
-
-    return (
-        <div className="space-y-5">
-            <p className="text-sm text-slate-500">
-                Account created for <span className="font-medium text-slate-900">{email}</span>. Share this temporary password
-                with them yourself — it won't be shown again.
-            </p>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-100 px-4 py-3">
-                <code className="text-sm font-medium text-slate-900">{tempPassword}</code>
-                <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:border-slate-400"
-                >
-                    {copied ? 'Copied' : 'Copy'}
-                </button>
-            </div>
-            <p className="text-xs text-slate-500">
-                A verification email has also been sent to {email}. They must verify it and change this password on first
-                login.
-            </p>
-            <div className="flex justify-end pt-2">
-                <button
-                    type="button"
-                    onClick={onDone}
-                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-                >
-                    Done
-                </button>
-            </div>
-        </div>
-    )
-}
-
-function CustomerForm({
-    createdBy,
-    onCreated,
-    onCancel,
-}: {
-    createdBy: string
-    onCreated: (email: string, tempPassword: string) => void
+interface CustomerFormProps {
+    customer: Customer | null
+    onSaved: () => void
     onCancel: () => void
-}) {
-    const [saving, setSaving] = useState(false)
-    const [error, setError] = useState<string | null>(null)
+}
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+const columns = [
+    { label: 'Name' },
+    { label: 'Company' },
+    { label: 'Phone' },
+    { label: 'Email' },
+    { label: 'Added' },
+    { label: 'Actions', align: 'right' },
+] as const
+
+const emptyContact: IBillingContact = { name: '', company: '', phone: '', email: '', address: '' }
+
+const CustomerForm = ({ customer, onSaved, onCancel }: CustomerFormProps) => {
+    const [contact, setContact] = useState<IBillingContact>(customer ?? emptyContact)
+    const { saving, problem, setProblem, save } = useSaving()
+
+    const handleSubmit = (event: FormEvent) => {
         event.preventDefault()
-        setSaving(true)
-        setError(null)
-
-        const formData = new FormData(event.currentTarget)
-        const name = String(formData.get('name') ?? '').trim()
-        const email = String(formData.get('email') ?? '').trim().toLowerCase()
-        const company = String(formData.get('company') ?? '').trim()
-        const tempPassword = generateTempPassword()
-
-        try {
-            await createCustomerAccount({ email, name, company: company || undefined, tempPassword, createdBy })
-            onCreated(email, tempPassword)
-        } catch (err) {
-            setError(err instanceof CustomerAlreadyExistsError ? err.message : 'Something went wrong — please try again.')
-            setSaving(false)
+        if (contact.name.trim() === '') {
+            setProblem('Enter the customer’s name.')
+            return
         }
+        void save(async () => {
+            await saveCustomer(contact, customer?.id ?? null)
+            onSaved()
+        })
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-5">
-            <Field label="Name" name="name" placeholder="Jane Perera" required />
-            <Field label="Email" name="email" type="email" placeholder="jane@client.com" required />
-            <Field
-                label={
-                    <>
-                        Company <span className="font-normal text-slate-500">(optional)</span>
-                    </>
-                }
-                name="company"
-                placeholder="FinCorp (Pvt) Ltd"
-            />
-
-            {error && <p className="text-sm text-red-600">{error}</p>}
-
-            <div className="flex justify-end gap-3 pt-2">
-                <button
-                    type="button"
-                    onClick={onCancel}
-                    className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:border-slate-400"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="submit"
-                    disabled={saving}
-                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
-                >
-                    {saving ? 'Creating…' : 'Create Customer'}
-                </button>
-            </div>
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <ContactFields contact={contact} onChange={setContact} />
+            {customer && (
+                <p className="text-xs text-admin-body">Invoices already issued keep the details they were issued with.</p>
+            )}
+            <FormFooter problem={problem} saving={saving} submitLabel="Save customer" onCancel={onCancel} />
         </form>
     )
 }
 
-export function AdminCustomers() {
-    const { staff } = useAuth()
-    const { customers, reload } = useCustomers()
-    const [panelOpen, setPanelOpen] = useState(false)
-    const [created, setCreated] = useState<{ email: string; tempPassword: string } | null>(null)
+export const AdminCustomers = () => {
+    const { data: customers, reload } = useFirestoreCollection(
+        () => query(collection(db, 'customers'), orderBy('createdAt', 'desc')),
+        customerFromDoc,
+    )
+    const [panel, setPanel] = useState<{ customer: Customer | null } | null>(null)
 
-    function openCreate() {
-        setCreated(null)
-        setPanelOpen(true)
-    }
-
-    function handleCreated(email: string, tempPassword: string) {
-        setCreated({ email, tempPassword })
-        reload()
-    }
-
-    function closePanel() {
-        setPanelOpen(false)
-        setCreated(null)
+    const handleSaved = () => {
+        setPanel(null)
+        void reload()
     }
 
     return (
-        <div>
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-bold">Customers</h1>
-                <button
-                    type="button"
-                    onClick={openCreate}
-                    className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-                >
-                    New Customer
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-semibold text-white">Customers</h1>
+                    <p className="mt-1 text-sm text-admin-body">Contact details to fill invoices in from.</p>
+                </div>
+                <button type="button" onClick={() => setPanel({ customer: null })} className={adminPrimaryButtonClass}>
+                    <Plus size={16} aria-hidden="true" />
+                    New customer
                 </button>
             </div>
 
-            <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                {customers === null ? (
-                    <div className="divide-y divide-slate-200">
-                        {[0, 1, 2, 3].map((i) => (
-                            <div key={i} className="flex items-center gap-4 px-6 py-4">
-                                <Skeleton className="h-3.5 w-32" />
-                                <Skeleton className="h-3.5 w-40" />
-                                <Skeleton className="ml-auto h-5 w-24 rounded-full" />
-                            </div>
-                        ))}
-                    </div>
-                ) : customers.length === 0 ? (
-                    <div className="p-10 text-center text-sm text-slate-500">No customers yet — create your first one.</div>
-                ) : (
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b border-slate-200 text-xs text-slate-500">
-                            <tr>
-                                <th className="px-6 py-3 font-medium">Customer</th>
-                                <th className="px-6 py-3 font-medium">Email</th>
-                                <th className="px-6 py-3 font-medium">Company</th>
-                                <th className="px-6 py-3 font-medium">Created</th>
-                                <th className="px-6 py-3 font-medium text-right">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                            {customers.map((customer) => (
-                                <tr key={customer.id}>
-                                    <td className="px-6 py-3 font-medium">{customer.name}</td>
-                                    <td className="px-6 py-3 text-slate-500">{customer.email}</td>
-                                    <td className="px-6 py-3 text-slate-500">{customer.company || '—'}</td>
-                                    <td className="px-6 py-3 text-slate-500">{formatDate(customer.createdAt)}</td>
-                                    <td className="px-6 py-3 text-right">
-                                        <StatusBadge status={customer.mustChangePassword ? 'pending' : 'approved'} />
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-            </div>
+            {customers === null ? (
+                <BillingLoading />
+            ) : (
+                <BillingTable
+                    label="Customers"
+                    columns={[...columns]}
+                    isEmpty={customers.length === 0}
+                    emptyText="No customers yet."
+                >
+                    {customers.map((customer) => (
+                        <BillingRow key={customer.id}>
+                            <td className={`${cellClass} max-w-52 truncate font-medium text-white`}>{customer.name}</td>
+                            <td className={`${cellClass} max-w-52 truncate`}>{customer.company || '—'}</td>
+                            <td className={`${cellClass} whitespace-nowrap`}>{customer.phone || '—'}</td>
+                            <td className={cellClass}>{customer.email || '—'}</td>
+                            <td className={`${cellClass} whitespace-nowrap`}>{formatDate(customer.createdAt)}</td>
+                            <td className={`${cellClass} text-right`}>
+                                <button
+                                    type="button"
+                                    aria-label={`Edit ${customer.name}`}
+                                    title="Edit"
+                                    onClick={() => setPanel({ customer })}
+                                    className={adminIconButtonClass}
+                                >
+                                    <Pencil size={16} aria-hidden="true" />
+                                </button>
+                            </td>
+                        </BillingRow>
+                    ))}
+                </BillingTable>
+            )}
 
-            <SlidePanel open={panelOpen} title={created ? 'Customer Created' : 'New Customer'} onClose={closePanel}>
-                {created ? (
-                    <CreatedPanel email={created.email} tempPassword={created.tempPassword} onDone={closePanel} />
-                ) : (
-                    <CustomerForm createdBy={staff.email} onCreated={handleCreated} onCancel={closePanel} />
-                )}
+            <SlidePanel
+                open={panel !== null}
+                title={panel?.customer ? 'Edit customer' : 'New customer'}
+                onClose={() => setPanel(null)}
+            >
+                {panel && <CustomerForm customer={panel.customer} onSaved={handleSaved} onCancel={() => setPanel(null)} />}
             </SlidePanel>
         </div>
     )

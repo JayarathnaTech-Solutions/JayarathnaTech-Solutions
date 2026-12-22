@@ -4,13 +4,12 @@ Sources: <https://react.dev/learn> (normative for React), <https://github.com/al
 
 ## Status in This Repository
 
-**JayarathnaTech Solutions is one Vite + React 19 single-page app at the repository root** — not a monorepo, and not separate apps. Three route trees in `src/App.tsx` share one bundle:
+**JayarathnaTech Solutions is one Vite + React 19 single-page app at the repository root** — not a monorepo, and not separate apps. Two route trees in `src/App.tsx` share one bundle:
 
 - the **public site** (`src/pages/`, wrapped in `PublicLayout`);
-- the **admin dashboard** (`src/admin/`, served only on the `admin.` subdomain, guarded by `RequireAuth`);
-- the **customer portal** (`src/portal/`, guarded by `RequireCustomerAuth`).
+- the **admin dashboard** (`src/admin/`, served only on the `admin.` subdomain, guarded by `RequireAuth`).
 
-These rules bind all three. The React Native sections below apply only if a mobile app is added later; nothing in this repository is React Native today.
+These rules bind both. The React Native sections below apply only if a mobile app is added later; nothing in this repository is React Native today.
 
 ## Read Before Implementing
 
@@ -26,7 +25,6 @@ Bulletproof-react's layers, mapped onto this repository:
 src
 ├── App.tsx, main.tsx  # application layer: routes, providers, root component
 ├── admin/             # feature area — admin dashboard (pages/, components/, auth hooks + context)
-├── portal/            # feature area — customer portal (pages/, components/, auth hooks + context)
 ├── pages/             # feature area — public site pages
 ├── assets/            # static files (images)
 ├── components/        # shared components
@@ -56,40 +54,36 @@ src/admin/
 - Interfaces live in `src/types/` — see [`typescript.md`](typescript.md).
 - Global state is React context, not a store folder — see [`redux.md`](redux.md) for when that changes.
 
-**Default to putting code in a feature area.** Promote something to `src/components/` or `src/lib/` only when a second area actually needs it — the same "two real callers" rule as [`index.md`](index.md). `ChatThread` (used by both admin and portal engagement pages) is the model case.
+**Default to putting code in a feature area.** Promote something to `src/components/` or `src/lib/` only when a second area actually needs it — the same "two real callers" rule as [`index.md`](index.md). `Logo` (used by the public navbar and the admin sidebar) is the model case.
 
 ## Unidirectional Imports
 
 The dependency flow is **shared → feature areas → app**, and it is enforced, not merely encouraged:
 
 - Shared modules (`components/`, `lib/`, `firebase/`, `types/`, `content/`, `assets/`) may be imported by anything.
-- A feature area (`pages/`, `admin/`, `portal/`) may import from shared modules only.
+- A feature area (`pages/`, `admin/`) may import from shared modules only.
 - `App.tsx` / `main.tsx` may import from feature areas and shared.
 
 Forbidden, without exception:
 
 - A feature area importing from `App.tsx` or `main.tsx`.
 - A shared module importing from a feature area or from the app layer.
-- **A feature area importing from another feature area** — `admin/` ↔ `portal/` ↔ `pages/`. Two areas that need each other's code have a shared concern — lift it into `src/components/` or `src/lib/`.
+- **A feature area importing from another feature area** — `admin/` ↔ `pages/`. Two areas that need each other's code have a shared concern — lift it into `src/components/` or `src/lib/`.
 
 The codebase currently follows this. Enforce it with ESLint rather than review — the built-in `no-restricted-imports` covers it without a new dependency (bulletproof-react's `import/no-restricted-paths` would need `eslint-plugin-import`, which needs approval):
 
 ```js
 {
   files: ['src/admin/**'],
-  rules: { 'no-restricted-imports': ['error', { patterns: ['**/portal/**', '**/pages/**', '**/App'] }] },
-},
-{
-  files: ['src/portal/**'],
-  rules: { 'no-restricted-imports': ['error', { patterns: ['**/admin/**', '**/pages/**', '**/App'] }] },
+  rules: { 'no-restricted-imports': ['error', { patterns: ['**/pages/**', '**/App'] }] },
 },
 {
   files: ['src/pages/**'],
-  rules: { 'no-restricted-imports': ['error', { patterns: ['**/admin/**', '**/portal/**', '**/App'] }] },
+  rules: { 'no-restricted-imports': ['error', { patterns: ['**/admin/**', '**/App'] }] },
 },
 {
   files: ['src/components/**', 'src/lib/**', 'src/firebase/**', 'src/types/**'],
-  rules: { 'no-restricted-imports': ['error', { patterns: ['**/admin/**', '**/portal/**', '**/pages/**', '**/App'] }] },
+  rules: { 'no-restricted-imports': ['error', { patterns: ['**/admin/**', '**/pages/**', '**/App'] }] },
 },
 ```
 

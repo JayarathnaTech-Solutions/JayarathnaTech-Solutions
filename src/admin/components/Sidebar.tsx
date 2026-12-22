@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { LogOut } from 'lucide-react'
 import { useEscapeKey } from '../../lib/useEscapeKey'
 import { adminLabelClass } from '../../lib/ui'
+import { Logo } from '../../components/Logo'
 import { navGroupsFor, roleLabels } from '../adminNav'
 import type { IAdminNavItem, StaffMember } from '../../types'
 
@@ -71,14 +72,8 @@ const ProfileCard = ({ staff, onSignOut }: SidebarProps) => (
 
 const SidebarContent = ({ staff, onSignOut, onNavigate }: SidebarContentProps) => (
     <>
-        <div className="flex h-14 shrink-0 items-center gap-2.5 px-2.5">
-            <span
-                aria-hidden="true"
-                className="flex size-8 items-center justify-center rounded-lg bg-admin-accent text-sm font-bold text-admin-bg"
-            >
-                JT
-            </span>
-            <span className="text-sm font-semibold text-white">JayarathnaTech</span>
+        <div className="flex h-14 shrink-0 items-center px-2.5">
+            <Logo variant="dark" className="h-9 w-auto" />
         </div>
         <nav aria-label="Admin pages" className="mt-2 mb-6 space-y-5">
             {navGroupsFor(staff.role).map((group) => (

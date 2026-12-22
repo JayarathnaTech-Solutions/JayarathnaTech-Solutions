@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from '@jest/globals'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 
 const ADMIN_EMAIL = 'admin@example.com'
 const EDITOR_EMAIL = 'editor@example.com'
@@ -363,134 +363,6 @@ describe('staffRecords', () => {
     })
 })
 
-describe('engagements', () => {
-    async function seedEngagement(assignedDeveloperEmails: string[]) {
-        let id = ''
-        await testEnv.withSecurityRulesDisabled(async (context) => {
-            const ref = await addDoc(collection(context.firestore(), 'engagements'), {
-                customerId: 'customer-uid',
-                status: 'in_progress',
-                advanceInvoiceId: '',
-                finalInvoiceId: '',
-                assignedDeveloperEmails,
-                createdAt: new Date(),
-            })
-            id = ref.id
-        })
-        return id
-    }
-
-    it('lets admin get/list/update/delete any engagement', async () => {
-        const id = await seedEngagement([])
-        await assertSucceeds(getDoc(doc(adminDb(), 'engagements', id)))
-        await assertSucceeds(getDocs(collection(adminDb(), 'engagements')))
-        await assertSucceeds(updateDoc(doc(adminDb(), 'engagements', id), { status: 'in_progress' }))
-        await assertSucceeds(deleteDoc(doc(adminDb(), 'engagements', id)))
-    })
-
-    it('lets an assigned qa/intern get/list, but denies unassigned qa/intern', async () => {
-        const id = await seedEngagement([QA_EMAIL])
-        await assertSucceeds(getDoc(doc(qaDb(), 'engagements', id)))
-        await assertSucceeds(
-            getDocs(query(collection(qaDb(), 'engagements'), where('assignedDeveloperEmails', 'array-contains', QA_EMAIL))),
-        )
-        await assertFails(getDoc(doc(internDb(), 'engagements', id)))
-        await assertFails(getDoc(doc(outsiderDb(), 'engagements', id)))
-    })
-
-    it('blocks qa/intern from writing to an engagement even when assigned', async () => {
-        const id = await seedEngagement([QA_EMAIL, INTERN_EMAIL])
-        await assertFails(updateDoc(doc(qaDb(), 'engagements', id), { status: 'delivered' }))
-        await assertFails(updateDoc(doc(internDb(), 'engagements', id), { status: 'delivered' }))
-        await assertFails(deleteDoc(doc(qaDb(), 'engagements', id)))
-    })
-
-    it('only admin can create an engagement', async () => {
-        await assertFails(
-            addDoc(collection(qaDb(), 'engagements'), {
-                customerId: 'customer-uid', status: 'pending_advance', advanceInvoiceId: '', finalInvoiceId: '',
-                assignedDeveloperEmails: [], createdAt: new Date(),
-            }),
-        )
-        await assertSucceeds(
-            addDoc(collection(adminDb(), 'engagements'), {
-                customerId: 'customer-uid', status: 'pending_advance', advanceInvoiceId: '', finalInvoiceId: '',
-                assignedDeveloperEmails: [], createdAt: new Date(),
-            }),
-        )
-    })
-
-    it('lets an assigned uiux get/list, but denies unassigned uiux', async () => {
-        const id = await seedEngagement([UIUX_EMAIL])
-        await assertSucceeds(getDoc(doc(uiuxDb(), 'engagements', id)))
-        await assertSucceeds(
-            getDocs(query(collection(uiuxDb(), 'engagements'), where('assignedDeveloperEmails', 'array-contains', UIUX_EMAIL))),
-        )
-        const unassignedId = await seedEngagement([])
-        await assertFails(getDoc(doc(uiuxDb(), 'engagements', unassignedId)))
-    })
-
-    it('blocks uiux from writing to an engagement even when assigned', async () => {
-        const id = await seedEngagement([UIUX_EMAIL])
-        await assertFails(updateDoc(doc(uiuxDb(), 'engagements', id), { status: 'delivered' }))
-        await assertFails(deleteDoc(doc(uiuxDb(), 'engagements', id)))
-    })
-})
-
-describe('engagement messages', () => {
-    async function seedEngagement(assignedDeveloperEmails: string[]) {
-        let id = ''
-        await testEnv.withSecurityRulesDisabled(async (context) => {
-            const ref = await addDoc(collection(context.firestore(), 'engagements'), {
-                customerId: 'customer-uid',
-                status: 'in_progress',
-                advanceInvoiceId: '',
-                finalInvoiceId: '',
-                assignedDeveloperEmails,
-                createdAt: new Date(),
-            })
-            id = ref.id
-        })
-        return id
-    }
-
-    it('lets an assigned qa post a message tagged senderRole developer', async () => {
-        const id = await seedEngagement([QA_EMAIL])
-        await assertSucceeds(
-            addDoc(collection(qaDb(), 'engagements', id, 'messages'), {
-                senderRole: 'developer', senderId: 'qa-uid', senderEmail: QA_EMAIL, text: 'hello', createdAt: new Date(),
-            }),
-        )
-    })
-
-    it('blocks an unassigned intern from posting a message', async () => {
-        const id = await seedEngagement([])
-        await assertFails(
-            addDoc(collection(internDb(), 'engagements', id, 'messages'), {
-                senderRole: 'developer', senderId: 'intern-uid', senderEmail: INTERN_EMAIL, text: 'hello', createdAt: new Date(),
-            }),
-        )
-    })
-
-    it('blocks an assigned qa from claiming senderRole admin', async () => {
-        const id = await seedEngagement([QA_EMAIL])
-        await assertFails(
-            addDoc(collection(qaDb(), 'engagements', id, 'messages'), {
-                senderRole: 'admin', senderId: 'qa-uid', senderEmail: QA_EMAIL, text: 'hello', createdAt: new Date(),
-            }),
-        )
-    })
-
-    it('lets an assigned uiux post a message tagged senderRole developer', async () => {
-        const id = await seedEngagement([UIUX_EMAIL])
-        await assertSucceeds(
-            addDoc(collection(uiuxDb(), 'engagements', id, 'messages'), {
-                senderRole: 'developer', senderId: 'uiux-uid', senderEmail: UIUX_EMAIL, text: 'hello', createdAt: new Date(),
-            }),
-        )
-    })
-})
-
 describe('projects', () => {
     it('allows anyone to read', async () => {
         await assertSucceeds(getDocs(collection(publicDb(), 'projects')))
@@ -674,5 +546,20 @@ describe('testimonialInvites', () => {
 describe('everything else', () => {
     it('denies access to an undeclared collection by default', async () => {
         await assertFails(getDocs(collection(adminDb(), 'somethingUnrelated')))
+    })
+})
+
+// These roles have no admin pages, so nothing about money or customers either.
+describe('roles without pages', () => {
+    it.each([
+        ['qa', () => qaDb()],
+        ['intern', () => internDb()],
+        ['uiux', () => uiuxDb()],
+    ])('%s cannot read invoices, receipts or customers', async (_role, signIn) => {
+        const db = signIn()
+
+        await Promise.all(
+            ['invoices', 'receipts', 'customers'].map((name) => assertFails(getDocs(collection(db, name)))),
+        )
     })
 })

@@ -5,8 +5,9 @@ import type { User } from 'firebase/auth'
 import { getCountFromServer, getDocs } from 'firebase/firestore'
 import { Dashboard } from '../../admin/pages/Dashboard'
 import { useAuth } from '../../admin/AuthContext'
-import { buildCustomer, buildEngagement, buildInvoice, buildQuote, buildStaffMember } from '../support/factories'
+import { buildBillingContact, buildInvoice, buildQuote, buildReceipt, buildStaffMember } from '../support/factories'
 import { renderAtRoute } from '../support/render'
+import { toDay } from '../../lib/invoices'
 import type { StaffRole } from '../../types'
 
 jest.mock('../../admin/AuthContext', () => ({
@@ -29,7 +30,7 @@ const mockedGetCount = jest.mocked(getCountFromServer)
 
 type Store = Record<string, { id: string }[]>
 
-const ADMIN_ONLY = ['invoices', 'engagements', 'customers']
+const ADMIN_ONLY = ['invoices', 'receipts', 'engagements', 'customers']
 
 const signInAs = (role: StaffRole) =>
     jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role }) })
@@ -47,13 +48,22 @@ const storeCollections = (store: Store, { refused = [] as string[] } = {}) => {
 
 const today = () => new Date().toISOString()
 
-const twoPayments = (): Store => ({
+const LONG_PAST = '2026-01-01'
+
+const twoInvoices = (): Store => ({
     invoices: [
-        buildInvoice({ id: 'aaa111', amount: 50000, status: 'verified', createdAt: today(), verifiedAt: today() }),
-        buildInvoice({ id: 'bbb222', engagementId: 'eng2', customerId: 'customer2', amount: 20000, status: 'proof_submitted', createdAt: today() }),
+        buildInvoice({ total: 50000, amountPaid: 50000, createdAt: today() }),
+        buildInvoice({
+            id: 'INV-000002',
+            number: 'INV-000002',
+            billTo: buildBillingContact({ name: 'Ruwan' }),
+            items: [{ name: 'Shop', description: '', quantity: 1, unitPrice: 20000 }],
+            total: 20000,
+            dueDate: LONG_PAST,
+            createdAt: today(),
+        }),
     ],
-    engagements: [buildEngagement({ title: 'Booking site' }), buildEngagement({ id: 'eng2', title: 'Shop' })],
-    customers: [buildCustomer({ name: 'Amaya' }), buildCustomer({ id: 'customer2', name: 'Ruwan' })],
+    receipts: [buildReceipt({ amount: 50000, paymentDate: toDay(new Date()) })],
 })
 
 const renderDashboard = () => renderAtRoute(<Dashboard />, '/admin')
@@ -68,29 +78,42 @@ describe('Dashboard', () => {
 
     it('shows admins the money received this month', async () => {
         signInAs('admin')
-        storeCollections(twoPayments())
+        storeCollections(twoInvoices())
 
         renderDashboard()
 
         expect(await metric('Received this month')).toHaveTextContent('Rs. 50K')
     })
 
-    it('lists each payment with its customer, project and status', async () => {
+    it('lists each invoice with its customer, purpose and status', async () => {
         signInAs('admin')
-        storeCollections(twoPayments())
+        storeCollections(twoInvoices())
 
         renderDashboard()
 
-        const row = await screen.findByRole('row', { name: /BBB222/ })
+        const row = await screen.findByRole('row', { name: /INV-000002/ })
         expect(row).toHaveTextContent('Ruwan')
         expect(row).toHaveTextContent('Shop')
-        expect(row).toHaveTextContent('In review')
+        expect(row).toHaveTextContent('Overdue')
         expect(row).toHaveTextContent('Rs. 20,000')
-        expect(within(row).getByRole('link', { name: 'Open Shop' })).toHaveAttribute('href', '/admin/engagements/eng2')
+        expect(within(row).getByRole('link', { name: 'Open INV-000002' })).toHaveAttribute(
+            'href',
+            '/admin/invoices?search=INV-000002',
+        )
+    })
+
+    it('leaves out unpaid invoices of deleted engagements', async () => {
+        signInAs('admin')
+        const abandoned = { id: 'old111', engagementId: 'gone', customerId: 'c', type: 'advance', amount: 900, currency: 'LKR', status: 'pending', createdAt: today() }
+        storeCollections({ invoices: [abandoned] })
+
+        renderDashboard()
+
+        expect(await screen.findByText('No transactions yet.')).toBeInTheDocument()
     })
 
     // Asking for a refused collection rejects the whole load and blanks the page.
-    it('never reads payments, engagements or customers for editors', async () => {
+    it('never reads invoices, receipts or customers for editors', async () => {
         signInAs('editor')
         storeCollections({ quotes: [buildQuote({ createdAt: today() })] }, { refused: ADMIN_ONLY })
 
@@ -103,20 +126,20 @@ describe('Dashboard', () => {
 
     it('narrows the payments to the search', async () => {
         signInAs('admin')
-        storeCollections(twoPayments())
+        storeCollections(twoInvoices())
         const user = userEvent.setup()
         renderDashboard()
         const search = await screen.findByRole('searchbox', { name: 'Search transactions' })
 
         await user.type(search, 'ruwan')
 
-        expect(screen.getByRole('row', { name: /BBB222/ })).toBeInTheDocument()
-        expect(screen.queryByRole('row', { name: /AAA111/ })).not.toBeInTheDocument()
+        expect(screen.getByRole('row', { name: /INV-000002/ })).toBeInTheDocument()
+        expect(screen.queryByRole('row', { name: /INV-000001/ })).not.toBeInTheDocument()
     })
 
     it('adds up the ticked payments', async () => {
         signInAs('admin')
-        storeCollections(twoPayments())
+        storeCollections(twoInvoices())
         const user = userEvent.setup()
         renderDashboard()
         const selectAll = await screen.findByRole('checkbox', { name: 'Select all transactions' })
@@ -126,22 +149,23 @@ describe('Dashboard', () => {
         expect(screen.getByText('2 selected, Rs. 70,000')).toBeInTheDocument()
     })
 
-    it('points admins to a payment that needs checking', async () => {
+    it('points admins to an overdue invoice', async () => {
         signInAs('admin')
-        storeCollections(twoPayments())
+        storeCollections(twoInvoices())
 
         renderDashboard()
 
-        expect(await screen.findByRole('link', { name: '1 payment is waiting for your review' })).toHaveAttribute(
+        expect(await screen.findByRole('link', { name: '1 invoice is overdue' })).toHaveAttribute(
             'href',
-            '/admin/engagements',
+            '/admin/invoices?status=overdue',
         )
     })
 
     it('lets admins switch currency when both are in use', async () => {
         signInAs('admin')
-        const store = twoPayments()
-        store.invoices.push(buildInvoice({ id: 'ccc333', amount: 750, currency: 'USD', status: 'verified', verifiedAt: today() }))
+        const store = twoInvoices()
+        store.receipts.push(buildReceipt({ id: 'RCT-000002', amount: 750, currency: 'USD', paymentDate: toDay(new Date()) }))
+        store.invoices.push(buildInvoice({ id: 'INV-000003', number: 'INV-000003', currency: 'USD', total: 750, amountPaid: 750 }))
         storeCollections(store)
         const user = userEvent.setup()
         renderDashboard()
