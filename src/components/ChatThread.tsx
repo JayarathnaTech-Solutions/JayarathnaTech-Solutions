@@ -32,7 +32,7 @@ export function ChatThread({
     const [sending, setSending] = useState(false)
     const [uploading, setUploading] = useState(false)
     const [error, setError] = useState(false)
-    const bottomRef = useRef<HTMLDivElement>(null)
+    const logRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
         const q = query(collection(db, 'engagements', engagementId, 'messages'), orderBy('createdAt', 'asc'))
@@ -44,7 +44,10 @@ export function ChatThread({
     }, [engagementId])
 
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({ block: 'end' })
+        // Not scrollIntoView: that scrolls every parent too, which dragged the
+        // whole engagement page down to the chat as soon as it opened.
+        const log = logRef.current
+        if (log) log.scrollTop = log.scrollHeight
     }, [messages])
 
     async function handleSend(event: FormEvent<HTMLFormElement>) {
@@ -92,7 +95,12 @@ export function ChatThread({
         <div className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="text-sm font-semibold text-slate-600">Team Chat</h2>
 
-            <div className="mt-4 max-h-96 space-y-4 overflow-y-auto">
+            <div
+                ref={logRef}
+                role="log"
+                aria-label="Messages"
+                className="mt-4 max-h-96 space-y-4 overflow-y-auto"
+            >
                 {messages === null ? (
                     <Skeleton className="h-24 w-full" />
                 ) : messages.length === 0 ? (
@@ -129,7 +137,6 @@ export function ChatThread({
                         </div>
                     ))
                 )}
-                <div ref={bottomRef} />
             </div>
 
             {error && <p className="mt-2 text-sm text-red-600">Something went wrong — please try again.</p>}
