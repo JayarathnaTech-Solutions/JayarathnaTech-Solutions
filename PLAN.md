@@ -436,4 +436,4 @@ this file only tracks scope and progress.
       testimonial submission and 404
 - [x] CC0 page photos stored locally with recorded sources
 - [x] Compressed hero media hosted with the site (`src/assets/hero/`)
-- [ ] Regenerate `public/og-image.jpg` in the new look
+- [x] Regenerate `public/og-image.jpg` in the new look

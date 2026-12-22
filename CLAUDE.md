@@ -108,9 +108,10 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
 - `npm run generate-blog-posts` — one-off: calls Gemini per topic, writes
   `src/content/blog/posts/<slug>.md`, `posts.ts`, and `posts.json`. Idempotent (skips
   existing slugs). Needs `GEMINI_API_KEY`
-- `npm run generate-og-image` / `npm run fetch-photos` — `sharp`-based asset scripts
-  (`public/og-image.jpg`; the CC0 page photos in `src/assets/photos/`, sources in its
-  `CREDITS.md`)
+- `npm run generate-og-image` — draws `public/og-image.jpg` from the hero layers with headless
+  Chrome (`CHROME_PATH` if it isn't `google-chrome`). Re-run it when the hero changes
+- `npm run fetch-photos` — `sharp`-based; writes the CC0 page photos in `src/assets/photos/`,
+  sources in its `CREDITS.md`
 - `npm run generate-sitemap` — sitemap only
 
 Run a single unit test file: `npx jest src/test/unit/quote.test.ts`.
@@ -299,5 +300,4 @@ incomplete.
   (`src/lib/engagements.ts`) removes only the engagement doc. A deleted engagement's
   `proof_submitted` invoice keeps counting in the Dashboard's "payments needing review"
   with no page left to verify it.
-- **`public/og-image.jpg` still has the old look.**
 - **Deferred features**: PayPal checkout and email notifications (PLAN.md section 18).

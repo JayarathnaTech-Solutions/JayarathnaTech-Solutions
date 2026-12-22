@@ -1,61 +1,70 @@
-import sharp from 'sharp'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 
-// Default social-share preview image (1200×630, the standard OG/Twitter card
-// size) used by src/lib/siteInfo.ts's DEFAULT_OG_IMAGE for every page that
-// doesn't supply a more specific one. Composited from existing brand assets
-// so there's no dependency on a designer-provided graphic.
+// Default social-share preview (1200×630, the standard OG/Twitter card size),
+// used by DEFAULT_OG_IMAGE in src/lib/siteInfo.ts. It is the home hero in one
+// still frame, built from the same layers.
+//
+// Chrome draws it because the text needs Inter, which loads from Google Fonts
+// like it does on the site. Set CHROME_PATH if Chrome is not `google-chrome`.
 const WIDTH = 1200
 const HEIGHT = 630
 
-const assetsDir = new URL('../src/assets/', import.meta.url)
-const backgroundPath = fileURLToPath(new URL('background-image1.webp', assetsDir))
-const logoPath = fileURLToPath(new URL('logo-dark.png', assetsDir))
+const asset = (path) => new URL(`../src/assets/${path}`, import.meta.url).href
 const outputPath = fileURLToPath(new URL('../public/og-image.jpg', import.meta.url))
 
-const background = await sharp(backgroundPath)
-    .resize({ width: WIDTH, height: HEIGHT, fit: 'cover', position: 'centre' })
-    .toBuffer()
+// WhatsApp crops the card to its middle square, so everything that matters
+// stays within the central 630 px.
+const html = `<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&display=block">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; background: #0d0a22; color: #fff; font-family: Inter, sans-serif; text-align: center; }
+  .layer { position: absolute; left: 0; top: -14px; width: ${WIDTH}px; height: 675px; object-fit: cover; }
+  .shade { position: absolute; inset: 0; }
+  .top { background: linear-gradient(rgb(13 8 40 / .55), transparent 45%); }
+  .bottom { background: linear-gradient(transparent 62%, rgb(13 10 34 / .8) 84%, rgb(13 10 34 / .92)); }
+  .logo { position: absolute; top: 36px; left: 50%; height: 56px; transform: translateX(-50%); }
+  .word { position: absolute; inset-inline: 0; top: 104px; font-size: 186px; font-weight: 700; line-height: 1; letter-spacing: -.045em; }
+  .kicker { position: absolute; inset-inline: 0; top: 124px; left: -38px; font-size: 25px; font-weight: 300; }
+  .pitch { position: absolute; inset-inline: 0; bottom: 40px; font-size: 29px; font-weight: 500; }
+</style>
+<img class="layer" src="${asset('hero/back-2000.webp')}">
+<div class="shade top"></div>
+<div class="word">Growth</div>
+<div class="kicker">Software for</div>
+<img class="layer" src="${asset('hero/mid-2000.webp')}">
+<img class="layer" src="${asset('hero/front-2000.webp')}">
+<div class="shade bottom"></div>
+<img class="logo" src="${asset('logo-dark.png')}">
+<p class="pitch">Websites, web apps and business systems</p>`
 
-// Dark scrim so white text stays legible over the photo, mirroring the
-// treatment HeroBackdrop.tsx uses on the live hero sections.
-const scrim = Buffer.from(`
-  <svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#0f172a" stop-opacity="0.92" />
-        <stop offset="65%" stop-color="#0f172a" stop-opacity="0.55" />
-        <stop offset="100%" stop-color="#0f172a" stop-opacity="0.15" />
-      </linearGradient>
-    </defs>
-    <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#fade)" />
-  </svg>
-`)
+const workDir = mkdtempSync(join(tmpdir(), 'og-image-'))
+try {
+    const pagePath = join(workDir, 'card.html')
+    const shotPath = join(workDir, 'card.png')
+    writeFileSync(pagePath, html)
+    execFileSync(process.env.CHROME_PATH ?? 'google-chrome', [
+        '--headless',
+        '--hide-scrollbars',
+        '--force-device-scale-factor=2',
+        `--user-data-dir=${join(workDir, 'profile')}`,
+        `--window-size=${WIDTH},${HEIGHT}`,
+        '--virtual-time-budget=8000',
+        `--screenshot=${shotPath}`,
+        pagePath,
+    ], { stdio: 'ignore', timeout: 45_000 })
 
-const logo = await sharp(logoPath).resize({ width: 260 }).toBuffer()
-const logoMeta = await sharp(logo).metadata()
-
-const text = Buffer.from(`
-  <svg width="${WIDTH}" height="${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
-    <style>
-      .title { font-family: Arial, sans-serif; font-weight: 800; font-size: 52px; fill: #ffffff; }
-      .tagline { font-family: Arial, sans-serif; font-weight: 500; font-size: 27px; fill: #cbd5e1; }
-      .badge { font-family: Arial, sans-serif; font-weight: 600; font-size: 20px; fill: #93c5fd; letter-spacing: 0.5px; }
-    </style>
-    <text x="90" y="330" class="badge">SRI LANKA &#8226; WORLDWIDE</text>
-    <text x="90" y="390" class="title">Software Solutions,</text>
-    <text x="90" y="450" class="title">Built to Grow Your Business</text>
-    <text x="90" y="500" class="tagline">Web &#8226; E-commerce &#8226; Mobile &#8226; SaaS &#8226; Custom Software</text>
-  </svg>
-`)
-
-await sharp(background)
-    .composite([
-        { input: scrim, top: 0, left: 0 },
-        { input: logo, top: 64, left: 90 },
-        { input: text, top: 0, left: 0 },
-    ])
-    .jpeg({ quality: 85 })
-    .toFile(outputPath)
-
-console.log(`generate-og-image: wrote public/og-image.jpg (${WIDTH}x${HEIGHT}, logo ${logoMeta.width}x${logoMeta.height})`)
+    const { size } = await sharp(shotPath)
+        .resize(WIDTH, HEIGHT, { fit: 'cover', position: 'top' })
+        .jpeg({ quality: 86, mozjpeg: true })
+        .toFile(outputPath)
+    console.log(`generate-og-image: wrote public/og-image.jpg (${WIDTH}x${HEIGHT}, ${Math.round(size / 1024)} KB)`)
+} finally {
+    rmSync(workDir, { recursive: true, force: true })
+}
