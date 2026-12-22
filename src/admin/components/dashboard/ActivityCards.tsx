@@ -26,7 +26,7 @@ const Card = ({ title, viewAll, children }: CardProps) => (
                 <Link
                     to={viewAll.to}
                     aria-label={viewAll.label}
-                    className="text-xs font-medium text-admin-accent transition-colors duration-200 hover:text-admin-accent-light"
+                    className="text-xs font-medium text-admin-accent-light transition-colors duration-200 hover:text-white"
                 >
                     View all
                 </Link>

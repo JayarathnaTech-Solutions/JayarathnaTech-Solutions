@@ -188,7 +188,7 @@ export const AdminInvoices = () => {
                             onClick={() => setSearchParams({ status: option.value }, { replace: true })}
                             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
                                 option.value === filter.value
-                                    ? 'bg-admin-accent/15 text-admin-accent'
+                                    ? 'bg-admin-accent/15 text-admin-accent-light'
                                     : 'text-admin-body hover:bg-admin-raised hover:text-white'
                             }`}
                         >

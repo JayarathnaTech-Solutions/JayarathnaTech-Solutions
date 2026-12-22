@@ -109,7 +109,7 @@ export const TransactionsTable = ({ transactions }: { transactions: ITransaction
                     </div>
                     <Link
                         to="/admin/invoices?new=1"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-admin-accent px-3 text-xs font-semibold whitespace-nowrap text-admin-bg transition-colors duration-200 ease-in-out hover:bg-admin-accent-light"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-admin-accent-fill px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors duration-200 ease-in-out hover:bg-admin-accent-fill-hover"
                     >
                         <Plus size={14} aria-hidden="true" />
                         New invoice

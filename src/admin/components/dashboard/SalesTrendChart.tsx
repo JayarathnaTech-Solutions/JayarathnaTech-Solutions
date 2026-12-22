@@ -127,7 +127,7 @@ export const SalesTrendChart = ({ points, currency }: SalesTrendChartProps) => {
                                         </span>
                                         <span
                                             className={`flex h-6 w-full items-end justify-center text-[10px] ${
-                                                index === currentIndex ? 'font-bold text-admin-accent' : 'text-admin-label'
+                                                index === currentIndex ? 'font-bold text-admin-accent-light' : 'text-admin-label'
                                             }`}
                                         >
                                             {point.label}

@@ -34,7 +34,7 @@ const NavItem = ({ item: { to, end, label, icon: Icon }, onNavigate }: NavItemPr
         className={({ isActive }) =>
             `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-200 ease-in-out ${
                 isActive
-                    ? 'bg-admin-accent/15 text-admin-accent'
+                    ? 'bg-admin-accent/15 text-admin-accent-light'
                     : 'text-admin-body hover:bg-admin-raised hover:text-white'
             }`
         }
@@ -48,7 +48,7 @@ const ProfileCard = ({ staff, onSignOut }: SidebarProps) => (
     <div className="mt-auto flex items-center gap-2.5 rounded-xl border border-admin-line-strong bg-admin-raised p-2.5">
         <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-admin-accent text-xs font-bold text-admin-bg"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-admin-accent-fill text-xs font-bold text-white"
         >
             {staff.name.charAt(0).toUpperCase() || '?'}
         </span>

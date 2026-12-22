@@ -27,7 +27,7 @@ export const adminCardClass = 'rounded-xl border border-admin-line bg-admin-surf
 const adminButtonClass =
     'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50'
 
-export const adminPrimaryButtonClass = `${adminButtonClass} bg-admin-accent text-admin-bg hover:bg-admin-accent-light`
+export const adminPrimaryButtonClass = `${adminButtonClass} bg-admin-accent-fill text-white hover:bg-admin-accent-fill-hover`
 
 export const adminSecondaryButtonClass = `${adminButtonClass} border border-admin-line-strong text-admin-body hover:text-white`
 

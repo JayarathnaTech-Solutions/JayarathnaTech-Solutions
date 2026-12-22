@@ -20,8 +20,12 @@
     --color-admin-raised: #2a2a2a;
     --color-admin-line: #2a2a2a;
     --color-admin-line-strong: #3a3a3a;
-    --color-admin-accent: #e8822a;
-    --color-admin-accent-light: #f09a4f;
+    /* The logo's blue, for bars, borders and rings. It is too dark for small
+       text and too light behind white text, so each of those has its own step. */
+    --color-admin-accent: #007bff;
+    --color-admin-accent-light: #5cabff;
+    --color-admin-accent-fill: #006fe6;
+    --color-admin-accent-fill-hover: #005fc7;
     --color-admin-body: #9ca3af;
     /* The design's #666666 is only 2.8:1 on a card, too faint to read at 10px. */
     --color-admin-label: #949494;
