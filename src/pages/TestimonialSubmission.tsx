@@ -4,8 +4,10 @@ import { addDoc, collection, doc, getDoc, serverTimestamp, updateDoc } from 'fir
 import { db } from '../firebase/config'
 import { testimonialInviteFromDoc } from '../lib/firestore'
 import { Seo } from '../components/Seo'
-import { publicInputClass } from '../lib/ui'
+import { primaryButtonClass, publicInputClass } from '../lib/ui'
 import type { TestimonialInvite } from '../types'
+
+const nightPageClass = 'min-h-svh bg-night px-6 pt-[calc(var(--nav-bottom)+3rem)] pb-20 text-ink'
 
 function useInvite(token: string | undefined) {
     const [invite, setInvite] = useState<TestimonialInvite | null | undefined>(undefined)
@@ -37,11 +39,11 @@ function useInvite(token: string | undefined) {
 
 function Loading() {
     return (
-        <section className="mx-auto max-w-xl px-6 py-24">
-            <div className="rounded-xl border border-slate-200 bg-white p-8">
-                <div className="h-6 w-40 animate-pulse rounded bg-slate-200" />
-                <div className="mt-4 h-9 w-64 animate-pulse rounded bg-slate-200" />
-                <div className="mt-8 h-24 animate-pulse rounded bg-slate-200" />
+        <section className={nightPageClass}>
+            <div className="mx-auto max-w-xl rounded-2xl bg-white p-6 sm:p-8">
+                <div className="h-6 w-40 animate-pulse rounded bg-ink/10" />
+                <div className="mt-4 h-9 w-64 animate-pulse rounded bg-ink/10" />
+                <div className="mt-8 h-24 animate-pulse rounded bg-ink/10" />
             </div>
         </section>
     )
@@ -49,25 +51,25 @@ function Loading() {
 
 function InvalidLink() {
     return (
-        <section className="mx-auto max-w-xl px-6 py-24">
-            <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-8 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+        <section className={nightPageClass}>
+            <div className="mx-auto flex max-w-xl flex-col items-center rounded-2xl bg-white p-8 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/10 text-red-700">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                         <circle cx="12" cy="12" r="9" />
                         <path strokeLinecap="round" d="m9 9 6 6m0-6-6 6" />
                     </svg>
                 </div>
                 <h1 className="mt-4 text-xl font-semibold">This link is no longer valid.</h1>
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mt-2 text-sm text-dusk">
                     It looks like the testimonial link has expired or has already been used.
                 </p>
                 <Link
                     to="/contact"
-                    className="mt-6 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500"
+                    className={`mt-6 ${primaryButtonClass} w-full`}
                 >
                     Request a New Link
                 </Link>
-                <p className="mt-4 text-xs text-slate-500">
+                <p className="mt-4 text-xs text-dusk">
                     If you believe this is a mistake, please contact the administrator.
                 </p>
             </div>
@@ -112,13 +114,13 @@ type Status = 'idle' | 'submitting' | 'success' | 'error'
 function SuccessState() {
     return (
         <div className="flex flex-col items-center py-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-500/10 text-blue-600">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blush text-ink">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
                 </svg>
             </div>
             <h3 className="mt-4 text-lg font-semibold">Thank You!</h3>
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-dusk">
                 A big thank you — your feedback means a lot and helps us improve.
             </p>
         </div>
@@ -154,14 +156,9 @@ function SubmissionForm({ invite }: { invite: TestimonialInvite }) {
     }
 
     return (
-        <div className="rounded-xl border border-slate-200 bg-white p-8">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-                Share Your Experience
-            </span>
-
-            <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">We&rsquo;d Love Your Feedback</h1>
-            <p className="mt-3 text-sm text-slate-500">
+        <div className="mx-auto max-w-xl rounded-2xl bg-white p-6 sm:p-8">
+            <h1 className="text-3xl font-bold tracking-[-0.03em] sm:text-4xl">We&rsquo;d Love Your Feedback</h1>
+            <p className="mt-3 text-sm text-dusk">
                 Your feedback helps us improve and deliver even better solutions.
             </p>
 
@@ -170,7 +167,7 @@ function SubmissionForm({ invite }: { invite: TestimonialInvite }) {
             ) : (
                 <form onSubmit={handleSubmit} className="mt-8 space-y-5">
                     <div>
-                        <label htmlFor="clientName" className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="clientName" className="mb-1.5 block text-sm font-medium text-ink">
                             Your Name
                         </label>
                         <input
@@ -184,7 +181,7 @@ function SubmissionForm({ invite }: { invite: TestimonialInvite }) {
                     </div>
 
                     <div>
-                        <label htmlFor="message" className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="message" className="mb-1.5 block text-sm font-medium text-ink">
                             Your Message
                         </label>
                         <textarea
@@ -198,18 +195,18 @@ function SubmissionForm({ invite }: { invite: TestimonialInvite }) {
                     </div>
 
                     <div>
-                        <span className="mb-1.5 block text-sm font-medium text-slate-700">Rating</span>
+                        <span className="mb-1.5 block text-sm font-medium text-ink">Rating</span>
                         <StarRating value={rating} onChange={setRating} />
                     </div>
 
                     {status === 'error' && (
-                        <p className="text-sm text-red-400">Something went wrong — please try again.</p>
+                        <p className="text-sm text-red-700">Something went wrong — please try again.</p>
                     )}
 
                     <button
                         type="submit"
                         disabled={status === 'submitting'}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
+                        className={`${primaryButtonClass} w-full`}
                     >
                         {status === 'submitting' ? 'Submitting…' : 'Submit Testimonial'}
                     </button>
@@ -235,7 +232,7 @@ export function TestimonialSubmission() {
             ) : invite === null ? (
                 <InvalidLink />
             ) : (
-                <section className="mx-auto max-w-xl px-6 py-24">
+                <section className={nightPageClass}>
                     <SubmissionForm invite={invite} />
                 </section>
             )}

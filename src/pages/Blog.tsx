@@ -3,13 +3,17 @@ import { Seo } from '../components/Seo'
 import { JsonLd } from '../components/JsonLd'
 import { CtaBanner } from '../components/CtaBanner'
 import { EmptyState } from '../components/EmptyState'
-import { Reveal, StaggerGroup } from '../components/motion'
+import { FilterPills } from '../components/FilterPills'
+import { PageHero } from '../components/PageHero'
+import { StaggerGroup } from '../components/motion'
 import { MotionLink } from '../components/MotionLink'
 import { staggerItem, itemTransition } from '../lib/motion'
 import { buildBreadcrumbSchema } from '../lib/siteInfo'
 import { getAllPosts, getAllTags } from '../lib/blog'
 import { chunk } from '../lib/chunk'
-import type { BlogPost } from '../types'
+import { sitePhotos } from '../lib/sitePhotos'
+import { containerClass, lightOutlineButtonClass } from '../lib/ui'
+import type { IPostCardProps } from '../types'
 
 const PAGE_SIZE = 12
 
@@ -32,74 +36,23 @@ function BookIcon() {
     )
 }
 
-function Hero() {
-    return (
-        <section className="mx-auto max-w-7xl px-6 py-24">
-            <Reveal>
-                <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-600">
-                    <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-                    Insights
-                </span>
-
-                <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-6xl">The JayarathnaTech Solutions Blog</h1>
-
-                <p className="mt-5 max-w-xl text-lg text-slate-600">
-                    Practical guides and perspectives on web development, e-commerce, mobile apps, and building
-                    software for clients in Sri Lanka and around the world.
-                </p>
-            </Reveal>
-        </section>
-    )
-}
-
-function TagFilter({ tags, active, onSelect }: { tags: string[]; active: string; onSelect: (tag: string) => void }) {
-    return (
-        <div className="flex flex-wrap gap-3">
-            {['All', ...tags].map((tag) => (
-                <button
-                    key={tag}
-                    type="button"
-                    onClick={() => onSelect(tag)}
-                    className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-                        active === tag
-                            ? 'bg-blue-600 text-white'
-                            : 'border border-slate-300 text-slate-600 hover:border-slate-400'
-                    }`}
-                >
-                    {tag}
-                </button>
-            ))}
-        </div>
-    )
-}
-
-function PostCard({ post }: { post: BlogPost }) {
-    return (
-        <MotionLink
-            to={`/blog/${post.slug}`}
-            variants={staggerItem}
-            transition={itemTransition}
-            whileHover={{ y: -4 }}
-            className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white p-6 transition-colors hover:border-slate-300"
-        >
-            <div className="flex flex-wrap gap-2">
-                {post.tags.slice(0, 2).map((tag) => (
-                    <span
-                        key={tag}
-                        className="rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-600"
-                    >
-                        {tag}
-                    </span>
-                ))}
-            </div>
-            <h3 className="mt-4 text-lg font-semibold group-hover:text-blue-600">{post.title}</h3>
-            <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-600">{post.description}</p>
-            <time dateTime={post.publishedAt} className="mt-4 text-xs text-slate-400">
-                {formatDate(post.publishedAt)}
-            </time>
-        </MotionLink>
-    )
-}
+const PostCard = ({ post }: IPostCardProps) => (
+    <MotionLink
+        to={`/blog/${post.slug}`}
+        variants={staggerItem}
+        transition={itemTransition}
+        className="group flex flex-col border-t border-ink/20 pt-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-iris"
+    >
+        <p className="flex flex-wrap justify-between gap-x-4 text-sm text-dusk">
+            <span>{post.tags[0]}</span>
+            <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
+        </p>
+        <h2 className="mt-4 text-xl leading-snug font-semibold tracking-[-0.01em] underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-current">
+            {post.title}
+        </h2>
+        <p className="mt-3 line-clamp-3 text-dusk">{post.description}</p>
+    </MotionLink>
+)
 
 function BlogGrid() {
     const allPosts = getAllPosts()
@@ -117,8 +70,8 @@ function BlogGrid() {
     }
 
     return (
-        <section className="mx-auto max-w-7xl px-6 pb-16">
-            {allPosts.length > 0 && <TagFilter tags={tags} active={activeTag} onSelect={handleSelectTag} />}
+        <section className={`${containerClass} py-16 sm:py-20`}>
+            {allPosts.length > 0 && <FilterPills options={['All', ...tags]} active={activeTag} onSelect={handleSelectTag} />}
 
             {allPosts.length === 0 ? (
                 <EmptyState
@@ -134,12 +87,12 @@ function BlogGrid() {
                     message="Try a different tag, or check back soon as we publish more articles."
                 />
             ) : (
-                <div className="mt-8 space-y-6">
+                <div className="mt-12 space-y-12">
                     {chunk(visiblePosts, PAGE_SIZE).map((postsPage, pageIndex) => (
                         <StaggerGroup
                             key={`${activeTag}-${pageIndex}`}
                             immediate={pageIndex > 0}
-                            className="grid gap-6 md:grid-cols-3"
+                            className="grid gap-x-8 gap-y-12 md:grid-cols-3"
                         >
                             {postsPage.map((post) => (
                                 <PostCard key={post.slug} post={post} />
@@ -150,13 +103,13 @@ function BlogGrid() {
             )}
 
             {hasMore && (
-                <div className="mt-10 flex justify-center">
+                <div className="mt-16 flex justify-center">
                     <button
                         type="button"
                         onClick={() => setPage((p) => p + 1)}
-                        className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-medium text-slate-900 transition-colors hover:border-slate-400"
+                        className={lightOutlineButtonClass}
                     >
-                        Load More Articles
+                        Load more articles
                     </button>
                 </div>
             )}
@@ -179,7 +132,11 @@ export function Blog() {
                 ])}
             />
 
-            <Hero />
+            <PageHero
+                photo={sitePhotos.nightRoad}
+                title="Notes on building software"
+                description="Practical guides on web development, e-commerce, mobile apps and working with clients in Sri Lanka and around the world."
+            />
             <BlogGrid />
             <CtaBanner />
         </>

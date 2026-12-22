@@ -5,9 +5,12 @@ import { Seo } from '../components/Seo'
 import { JsonLd } from '../components/JsonLd'
 import { CtaBanner } from '../components/CtaBanner'
 import { Reveal } from '../components/motion'
-import { MotionLink } from '../components/MotionLink'
+import { PageHero } from '../components/PageHero'
+import { SectionHeading } from '../components/SectionHeading'
 import { buildBreadcrumbSchema, buildBlogPostingSchema, buildPageTitle } from '../lib/siteInfo'
 import { getPostBySlug, getRelatedPosts } from '../lib/blog'
+import { containerClass, primaryButtonClass } from '../lib/ui'
+import type { IRelatedPostsProps } from '../types'
 
 function formatDate(iso: string) {
     return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -18,45 +21,32 @@ function formatDate(iso: string) {
     })
 }
 
-function BackLink() {
-    return (
-        <Link to="/blog" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
-            Back to Blog
+const NotFound = () => (
+    <PageHero title="Article not found" description="This article may have been removed or the link is incorrect.">
+        <Link to="/blog" className={`mt-9 ${primaryButtonClass}`}>
+            Back to the blog
         </Link>
-    )
-}
+    </PageHero>
+)
 
-function NotFound() {
-    return (
-        <section className="mx-auto max-w-screen-2xl px-6 py-24 text-center">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">Article not found</h1>
-            <p className="mt-3 text-slate-500">This article may have been removed or the link is incorrect.</p>
-            <Link to="/blog" className="mt-6 inline-block text-sm font-medium text-blue-600 hover:text-blue-500">
-                Back to Blog
-            </Link>
-        </section>
-    )
-}
-
-function RelatedPosts({ slug }: { slug: string }) {
+const RelatedPosts = ({ slug }: IRelatedPostsProps) => {
     const related = getRelatedPosts(slug)
     if (related.length === 0) return null
 
     return (
-        <section className="mx-auto max-w-7xl px-6 pb-16">
-            <h2 className="text-2xl font-bold">Related Articles</h2>
-            <div className="mt-6 grid gap-6 md:grid-cols-3">
-                {related.map((post) => (
-                    <MotionLink
-                        key={post.slug}
-                        to={`/blog/${post.slug}`}
-                        whileHover={{ y: -4 }}
-                        className="rounded-xl border border-slate-200 bg-white p-6 transition-colors hover:border-slate-300"
-                    >
-                        <h3 className="text-base font-semibold">{post.title}</h3>
-                        <p className="mt-2 line-clamp-2 text-sm text-slate-600">{post.description}</p>
-                    </MotionLink>
-                ))}
+        <section className="bg-white">
+            <div className={`${containerClass} py-20`}>
+                <SectionHeading title="Related articles" />
+                <div className="mt-10 grid gap-x-8 gap-y-10 md:grid-cols-3">
+                    {related.map((post) => (
+                        <Link key={post.slug} to={`/blog/${post.slug}`} className="group border-t border-ink/20 pt-5">
+                            <h3 className="text-lg leading-snug font-semibold underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-current">
+                                {post.title}
+                            </h3>
+                            <p className="mt-2 line-clamp-2 text-dusk">{post.description}</p>
+                        </Link>
+                    ))}
+                </div>
             </div>
         </section>
     )
@@ -91,27 +81,26 @@ export function BlogPost() {
             />
             <JsonLd id="blog-posting" data={buildBlogPostingSchema(post)} />
 
-            <Reveal className="mx-auto max-w-7xl px-6 pt-24 pb-16">
-                <BackLink />
+            <section className="bg-night text-white">
+                <Reveal className="mx-auto max-w-3xl px-6 pt-[calc(var(--nav-bottom)+3rem)] pb-14 sm:pb-16">
+                    <Link to="/blog" className="text-white/75 underline-offset-4 hover:text-white hover:underline">
+                        All articles
+                    </Link>
+                    <h1 className="mt-6 text-4xl leading-[1.05] font-bold tracking-[-0.03em] text-balance sm:text-5xl">
+                        {post.title}
+                    </h1>
+                    <p className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-white/75">
+                        <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
+                        <span>{post.tags.join(', ')}</span>
+                    </p>
+                </Reveal>
+            </section>
 
-                <div className="mt-6 flex flex-wrap gap-2">
-                    {post.tags.map((tag) => (
-                        <span key={tag} className="rounded-full bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-600">
-                            {tag}
-                        </span>
-                    ))}
-                </div>
-
-                <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">{post.title}</h1>
-
-                <time dateTime={post.publishedAt} className="mt-4 block text-sm text-slate-500">
-                    {formatDate(post.publishedAt)}
-                </time>
-
-                <div className="prose prose-slate mt-10 max-w-none prose-headings:font-bold prose-a:text-blue-600 prose-a:no-underline hover:prose-a:underline">
+            <div className="mx-auto max-w-3xl px-6 py-14 sm:py-20">
+                <div className="prose prose-lg max-w-none text-ink/85 prose-headings:font-semibold prose-headings:tracking-[-0.02em] prose-headings:text-ink prose-strong:text-ink prose-a:text-ink prose-a:underline-offset-4">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
                 </div>
-            </Reveal>
+            </div>
 
             <RelatedPosts slug={post.slug} />
             <CtaBanner />

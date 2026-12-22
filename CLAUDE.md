@@ -28,7 +28,7 @@ anything similar) must be built from `SITE_URL`, never `window.location.origin`,
 points at the admin host and 404s.
 
 `PLAN.md` holds the locked-in architecture decisions, assumptions, open risks, and a
-checkbox-tracked feature list (sections 0–19). Read it before starting work and check
+checkbox-tracked feature list (sections 0–20). Read it before starting work and check
 off boxes there as features land; add a new section when building something
 substantial. It lags the code in places (see Known gaps), so verify against code when
 they disagree.
@@ -68,7 +68,7 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
 
 - **React 19** + **TypeScript ~6**, built with **Vite 8**
 - **Tailwind CSS 4** via `@tailwindcss/vite` (+ `@tailwindcss/typography` for blog
-  prose) — mobile-first, light mode only (dark mode was removed)
+  prose) — mobile-first, one fixed look with no theme toggle (dark mode was removed)
 - **React Router 8** (import from `react-router`, not `react-router-dom`)
 - **Motion** (`motion` package) for animations — shared primitives in
   `src/components/motion.tsx` / `src/lib/motion.ts`
@@ -108,8 +108,9 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
 - `npm run generate-blog-posts` — one-off: calls Gemini per topic, writes
   `src/content/blog/posts/<slug>.md`, `posts.ts`, and `posts.json`. Idempotent (skips
   existing slugs). Needs `GEMINI_API_KEY`
-- `npm run generate-og-image` / `npm run optimize-images` — `sharp`-based asset scripts
-  (`public/og-image.jpg`, hero `.webp` images in `src/assets/`)
+- `npm run generate-og-image` / `npm run fetch-photos` — `sharp`-based asset scripts
+  (`public/og-image.jpg`; the CC0 page photos in `src/assets/photos/`, sources in its
+  `CREDITS.md`)
 - `npm run generate-sitemap` — sitemap only
 
 Run a single unit test file: `npx jest src/test/unit/quote.test.ts`.
@@ -144,6 +145,27 @@ src/test/         `setup.ts`, `unit/` (jsdom), `rules/` (emulator), `support/` (
 jest/             Jest-only support files (see Testing below)
 .ai/rules/        Project rules for agents and developers (see Required reading)
 ```
+
+## Public site look
+
+Night headers and bands over light sections. The palette is in `@theme` in
+`src/index.css`: `night`, `ink`, `dusk`, `mist`, `blush`, `iris`. Admin and portal keep
+the slate/blue look.
+
+- **Every public page must open with a night section** (`PageHero`, or `bg-night` padded
+  by `--nav-bottom`). The navbar is white on glass until the page scrolls, so it is
+  unreadable over a light top.
+- `--nav-*` in `src/index.css` sizes both `Navbar.css` and the home hero, whose headline
+  is measured to clear the bar.
+- **Home hero** (`CinematicHero`): a 6 s intro on one clock. All timings live in
+  `src/lib/heroTimeline.ts`; `useHeroIntro` applies them to elements by `data-track`.
+  It plays once per page load, and is skipped for reduced motion or data saver. Fixed UI
+  that must stay hidden until the reveal gets the `waits-for-hero` class.
+- Changing the giant word means re-measuring `--word-em` in `CinematicHero.css`.
+- Hero images and videos are compressed local copies in `src/assets/hero/`, reached
+  through `src/lib/heroMedia.ts`; its `README.md` has the encoding settings and the
+  framing rule replacements must keep. Page photos go through `src/lib/sitePhotos.ts`.
+- Buttons, links and inputs use the class constants in `src/lib/ui.ts`.
 
 ## Roles and access
 
@@ -213,11 +235,14 @@ a role or page, update both, plus the rules tests.
     `import.meta` to a plain object
   - `env.cjs` seeds dummy `VITE_*` values. Tests never read `.env` or hit the live project
   - `jsdom-environment.cjs` adds Node's `fetch`/`Request`/`Response`/etc. to jsdom
-  - `file-stub.cjs` stands in for image/CSS imports
+  - `file-stub.cjs` stands in for image/video/CSS imports
 - ESM-only packages in `node_modules` are transformed by Babel; `transformIgnorePatterns`
   in `jest.config.js` lists the CommonJS ones to skip. If a new dependency fails with
   "Must use import to load ES Module", it's missing from that list or still has
   `import.meta` in it
+- `src/test/setup.ts` fakes `matchMedia` and media playback. Fake Web Animations per test
+  with `mockWebAnimations()`, never globally: Motion switches to it and its exit
+  animations then never finish
 - After editing anything in `jest/`, run `npx jest --clearCache`: Jest's transform cache
   doesn't track plugin source changes
 
@@ -274,4 +299,5 @@ incomplete.
   (`src/lib/engagements.ts`) removes only the engagement doc. A deleted engagement's
   `proof_submitted` invoice keeps counting in the Dashboard's "payments needing review"
   with no page left to verify it.
+- **`public/og-image.jpg` still has the old look.**
 - **Deferred features**: PayPal checkout and email notifications (PLAN.md section 18).

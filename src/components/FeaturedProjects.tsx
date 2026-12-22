@@ -1,33 +1,21 @@
-import {Reveal, StaggerGroup} from "./motion.tsx";
-import {Link} from "react-router";
-import {MotionLink} from "./MotionLink.tsx";
-import {itemTransition, staggerItem} from "../lib/motion.ts";
-import type {Project} from "../types";
-import {EmptyState} from "./EmptyState.tsx";
+import { StaggerGroup } from './motion'
+import { EmptyState } from './EmptyState'
+import { ProjectCard } from './ProjectCard'
+import { SectionHeading } from './SectionHeading'
+import { containerClass } from '../lib/ui'
+import type { IFeaturedProjectsProps } from '../types'
 
-export function FeaturedProjects({ projects }: { projects: Project[] | null }) {
-    return (
-        <section className="mx-auto max-w-7xl px-6 py-16">
-            <Reveal className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-          <span className="inline-flex items-center gap-2 text-xs font-medium text-blue-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-            Our Work
-          </span>
-                    <h2 className="mt-2 text-2xl font-bold sm:text-3xl">Featured Projects</h2>
-                </div>
-                <Link
-                    to="/projects"
-                    className="text-sm font-medium text-blue-600 hover:text-blue-500"
-                >
-                    View all projects
-                </Link>
-            </Reveal>
+const FULL_ROW = 3
+
+export const FeaturedProjects = ({ projects }: IFeaturedProjectsProps) => (
+    <section className="bg-white">
+        <div className={`${containerClass} py-20 sm:py-28`}>
+            <SectionHeading title="Recent projects" link={{ label: 'All projects', to: '/projects' }} />
 
             {projects === null ? (
-                <div className="mt-8 grid gap-6 md:grid-cols-3">
+                <div className="mt-12 grid gap-8 md:grid-cols-3">
                     {[0, 1, 2].map((i) => (
-                        <div key={i} className="h-72 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
+                        <div key={i} className="aspect-video animate-pulse rounded-2xl bg-ink/10" />
                     ))}
                 </div>
             ) : projects.length === 0 ? (
@@ -43,33 +31,19 @@ export function FeaturedProjects({ projects }: { projects: Project[] | null }) {
                     message="We're just getting started — new work will appear here as we ship it."
                 />
             ) : (
-                <StaggerGroup className="mt-8 grid gap-6 md:grid-cols-3">
-                    {projects.map((project) => (
-                        <MotionLink
+                <StaggerGroup
+                    className={`mt-12 grid gap-x-8 gap-y-12 ${projects.length === FULL_ROW ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
+                >
+                    {projects.map((project, index) => (
+                        <ProjectCard
                             key={project.id}
-                            to={`/projects/${project.id}`}
-                            variants={staggerItem}
-                            transition={itemTransition}
-                            whileHover={{ y: -4 }}
-                            className="group overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-slate-300"
-                        >
-                            <div className="aspect-video overflow-hidden bg-slate-200">
-                                {project.coverImageUrl && (
-                                    <img
-                                        src={project.coverImageUrl}
-                                        alt=""
-                                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                                    />
-                                )}
-                            </div>
-                            <div className="p-5">
-                                <h3 className="text-lg font-semibold">{project.title}</h3>
-                                <p className="mt-2 line-clamp-2 text-sm text-slate-600">{project.description}</p>
-                            </div>
-                        </MotionLink>
+                            project={project}
+                            // The newest project leads: large, with the other two stacked beside it.
+                            className={index === 0 && projects.length === FULL_ROW ? 'md:col-span-2 md:row-span-2' : ''}
+                        />
                     ))}
                 </StaggerGroup>
             )}
-        </section>
-    )
-}
+        </div>
+    </section>
+)

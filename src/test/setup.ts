@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/jest-globals'
 import { afterEach } from '@jest/globals'
 import { cleanup } from '@testing-library/react'
+import { mockReducedMotion } from './support/browserFakes'
 
 afterEach(cleanup)
 
@@ -18,3 +19,10 @@ class MockIntersectionObserver {
 }
 
 globalThis.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver
+
+// jsdom has no matchMedia or media playback, both of which the home hero uses.
+mockReducedMotion(false)
+
+HTMLMediaElement.prototype.play = async () => {}
+HTMLMediaElement.prototype.pause = () => {}
+HTMLMediaElement.prototype.load = () => {}

@@ -13,7 +13,8 @@ const WELCOME_MESSAGE: ChatMessage = {
   text: `Hello, and welcome to ${SITE_NAME}. I'm happy to answer questions about our services, process, pricing approach, or how to get in touch — how can I help?`,
 }
 
-const AUTO_OPEN_DELAY_MS = 4000
+// Longer than the home hero's intro at its slowest (5 s of loading + 7.4 s of motion).
+const AUTO_OPEN_DELAY_MS = 14000
 const AUTO_OPEN_SESSION_KEY = 'jt-chat-auto-opened'
 
 type LeadCardState = 'hidden' | 'visible' | 'submitting' | 'submitted'
@@ -255,10 +256,10 @@ export function ChatWidget() {
   }
 
   return (
-    <div className="fixed right-4 bottom-20 z-50 md:right-6 md:bottom-6">
+    <div className="waits-for-hero fixed right-4 bottom-20 z-50 md:right-6 md:bottom-6">
       {isOpen && (
         <div className="mb-3 flex h-[28rem] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-          <div className="flex items-center justify-between border-b border-slate-200 bg-blue-600 px-4 py-3">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-night px-4 py-3">
             <p className="text-sm font-semibold text-white">{SITE_NAME} Assistant</p>
             <button
               type="button"
@@ -278,7 +279,7 @@ export function ChatWidget() {
                 <p
                   className={`max-w-[85%] rounded-xl px-3 py-2 text-sm whitespace-pre-wrap ${
                     message.role === 'user'
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-night text-white'
                       : 'bg-slate-100 text-slate-900'
                   }`}
                 >
@@ -296,7 +297,7 @@ export function ChatWidget() {
             {error && <p className="text-center text-xs text-red-600">{error}</p>}
 
             {(leadCardState === 'visible' || leadCardState === 'submitting') && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
+              <div className="rounded-xl border border-ink/12 bg-mist p-3">
                 <p className="text-sm font-medium text-slate-900">Want us to follow up?</p>
                 <p className="mt-1 text-xs text-slate-600">
                   Leave your contact info and we&rsquo;ll reach out.
@@ -308,7 +309,7 @@ export function ChatWidget() {
                     onChange={(e) => setLeadName(e.target.value)}
                     placeholder="Your name"
                     disabled={leadCardState === 'submitting'}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-blue-500 disabled:opacity-60"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-iris disabled:opacity-60"
                   />
                   <input
                     type="email"
@@ -316,7 +317,7 @@ export function ChatWidget() {
                     onChange={(e) => setLeadEmail(e.target.value)}
                     placeholder="Your email"
                     disabled={leadCardState === 'submitting'}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-blue-500 disabled:opacity-60"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-iris disabled:opacity-60"
                   />
                   <input
                     type="tel"
@@ -324,14 +325,14 @@ export function ChatWidget() {
                     onChange={(e) => setLeadPhone(e.target.value)}
                     placeholder="Phone (optional)"
                     disabled={leadCardState === 'submitting'}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-blue-500 disabled:opacity-60"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-iris disabled:opacity-60"
                   />
                   {leadError && <p className="text-xs text-red-600">{leadError}</p>}
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       type="submit"
                       disabled={leadCardState === 'submitting'}
-                      className="flex-1 rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                      className="flex-1 rounded-lg bg-night px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-night-raised disabled:opacity-60"
                     >
                       {leadCardState === 'submitting' ? 'Sending…' : 'Send my info'}
                     </button>
@@ -363,13 +364,13 @@ export function ChatWidget() {
               placeholder="Ask about our services..."
               maxLength={2000}
               disabled={isSending}
-              className="flex-1 rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-blue-500 disabled:opacity-60"
+              className="flex-1 rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-iris disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={isSending || !input.trim()}
               aria-label="Send message"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-night text-white transition-colors hover:bg-night-raised disabled:opacity-50"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5M5 12l7-7 7 7" />
@@ -383,7 +384,7 @@ export function ChatWidget() {
         type="button"
         onClick={toggleOpen}
         aria-label={isOpen ? 'Close chat' : 'Open chat'}
-        className="ml-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl transition-colors hover:bg-blue-700"
+        className="ml-auto flex h-14 w-14 items-center justify-center rounded-full bg-blush text-ink shadow-xl transition-colors hover:bg-blush-light"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-6 w-6">
           {isOpen ? (

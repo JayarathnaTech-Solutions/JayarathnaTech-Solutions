@@ -13,7 +13,7 @@ describe('App', () => {
     renderAtRoute(<App />, '/')
 
     expect(
-      screen.getByRole('heading', { name: /We Build Digital Solutions That Drive/ }),
+      screen.getByRole('heading', { level: 1, name: 'Software for Growth' }),
     ).toBeInTheDocument()
   })
 

@@ -1,38 +1,29 @@
-import {Reveal, StaggerGroup} from "./motion.tsx";
-import {team} from "../lib/team.ts";
-import {motion} from "motion/react";
-import {itemTransition, staggerItem} from "../lib/motion.ts";
+import { motion } from 'motion/react'
+import { StaggerGroup } from './motion'
+import { SectionHeading } from './SectionHeading'
+import { itemTransition, staggerItem } from '../lib/motion'
+import { team } from '../lib/team'
+import { containerClass } from '../lib/ui'
 
-export function Team() {
-    return (
-        <section className="mx-auto max-w-7xl px-6 py-16">
-            <Reveal><h2 className="text-2xl font-bold sm:text-3xl">Meet the Team</h2></Reveal>
+export const Team = () => (
+    <section className="bg-white">
+        <div className={`${containerClass} py-20 sm:py-28`}>
+            <SectionHeading title="Meet the team" />
 
-            <StaggerGroup className="mt-8 grid gap-6 sm:grid-cols-2 md:grid-cols-4">
+            <StaggerGroup className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
                 {team.map((member) => (
-                    <motion.div
-                        key={member.name}
-                        variants={staggerItem}
-                        transition={itemTransition}
-                        className="group rounded-xl border border-slate-200 bg-white p-6 text-center transition-all duration-300 hover:-translate-y-1 hover:border-blue-500/30 hover:shadow-lg hover:shadow-slate-300/40"
-                    >
-                        <div className="mx-auto flex h-36 w-36 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-xl font-semibold text-slate-600 ring-4 ring-slate-300/70 transition-all duration-300 group-hover:ring-blue-500/30">
-                            {member.img ? (
-                                <img src={member.img} alt={member.name} className="h-full w-full rounded-full object-cover" />
-                            ) : (
-                                member.name
-                                    .split(' ')
-                                    .map((part) => part[0])
-                                    .join('')
-                            )}
-                        </div>
-                        <h3 className="mt-5 text-lg font-semibold">{member.name}</h3>
-                        <span className="mt-2 inline-block rounded-full bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-600">
-                            {member.role}
-                        </span>
+                    <motion.div key={member.name} variants={staggerItem} transition={itemTransition}>
+                        <img
+                            src={member.img}
+                            alt={member.name}
+                            loading="lazy"
+                            className="aspect-[4/5] w-full rounded-2xl bg-ink/10 object-cover"
+                        />
+                        <h3 className="mt-5 text-xl font-semibold tracking-[-0.01em]">{member.name}</h3>
+                        <p className="mt-1 text-dusk">{member.role}</p>
                     </motion.div>
                 ))}
             </StaggerGroup>
-        </section>
-    )
-}
+        </div>
+    </section>
+)
