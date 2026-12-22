@@ -1,0 +1,97 @@
+/*
+ * The dark admin theme. The admin pages (and the dialogs, forms and chat they
+ * share with the portal) are written in slate/blue/white utilities, so the
+ * theme re-points those colours while an admin page is on screen. The portal
+ * never renders .admin-theme and keeps its light look.
+ *
+ * Set on <html> so it also covers the page background and scrollbars.
+ */
+html:has(.admin-theme) {
+    color-scheme: dark;
+    background-color: var(--color-admin-bg);
+
+    --font-sans: 'General Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    --color-slate-50: var(--color-admin-bg);
+    --color-slate-100: #262626;
+    --color-slate-200: var(--color-admin-line);
+    --color-slate-300: var(--color-admin-line-strong);
+    --color-slate-400: #8a8a8a;
+    --color-slate-500: var(--color-admin-body);
+    --color-slate-600: #b6bcc6;
+    --color-slate-700: #d1d5db;
+    --color-slate-800: #2f2f2f;
+    --color-slate-900: #ffffff;
+    --color-slate-950: #000000;
+
+    --color-blue-400: var(--color-admin-accent-light);
+    --color-blue-500: var(--color-admin-accent-light);
+    --color-blue-600: var(--color-admin-accent);
+
+    --color-emerald-400: var(--color-admin-success);
+    --color-emerald-500: #6ee7a0;
+    --color-emerald-600: var(--color-admin-success);
+    --color-amber-500: var(--color-admin-warning);
+    --color-amber-600: var(--color-admin-warning);
+    --color-red-50: #3a2020;
+    --color-red-200: #5c2e2e;
+    --color-red-500: #fca5a5;
+    --color-red-600: var(--color-admin-danger);
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-violet-600: #a78bfa;
+    --color-teal-600: #2dd4bf;
+    --color-orange-600: #fb923c;
+    --color-pink-600: #f472b6;
+    --color-fuchsia-600: #e879f9;
+}
+
+.admin-theme {
+    font-family: var(--font-sans);
+    /* Ticked checkboxes, otherwise browser blue. */
+    accent-color: var(--color-admin-accent);
+}
+
+/* white is both the card colour and the text colour, so only the background moves. */
+.admin-theme .bg-white {
+    background-color: var(--color-admin-surface);
+}
+
+/* White on amber, light red or light green is under 3:1. */
+.admin-theme :is(.bg-blue-600, .bg-blue-500, .bg-red-600, .bg-emerald-600).text-white {
+    color: var(--color-admin-bg);
+}
+
+.admin-theme .shadow-xl {
+    box-shadow: none;
+}
+
+.admin-theme :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-admin-accent);
+    outline-offset: 2px;
+}
+
+/* Same layer as the site-wide scrollbar rules: an !important in a later or
+   missing layer loses to one in an earlier layer. */
+@layer base {
+    html:has(.admin-theme)::-webkit-scrollbar,
+    .admin-theme ::-webkit-scrollbar {
+        width: 6px !important;
+        height: 6px !important;
+    }
+
+    html:has(.admin-theme)::-webkit-scrollbar-track,
+    .admin-theme ::-webkit-scrollbar-track {
+        background: #1a1a1a !important;
+    }
+
+    html:has(.admin-theme)::-webkit-scrollbar-thumb,
+    .admin-theme ::-webkit-scrollbar-thumb {
+        background-color: #4a4a4a !important;
+    }
+}
+
+/* Sender names in the chat bubble fade to 70%, which is under 4.5:1 on amber. */
+.admin-theme .bg-blue-600 .opacity-70 {
+    opacity: 1;
+}

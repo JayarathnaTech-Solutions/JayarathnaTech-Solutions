@@ -13,6 +13,21 @@
     --color-blush: #f2b8c0;
     --color-blush-light: #f7c9d0;
     --color-iris: #7f70e8;
+
+    /* Admin panel palette. Layers are told apart by border, never by shadow. */
+    --color-admin-bg: #1a1a1a;
+    --color-admin-surface: #222222;
+    --color-admin-raised: #2a2a2a;
+    --color-admin-line: #2a2a2a;
+    --color-admin-line-strong: #3a3a3a;
+    --color-admin-accent: #e8822a;
+    --color-admin-accent-light: #f09a4f;
+    --color-admin-body: #9ca3af;
+    /* The design's #666666 is only 2.8:1 on a card, too faint to read at 10px. */
+    --color-admin-label: #949494;
+    --color-admin-success: #4ade80;
+    --color-admin-warning: #fbbf24;
+    --color-admin-danger: #f87171;
 }
 
 /* Shared by the navbar and the home hero, whose headline is sized to clear the bar. */

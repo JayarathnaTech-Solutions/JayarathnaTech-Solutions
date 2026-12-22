@@ -127,7 +127,8 @@ src/pages/        Public routes
 src/components/   Shared/public UI (Navbar, Footer, Seo, JsonLd, ChatWidget,
                   ChatThread, SlidePanel, ConfirmDialog, motion primitives, ...)
 src/admin/        Admin layout, RequireAuth + useAuthStatus/AuthContext,
-                  pages/, components/ (NicImageUpload)
+                  AdminTheme + admin.css, adminNav, pages/, components/ (Sidebar,
+                  Topbar, PageSearch, dashboard/, NicImageUpload)
 src/portal/       Portal layout, RequireCustomerAuth + customer auth hooks,
                   pages/, components/ (email-verification gate, forced password change,
                   bank details)
@@ -150,8 +151,8 @@ jest/             Jest-only support files (see Testing below)
 ## Public site look
 
 Night headers and bands over light sections. The palette is in `@theme` in
-`src/index.css`: `night`, `ink`, `dusk`, `mist`, `blush`, `iris`. Admin and portal keep
-the slate/blue look.
+`src/index.css`: `night`, `ink`, `dusk`, `mist`, `blush`, `iris`. The admin panel has its own
+dark amber look (next section); the portal keeps the slate/blue one.
 
 - **Every public page must open with a night section** (`PageHero`, or `bg-night` padded
   by `--nav-bottom`). The navbar is white on glass until the page scrolls, so it is
@@ -168,6 +169,25 @@ the slate/blue look.
   framing rule replacements must keep. Page photos go through `src/lib/sitePhotos.ts`.
 - Buttons, links and inputs use the class constants in `src/lib/ui.ts`.
 
+## Admin look
+
+Dark surfaces, one amber accent, borders instead of shadows, General Sans. Colours are the
+`admin-*` tokens in `@theme`; use those in new admin UI.
+
+- `AdminTheme` wraps every admin route (sign-in included) in `.admin-theme` and loads the
+  font from Fontshare there, so the public site never requests it.
+- Older admin pages and the dialogs, forms and chat shared with the portal still use
+  slate/blue/white utilities. `src/admin/admin.css` re-points those colours while
+  `.admin-theme` is on the page. A colour family new to an admin page needs an entry there.
+- Text on amber, red or green fills is dark, never white (white is under 3:1).
+- Pages and their roles are listed once, in `src/admin/adminNav.ts`; the sidebar, page
+  search and breadcrumb all read it.
+- Render dialogs outside the sidebar and header. Both are sticky, so they are separate
+  stacking layers and a dialog inside one is painted under the other.
+- Dashboard figures are pure functions in `src/lib/dashboardMetrics.ts`; `useDashboardData`
+  loads them and must not read invoices, engagements or customers for non-admins, because
+  the rules refuse those and one refused read fails the whole load.
+
 ## Roles and access
 
 `StaffRole` = `admin | editor | developer | hr | qa | intern | uiux`.
@@ -180,8 +200,8 @@ the slate/blue look.
 - `hr` — Staff page only, plus `staffRecords` (personal info/NIC images), never for
   admin targets
 
-UI enforcement is in `src/admin/AdminLayout.tsx` (nav `visibleTo` + redirects for
-engagement-only roles and HR). **The real enforcement is `firestore.rules`**; when adding
+UI enforcement is `visibleTo` in `src/admin/adminNav.ts` plus the redirects for
+engagement-only roles and HR in `src/admin/AdminLayout.tsx`. **The real enforcement is `firestore.rules`**; when adding
 a role or page, update both, plus the rules tests.
 
 ## Firebase / security notes

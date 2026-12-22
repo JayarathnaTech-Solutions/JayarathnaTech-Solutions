@@ -13,6 +13,7 @@ import { Contact } from './pages/Contact'
 import { TestimonialSubmission } from './pages/TestimonialSubmission'
 import { NotFound } from './pages/NotFound'
 import { AdminLayout } from './admin/AdminLayout'
+import { AdminTheme } from './admin/AdminTheme'
 import { RequireAuth } from './admin/RequireAuth'
 import { Login } from './admin/pages/Login'
 import { Dashboard } from './admin/pages/Dashboard'
@@ -37,7 +38,7 @@ const ADMIN_HOSTNAME = new URL(ADMIN_URL).hostname
 const isAdminHost = typeof window !== 'undefined' && window.location.hostname === ADMIN_HOSTNAME
 
 const adminRoutes = (
-  <>
+  <Route element={<AdminTheme />}>
     <Route path="admin/login" element={<Login />} />
     <Route
       path="admin"
@@ -60,7 +61,7 @@ const adminRoutes = (
       <Route path="engagements/:engagementId" element={<AdminEngagementDetail />} />
       <Route path="settings" element={<AdminSettings />} />
     </Route>
-  </>
+  </Route>
 )
 
 function App() {

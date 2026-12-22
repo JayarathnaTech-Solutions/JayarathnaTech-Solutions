@@ -1,323 +1,233 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
-import { db } from '../../firebase/config'
-import { contactMessageFromDoc, testimonialFromDoc } from '../../lib/firestore'
-import { timeAgo } from '../../lib/format'
+import { useState } from 'react'
+import { X } from 'lucide-react'
+import {
+    buildSalesTrend,
+    buildTransactions,
+    countPerWeek,
+    formatCompactMoney,
+    lastMonths,
+    mainCurrency,
+    paymentBreakdown,
+    quoteBreakdown,
+    quotedAmounts,
+    receivedAmounts,
+    totalsByMonth,
+} from '../../lib/dashboardMetrics'
+import { useDashboardData } from '../../lib/useDashboardData'
 import { useAuth } from '../AuthContext'
-import { Avatar } from '../../components/Avatar'
-import type { ContactMessage, Testimonial } from '../../types'
+import { PendingTestimonials, RecentMessages, TaskCounts } from '../components/dashboard/ActivityCards'
+import { InsightBar } from '../components/dashboard/InsightBar'
+import { MetricCard } from '../components/dashboard/MetricCard'
+import { RevenueBreakdown } from '../components/dashboard/RevenueBreakdown'
+import { SalesTrendChart } from '../components/dashboard/SalesTrendChart'
+import { TransactionsTable } from '../components/dashboard/TransactionsTable'
+import type { Currency, IDashboardData, IDashboardTask } from '../../types'
 
-interface DashboardData {
-    pendingTestimonialsCount: number
-    openQuotesCount: number
-    unreadMessagesCount: number
-    totalProjectsCount: number
-    pendingAdvanceCount: number | null
-    paymentsNeedingReviewCount: number | null
-    recentMessages: ContactMessage[]
-    pendingTestimonials: Testimonial[]
+const METRIC_MONTHS = 5
+const TREND_MONTHS = 8
+const QUOTE_WEEKS = 12
+const CURRENCIES: Currency[] = ['LKR', 'USD']
+
+interface CurrencySwitchProps {
+    currency: Currency
+    onChange: (currency: Currency) => void
 }
 
-const emptyData: DashboardData = {
-    pendingTestimonialsCount: 0,
-    openQuotesCount: 0,
-    unreadMessagesCount: 0,
-    totalProjectsCount: 0,
-    pendingAdvanceCount: null,
-    paymentsNeedingReviewCount: null,
-    recentMessages: [],
-    pendingTestimonials: [],
-}
+const oncePerDate = (items: { createdAt: string }[]) => items.map((item) => ({ date: item.createdAt, amount: 1 }))
 
-// Engagements-awaiting-advance and payments-needing-review are admin-only
-// under the Firestore rules (developers can't list engagements by status,
-// and have no invoice access at all — payment info stays admin-only by
-// design). Every staff role sees this Dashboard, so these two queries only
-// run for admins; other roles would just get a permission error that failed
-// the whole Promise.all and blanked the entire dashboard.
-function useDashboardData(isAdmin: boolean) {
-    const [data, setData] = useState<DashboardData | null>(null)
-    const [error, setError] = useState(false)
+const listTasks = (data: IDashboardData): IDashboardTask[] => [
+    ...(data.payments
+        ? [
+              {
+                  label: 'Payments needing review',
+                  count: data.payments.invoices.filter((invoice) => invoice.status === 'proof_submitted').length,
+                  to: '/admin/engagements',
+              },
+              {
+                  label: 'Engagements awaiting advance',
+                  count: data.payments.engagements.filter((engagement) => engagement.status === 'pending_advance').length,
+                  to: '/admin/engagements',
+              },
+          ]
+        : []),
+    { label: 'Unread messages', count: data.unreadMessagesCount, to: '/admin/inbox' },
+    { label: 'Pending testimonials', count: data.pendingTestimonialsCount, to: '/admin/testimonials' },
+    {
+        label: 'Open quotes',
+        count: data.quotes.filter((quote) => quote.status === 'draft' || quote.status === 'sent').length,
+        to: '/admin/quotes',
+    },
+    { label: 'Total projects', count: data.projects.length, to: '/admin/projects' },
+]
 
-    useEffect(() => {
-        let cancelled = false
+// The one thing most worth doing next, money first.
+const pickInsight = (data: IDashboardData): { text: string; to: string | null } => {
+    const inReview = data.payments?.invoices.filter((invoice) => invoice.status === 'proof_submitted').length ?? 0
+    const unread = data.unreadMessagesCount
+    const testimonials = data.pendingTestimonialsCount
 
-        async function load() {
-            const [
-                pendingTestimonialsCount,
-                openQuotesCount,
-                unreadMessagesCount,
-                totalProjectsCount,
-                pendingAdvanceCount,
-                paymentsNeedingReviewCount,
-                recentMessagesSnapshot,
-                pendingTestimonialsSnapshot,
-            ] = await Promise.all([
-                getCountFromServer(query(collection(db, 'testimonials'), where('status', '==', 'pending'))),
-                getCountFromServer(query(collection(db, 'quotes'), where('status', 'in', ['draft', 'sent']))),
-                getCountFromServer(query(collection(db, 'contactMessages'), where('read', '==', false))),
-                getCountFromServer(collection(db, 'projects')),
-                isAdmin ? getCountFromServer(query(collection(db, 'engagements'), where('status', '==', 'pending_advance'))) : null,
-                isAdmin ? getCountFromServer(query(collection(db, 'invoices'), where('status', '==', 'proof_submitted'))) : null,
-                getDocs(query(collection(db, 'contactMessages'), orderBy('createdAt', 'desc'), limit(5))),
-                getDocs(query(collection(db, 'testimonials'), where('status', '==', 'pending'), limit(5))),
-            ])
-
-            if (cancelled) return
-
-            setData({
-                pendingTestimonialsCount: pendingTestimonialsCount.data().count,
-                openQuotesCount: openQuotesCount.data().count,
-                unreadMessagesCount: unreadMessagesCount.data().count,
-                totalProjectsCount: totalProjectsCount.data().count,
-                pendingAdvanceCount: pendingAdvanceCount?.data().count ?? null,
-                paymentsNeedingReviewCount: paymentsNeedingReviewCount?.data().count ?? null,
-                recentMessages: recentMessagesSnapshot.docs.map(contactMessageFromDoc),
-                pendingTestimonials: pendingTestimonialsSnapshot.docs.map(testimonialFromDoc),
-            })
+    if (inReview > 0) {
+        return {
+            text: inReview === 1 ? '1 payment is waiting for your review' : `${inReview} payments are waiting for your review`,
+            to: '/admin/engagements',
         }
-
-        load().catch(() => {
-            if (!cancelled) {
-                setError(true)
-                setData(emptyData)
-            }
-        })
-
-        return () => {
-            cancelled = true
+    }
+    if (unread > 0) {
+        return { text: unread === 1 ? '1 message is unread' : `${unread} messages are unread`, to: '/admin/inbox' }
+    }
+    if (testimonials > 0) {
+        return {
+            text: testimonials === 1 ? '1 testimonial is waiting for approval' : `${testimonials} testimonials are waiting for approval`,
+            to: '/admin/testimonials',
         }
-    }, [isAdmin])
-
-    return { data, error }
+    }
+    return { text: 'You are all caught up', to: null }
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: ReactNode }) {
-    return (
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between">
-                <p className="text-sm text-slate-500">{label}</p>
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                        {icon}
-                    </svg>
-                </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold">{value}</p>
-        </div>
-    )
-}
+const CurrencySwitch = ({ currency, onChange }: CurrencySwitchProps) => (
+    <div role="group" aria-label="Currency" className="flex rounded-lg border border-admin-line-strong bg-admin-surface p-0.5">
+        {CURRENCIES.map((option) => (
+            <button
+                key={option}
+                type="button"
+                aria-pressed={option === currency}
+                onClick={() => onChange(option)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-200 ease-in-out ${
+                    option === currency ? 'bg-admin-accent/15 text-admin-accent' : 'text-admin-body hover:text-white'
+                }`}
+            >
+                {option}
+            </button>
+        ))}
+    </div>
+)
 
-function StatCards({ data }: { data: DashboardData }) {
-    return (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <StatCard
-                label="Pending Testimonials"
-                value={data.pendingTestimonialsCount}
-                icon={
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="m12 3 2.7 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.5 19.5l1.2-6-4.5-4.2 6.1-.7L12 3Z"
-                    />
-                }
-            />
-            <StatCard
-                label="Open Quotes"
-                value={data.openQuotesCount}
-                icon={
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5M9 13h6M9 17h6"
-                    />
-                }
-            />
-            <StatCard
-                label="Unread Messages"
-                value={data.unreadMessagesCount}
-                icon={
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3 8l9 6 9-6M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
-                    />
-                }
-            />
-            <StatCard
-                label="Total Projects"
-                value={data.totalProjectsCount}
-                icon={
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"
-                    />
-                }
-            />
-            {data.pendingAdvanceCount !== null && (
-                <StatCard
-                    label="Engagements Awaiting Advance"
-                    value={data.pendingAdvanceCount}
-                    icon={
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-                        />
-                    }
-                />
-            )}
-            {data.paymentsNeedingReviewCount !== null && (
-                <StatCard
-                    label="Payments Needing Review"
-                    value={data.paymentsNeedingReviewCount}
-                    icon={
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M9 12h6m-6 4h6M9 8h1m4-5H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9l-6-6Z"
-                        />
-                    }
-                />
-            )}
-        </div>
-    )
-}
+const ErrorBanner = ({ onDismiss }: { onDismiss: () => void }) => (
+    <div
+        role="alert"
+        className="flex items-center justify-between gap-3 rounded-xl border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger"
+    >
+        <span>Couldn&rsquo;t load dashboard data — try refreshing.</span>
+        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="hover:text-white">
+            <X size={16} aria-hidden="true" />
+        </button>
+    </div>
+)
 
-function MiniStars({ rating }: { rating?: number }) {
-    if (!rating) return null
-    return (
-        <div className="flex gap-0.5 text-amber-500">
-            {Array.from({ length: 5 }, (_, i) => (
-                <svg key={i} width="12" height="12" viewBox="0 0 20 20" fill={i < rating ? 'currentColor' : 'none'} stroke="currentColor">
-                    <path d="M10 1.5l2.6 5.27 5.82.85-4.21 4.1.99 5.8L10 14.9l-5.2 2.72.99-5.8-4.21-4.1 5.82-.85z" />
-                </svg>
+const Loading = () => (
+    <div role="status" aria-label="Loading dashboard" className="animate-pulse space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((index) => (
+                <div key={index} className="h-34 rounded-xl border border-admin-line bg-admin-surface" />
             ))}
         </div>
-    )
-}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="h-92 rounded-xl border border-admin-line bg-admin-surface lg:col-span-8" />
+            <div className="h-92 rounded-xl border border-admin-line bg-admin-surface lg:col-span-4" />
+        </div>
+        <div className="h-72 rounded-xl border border-admin-line bg-admin-surface" />
+    </div>
+)
 
-function RecentMessages({ messages }: { messages: ContactMessage[] }) {
+const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Currency; now: Date }) => {
+    const months = lastMonths(now, METRIC_MONTHS)
+    const money = (amount: number) => formatCompactMoney(amount, currency)
+
     return (
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Recent Messages</h2>
-                <Link to="/admin/inbox" className="text-sm font-medium text-blue-600 hover:text-blue-500">
-                    View all messages
-                </Link>
-            </div>
-
-            {messages.length === 0 ? (
-                <p className="mt-6 text-sm text-slate-500">No messages yet.</p>
-            ) : (
-                <ul className="mt-5 space-y-4">
-                    {messages.map((message) => (
-                        <li key={message.id} className="flex items-start gap-3">
-                            <Avatar label={message.name} />
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-2">
-                                    <p className="truncate text-sm font-medium">{message.name}</p>
-                                    <span className="shrink-0 text-xs text-slate-500">{timeAgo(message.createdAt)}</span>
-                                </div>
-                                <p className="truncate text-sm text-slate-500">{message.message}</p>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {data.payments && (
+                <MetricCard
+                    title="Received this month"
+                    hint={`Verified payments in ${currency}`}
+                    monthlyTotals={totalsByMonth(receivedAmounts(data.payments.invoices, currency), months)}
+                    format={money}
+                />
             )}
-        </div>
-    )
-}
-
-function PendingTestimonials({ testimonials }: { testimonials: Testimonial[] }) {
-    return (
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Pending Testimonials</h2>
-                <Link to="/admin/testimonials" className="text-sm font-medium text-blue-600 hover:text-blue-500">
-                    View all testimonials
-                </Link>
-            </div>
-
-            {testimonials.length === 0 ? (
-                <p className="mt-6 text-sm text-slate-500">No pending testimonials.</p>
+            <MetricCard
+                title="Quoted this month"
+                hint={`Sent and accepted quotes in ${currency}`}
+                monthlyTotals={totalsByMonth(quotedAmounts(data.quotes, currency), months)}
+                format={money}
+            />
+            {data.payments ? (
+                <MetricCard
+                    title="New engagements"
+                    hint="Engagements created this month"
+                    monthlyTotals={totalsByMonth(oncePerDate(data.payments.engagements), months)}
+                />
             ) : (
-                <ul className="mt-5 space-y-4">
-                    {testimonials.map((testimonial) => (
-                        <li key={testimonial.id} className="flex items-start gap-3">
-                            <Avatar label={testimonial.clientName} />
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-2">
-                                    <p className="truncate text-sm font-medium">{testimonial.clientName}</p>
-                                    <span className="shrink-0 text-xs text-slate-500">{timeAgo(testimonial.createdAt)}</span>
-                                </div>
-                                <p className="truncate text-sm text-slate-500">{testimonial.message}</p>
-                                <div className="mt-1">
-                                    <MiniStars rating={testimonial.rating} />
-                                </div>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                <>
+                    <MetricCard
+                        title="New quotes"
+                        hint="Quotes created this month, drafts included"
+                        monthlyTotals={totalsByMonth(oncePerDate(data.quotes), months)}
+                    />
+                    <MetricCard
+                        title="New projects"
+                        hint="Portfolio projects added this month"
+                        monthlyTotals={totalsByMonth(oncePerDate(data.projects), months)}
+                    />
+                </>
             )}
+            <MetricCard
+                title="New messages"
+                hint="Contact form and chat messages this month"
+                monthlyTotals={totalsByMonth(oncePerDate(data.messagesInWindow), months)}
+            />
         </div>
     )
 }
 
-function ErrorBanner({ onDismiss }: { onDismiss: () => void }) {
+const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: Currency }) => {
+    const now = new Date()
+    const invoices = data.payments?.invoices ?? null
+    const insight = pickInsight(data)
+
     return (
-        <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700">
-            <span>Couldn&rsquo;t load dashboard data — try refreshing.</span>
-            <button type="button" onClick={onDismiss} aria-label="Dismiss" className="text-red-700 hover:text-red-800">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />
-                </svg>
-            </button>
-        </div>
+        <>
+            <Metrics data={data} currency={currency} now={now} />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <SalesTrendChart
+                    points={buildSalesTrend({ quotes: data.quotes, invoices, currency, months: lastMonths(now, TREND_MONTHS) })}
+                    currency={currency}
+                />
+                <RevenueBreakdown
+                    title={invoices ? 'Revenue breakdown' : 'Quote breakdown'}
+                    totalLabel={invoices ? 'invoiced' : 'in total'}
+                    rows={invoices ? paymentBreakdown(invoices, currency) : quoteBreakdown(data.quotes, currency)}
+                    currency={currency}
+                    weeklyQuotes={countPerWeek(data.quotes.map((quote) => quote.createdAt), now, QUOTE_WEEKS)}
+                    insight={<InsightBar text={insight.text} to={insight.to} showSettings={data.payments !== null} />}
+                />
+            </div>
+            {data.payments && <TransactionsTable transactions={buildTransactions(data.payments)} />}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <TaskCounts tasks={listTasks(data)} />
+                <RecentMessages messages={data.recentMessages} />
+                <PendingTestimonials testimonials={data.pendingTestimonials} />
+            </div>
+        </>
     )
 }
 
-function Loading() {
-    return (
-        <div className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
-                ))}
-            </div>
-            <div className="grid gap-6 lg:grid-cols-2">
-                <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
-                <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-slate-100" />
-            </div>
-        </div>
-    )
-}
-
-export function Dashboard() {
+export const Dashboard = () => {
     const { staff } = useAuth()
-    const { data, error } = useDashboardData(staff.role === 'admin')
+    const { data, error } = useDashboardData(staff.role === 'admin', METRIC_MONTHS)
     const [dismissed, setDismissed] = useState(false)
+    const [chosenCurrency, setChosenCurrency] = useState<Currency | null>(null)
+
+    const records = data ? [...data.quotes, ...(data.payments?.invoices ?? [])] : []
+    const currency = chosenCurrency ?? mainCurrency(records)
+    const usesBothCurrencies = CURRENCIES.every((option) => records.some((record) => record.currency === option))
 
     return (
-        <div>
-            <h1 className="text-2xl font-bold">Dashboard</h1>
-
-            <div className="mt-6">
-                {error && !dismissed && <ErrorBanner onDismiss={() => setDismissed(true)} />}
-                {data === null ? (
-                    <Loading />
-                ) : (
-                    <div className="space-y-6">
-                        <StatCards data={data} />
-                        <div className="grid gap-6 lg:grid-cols-2">
-                            <RecentMessages messages={data.recentMessages} />
-                            <PendingTestimonials testimonials={data.pendingTestimonials} />
-                        </div>
-                    </div>
-                )}
+        <div className="space-y-4">
+            <div className="flex min-h-9 items-center justify-between gap-3">
+                <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
+                {usesBothCurrencies && <CurrencySwitch currency={currency} onChange={setChosenCurrency} />}
             </div>
+            {error && !dismissed && <ErrorBanner onDismiss={() => setDismissed(true)} />}
+            {data === null ? <Loading /> : !error && <DashboardContent data={data} currency={currency} />}
         </div>
     )
 }
