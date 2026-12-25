@@ -232,3 +232,25 @@ describe('AdminInvoices', () => {
         expect(screen.queryByText('No invoices yet.')).not.toBeInTheDocument()
     })
 })
+
+describe('AdminInvoices for the CEO', () => {
+    beforeEach(() => {
+        jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role: 'ceo' }) })
+        jest.mocked(loadBilling).mockResolvedValue({ invoices: [due], receipts: [] })
+        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [], isLoading: false })
+    })
+
+    it('offers only the PDF', async () => {
+        renderInvoices()
+
+        expect(await screen.findByRole('button', { name: 'Download INV-000001' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /record payment|^copy|^void INV|new invoice/i })).not.toBeInTheDocument()
+    })
+
+    it.each(['/admin/invoices?new=1', '/admin/invoices?quote=quote1'])('opens no new invoice from %s', async (route) => {
+        renderInvoices(route)
+
+        expect(await screen.findByRole('table', { name: 'Invoices' })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+})

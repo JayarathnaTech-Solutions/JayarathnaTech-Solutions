@@ -8,6 +8,7 @@ import { formatDay, invoiceBalance, invoiceStatus, toDay } from '../../lib/invoi
 import { adminIconButtonClass, adminPrimaryButtonClass } from '../../lib/ui'
 import { useBilling } from '../../lib/useBilling'
 import { SlidePanel } from '../../components/SlidePanel'
+import { canChangeAccounts } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { BillingError, BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
 import { InvoiceForm } from '../components/billing/InvoiceForm'
@@ -23,6 +24,7 @@ type Panel = { kind: 'new'; copyOf: IInvoice | null; quoteId: string | null } | 
 interface InvoiceRowProps {
     invoice: IInvoice
     status: InvoiceStatus
+    canChange: boolean
     onOpen: (panel: Panel) => void
 }
 
@@ -60,7 +62,7 @@ const emptyText = (invoiceCount: number, filter: Filter, term: string) => {
     return filter === 'due' && term === '' ? 'Every invoice is paid. See Receipts.' : 'No invoices match.'
 }
 
-const InvoiceRow = ({ invoice, status, onOpen }: InvoiceRowProps) => (
+const InvoiceRow = ({ invoice, status, canChange, onOpen }: InvoiceRowProps) => (
     <BillingRow>
         <td className={`${cellClass} font-medium whitespace-nowrap text-white`}>{invoice.number}</td>
         <td className={`${cellClass} max-w-52 truncate text-white`}>
@@ -79,16 +81,18 @@ const InvoiceRow = ({ invoice, status, onOpen }: InvoiceRowProps) => (
             {formatMoney(invoiceBalance(invoice), invoice.currency)}
         </td>
         <td className={`${cellClass} text-right whitespace-nowrap`}>
-            <button
-                type="button"
-                aria-label={`Record payment for ${invoice.number}`}
-                title="Record payment"
-                disabled={!UNPAID.includes(status)}
-                onClick={() => onOpen({ kind: 'pay', invoice })}
-                className={adminIconButtonClass}
-            >
-                <HandCoins size={16} aria-hidden="true" />
-            </button>
+            {canChange && (
+                <button
+                    type="button"
+                    aria-label={`Record payment for ${invoice.number}`}
+                    title="Record payment"
+                    disabled={!UNPAID.includes(status)}
+                    onClick={() => onOpen({ kind: 'pay', invoice })}
+                    className={adminIconButtonClass}
+                >
+                    <HandCoins size={16} aria-hidden="true" />
+                </button>
+            )}
             <button
                 type="button"
                 aria-label={`Download ${invoice.number}`}
@@ -98,37 +102,42 @@ const InvoiceRow = ({ invoice, status, onOpen }: InvoiceRowProps) => (
             >
                 <Download size={16} aria-hidden="true" />
             </button>
-            <button
-                type="button"
-                aria-label={`Copy ${invoice.number} to a new invoice`}
-                title="Copy to a new invoice"
-                onClick={() => onOpen({ kind: 'new', copyOf: invoice, quoteId: null })}
-                className={adminIconButtonClass}
-            >
-                <Copy size={16} aria-hidden="true" />
-            </button>
-            <button
-                type="button"
-                aria-label={`Void ${invoice.number}`}
-                title="Void"
-                disabled={status === 'void'}
-                onClick={() => onOpen({ kind: 'void', invoice })}
-                className={adminIconButtonClass}
-            >
-                <Ban size={16} aria-hidden="true" />
-            </button>
+            {canChange && (
+                <>
+                    <button
+                        type="button"
+                        aria-label={`Copy ${invoice.number} to a new invoice`}
+                        title="Copy to a new invoice"
+                        onClick={() => onOpen({ kind: 'new', copyOf: invoice, quoteId: null })}
+                        className={adminIconButtonClass}
+                    >
+                        <Copy size={16} aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={`Void ${invoice.number}`}
+                        title="Void"
+                        disabled={status === 'void'}
+                        onClick={() => onOpen({ kind: 'void', invoice })}
+                        className={adminIconButtonClass}
+                    >
+                        <Ban size={16} aria-hidden="true" />
+                    </button>
+                </>
+            )}
         </td>
     </BillingRow>
 )
 
 export const AdminInvoices = () => {
     const { staff } = useAuth()
+    const canChange = canChangeAccounts(staff.role)
     const { billing, error, reload } = useBilling()
     const [searchParams, setSearchParams] = useSearchParams()
     const [search, setSearch] = useState(searchParams.get('search') ?? '')
     // The dashboard links here with `?new=1` and a quote's Convert button with `?quote=<id>`.
     const [panel, setPanel] = useState<Panel | null>(() =>
-        searchParams.has('new') || searchParams.has('quote')
+        canChange && (searchParams.has('new') || searchParams.has('quote'))
             ? { kind: 'new', copyOf: null, quoteId: searchParams.get('quote') }
             : null,
     )
@@ -168,10 +177,12 @@ export const AdminInvoices = () => {
                             : `${owed.map(({ amount, currency }) => formatMoney(amount, currency)).join(' + ')} still owed to you`}
                     </p>
                 </div>
-                <button type="button" onClick={() => setPanel({ kind: 'new', copyOf: null, quoteId: null })} className={adminPrimaryButtonClass}>
-                    <Plus size={16} aria-hidden="true" />
-                    New invoice
-                </button>
+                {canChange && (
+                    <button type="button" onClick={() => setPanel({ kind: 'new', copyOf: null, quoteId: null })} className={adminPrimaryButtonClass}>
+                        <Plus size={16} aria-hidden="true" />
+                        New invoice
+                    </button>
+                )}
             </div>
 
             <p role="status" className={savedMessage ? 'text-sm text-admin-success' : 'sr-only'}>
@@ -226,7 +237,13 @@ export const AdminInvoices = () => {
                     emptyText={emptyText(invoices.length, filter.value, term)}
                 >
                     {visible.map(({ invoice, status }) => (
-                        <InvoiceRow key={invoice.id} invoice={invoice} status={status} onOpen={setPanel} />
+                        <InvoiceRow
+                            key={invoice.id}
+                            invoice={invoice}
+                            status={status}
+                            canChange={canChange}
+                            onOpen={setPanel}
+                        />
                     ))}
                 </BillingTable>
             )}

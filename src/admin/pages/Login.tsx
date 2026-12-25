@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router'
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
 import { auth } from '../../firebase/config'
+import { otherAccounts, signOutAccount, switchAccount } from '../../lib/accounts'
 import { useAuthStatus } from '../useAuthStatus'
 import { Logo } from '../../components/Logo'
 import { Seo } from '../../components/Seo'
@@ -48,6 +49,8 @@ export function Login() {
 
     if (authStatus.status === 'authorized') return <Navigate to="/admin" replace />
 
+    const signedIn = otherAccounts()
+
     return (
         <>
             <Seo title="Admin Login — JayarathnaTech Solutions" description="Staff sign-in for JayarathnaTech Solutions." />
@@ -84,7 +87,7 @@ export function Login() {
                                 <p className="text-sm text-red-600">This account isn&rsquo;t on the staff list.</p>
                                 <button
                                     type="button"
-                                    onClick={() => signOut(auth)}
+                                    onClick={() => void signOutAccount()}
                                     className="text-sm font-medium text-blue-600 hover:text-blue-500"
                                 >
                                     Try a different account
@@ -92,6 +95,26 @@ export function Login() {
                             </div>
                         )}
                     </div>
+
+                    {signedIn.length > 0 && (
+                        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+                            <h2 className="text-xs text-slate-500">Signed in on this browser</h2>
+                            <ul className="mt-2 space-y-1">
+                                {signedIn.map((account) => (
+                                    <li key={account.slot}>
+                                        <button
+                                            type="button"
+                                            onClick={() => switchAccount(account.slot)}
+                                            className="w-full rounded-lg px-2 py-2 text-left hover:bg-slate-100"
+                                        >
+                                            <span className="block truncate text-sm font-medium">{account.name || account.email}</span>
+                                            <span className="block truncate text-xs text-slate-500">{account.email}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
 
                     <p className="mt-6 text-center text-xs text-slate-500">Access is invite-only</p>
                 </div>

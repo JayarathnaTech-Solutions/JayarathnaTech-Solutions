@@ -29,6 +29,7 @@ import { AdminAgreements } from './admin/pages/Agreements'
 import { AdminStaff } from './admin/pages/Staff'
 import { AdminCustomers } from './admin/pages/Customers'
 import { AdminSettings } from './admin/pages/Settings'
+import { AdminWork } from './admin/pages/Work'
 
 const ADMIN_HOSTNAME = new URL(ADMIN_URL).hostname
 const isAdminHost = typeof window !== 'undefined' && window.location.hostname === ADMIN_HOSTNAME
@@ -57,6 +58,7 @@ const adminRoutes = (
       <Route path="staff" element={<AdminStaff />} />
       <Route path="customers" element={<AdminCustomers />} />
       <Route path="settings" element={<AdminSettings />} />
+      <Route path="work" element={<AdminWork />} />
     </Route>
   </Route>
 )

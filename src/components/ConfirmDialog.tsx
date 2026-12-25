@@ -47,10 +47,10 @@ export function ConfirmDialog({
                         exit={{ opacity: 0, scale: 0.95 }}
                         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                     >
-                        <h2 id="confirm-dialog-title" className="text-lg font-semibold">
+                        <h2 id="confirm-dialog-title" className="text-lg font-semibold break-words">
                             {title}
                         </h2>
-                        <p className="mt-2 text-sm text-slate-500">{message}</p>
+                        <p className="mt-2 text-sm break-words text-slate-500">{message}</p>
                         <div className="mt-6 flex justify-end gap-3">
                             <button
                                 ref={cancelButtonRef}

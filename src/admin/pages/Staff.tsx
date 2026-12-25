@@ -3,6 +3,8 @@ import { collection, deleteDoc, doc, getDoc, orderBy, query, serverTimestamp, se
 import { db } from '../../firebase/config'
 import { staffMemberFromDoc, staffPersonalInfoFromDoc } from '../../lib/firestore'
 import { useFirestoreCollection } from '../../lib/useFirestoreCollection'
+import { useWork } from '../../lib/useWork'
+import { openWorkCounts } from '../../lib/workFlow'
 import { formatDate } from '../../lib/format'
 import { ACCOUNT_ROLES } from '../adminNav'
 import { useAuth } from '../AuthContext'
@@ -103,6 +105,7 @@ function InviteForm({
                         Select role
                     </option>
                     {isAdmin && <option value="admin">Admin</option>}
+                    {isAdmin && <option value="ceo">CEO</option>}
                     {isAdmin && <option value="finance">Finance</option>}
                     <option value="editor">Editor</option>
                     <option value="developer">Developer</option>
@@ -260,16 +263,20 @@ function PersonalInfoForm({ member, updatedBy, onSaved }: { member: StaffMember;
 export function AdminStaff() {
     const { staff: currentStaff } = useAuth()
     const { staff, reload } = useStaff()
+    const work = useWork()
+    const openWork = work.items && openWorkCounts(work.items)
+    // The CEO sees who works here and how busy they are, and changes nothing.
+    const canManage = currentStaff.role === 'admin' || currentStaff.role === 'hr'
     const [panelOpen, setPanelOpen] = useState(false)
     const [editing, setEditing] = useState<StaffMember | null>(null)
     const [removing, setRemoving] = useState<StaffMember | null>(null)
     const [personalMember, setPersonalMember] = useState<StaffMember | null>(null)
 
-    if (currentStaff.role !== 'admin' && currentStaff.role !== 'hr') {
+    if (!canManage && currentStaff.role !== 'ceo') {
         return (
             <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
                 <h1 className="text-lg font-semibold">Restricted</h1>
-                <p className="mt-2 text-sm text-slate-500">Staff management is restricted to Admin and HR accounts.</p>
+                <p className="mt-2 text-sm text-slate-500">Staff management is restricted to Admin, CEO and HR accounts.</p>
             </div>
         )
     }
@@ -301,16 +308,24 @@ export function AdminStaff() {
         <div>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold">Staff</h1>
-                <button
-                    type="button"
-                    onClick={openInvite}
-                    className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-                >
-                    Invite Staff
-                </button>
+                {canManage && (
+                    <button
+                        type="button"
+                        onClick={openInvite}
+                        className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500"
+                    >
+                        Invite Staff
+                    </button>
+                )}
             </div>
 
-            <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            {work.error && (
+                <p role="alert" className="mt-4 text-sm text-red-600">
+                    Couldn’t load open work. Refresh the page to try again.
+                </p>
+            )}
+
+            <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 {staff === null ? (
                     <div className="divide-y divide-slate-200">
                         {[0, 1, 2, 3].map((i) => (
@@ -332,14 +347,16 @@ export function AdminStaff() {
                                 <th className="px-6 py-3 font-medium">Email</th>
                                 <th className="px-6 py-3 font-medium">Role</th>
                                 <th className="px-6 py-3 font-medium">Invited Date</th>
-                                <th className="px-6 py-3 font-medium text-right">Actions</th>
+                                <th className="px-6 py-3 font-medium">Open work</th>
+                                {canManage && <th className="px-6 py-3 font-medium text-right">Actions</th>}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
                             {staff.map((member) => {
                                 // HR has full parity with admin except it can never touch an
-                                // admin or finance account — matches the firestore.rules boundary exactly.
-                                const blockedForHr = currentStaff.role === 'hr' && ACCOUNT_ROLES.includes(member.role)
+                                // admin, finance or ceo account — matches the firestore.rules boundary exactly.
+                                const blockedForHr =
+                                    currentStaff.role === 'hr' && (ACCOUNT_ROLES.includes(member.role) || member.role === 'ceo')
                                 // Neither admin nor hr can change their own role — a self-demotion
                                 // could lock the account out with no one else around to undo it.
                                 const isSelf = member.id === currentStaff.id
@@ -356,37 +373,42 @@ export function AdminStaff() {
                                         <StatusBadge status={member.role} />
                                     </td>
                                     <td className="px-6 py-3 text-slate-500">{formatDate(member.createdAt)}</td>
-                                    <td className="px-6 py-3">
-                                        <div className="flex justify-end gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => setPersonalMember(member)}
-                                                disabled={blockedForHr}
-                                                aria-label={`Personal info for ${member.email}`}
-                                                className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-900 disabled:opacity-30"
-                                            >
-                                                <IdCardIcon />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => openEdit(member)}
-                                                disabled={blockedForHr || isSelf}
-                                                aria-label={`Edit ${member.email}`}
-                                                className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-900 disabled:opacity-30"
-                                            >
-                                                <EditIcon />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setRemoving(member)}
-                                                disabled={isSelf || blockedForHr}
-                                                aria-label={`Remove ${member.email}`}
-                                                className="rounded-lg p-2 text-slate-500 hover:bg-red-500/10 hover:text-red-600 disabled:opacity-30"
-                                            >
-                                                <DeleteIcon />
-                                            </button>
-                                        </div>
+                                    <td className="px-6 py-3 tabular-nums text-slate-500">
+                                        {openWork ? (openWork[member.email] ?? 0) : '—'}
                                     </td>
+                                    {canManage && (
+                                        <td className="px-6 py-3">
+                                            <div className="flex justify-end gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPersonalMember(member)}
+                                                    disabled={blockedForHr}
+                                                    aria-label={`Personal info for ${member.email}`}
+                                                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-900 disabled:opacity-30"
+                                                >
+                                                    <IdCardIcon />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEdit(member)}
+                                                    disabled={blockedForHr || isSelf}
+                                                    aria-label={`Edit ${member.email}`}
+                                                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-900 disabled:opacity-30"
+                                                >
+                                                    <EditIcon />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setRemoving(member)}
+                                                    disabled={isSelf || blockedForHr}
+                                                    aria-label={`Remove ${member.email}`}
+                                                    className="rounded-lg p-2 text-slate-500 hover:bg-red-500/10 hover:text-red-600 disabled:opacity-30"
+                                                >
+                                                    <DeleteIcon />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    )}
                                 </tr>
                                 )
                             })}

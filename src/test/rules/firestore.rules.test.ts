@@ -293,10 +293,11 @@ describe('staffRecords', () => {
         await assertFails(getDoc(doc(publicDb(), 'staffRecords', EDITOR_EMAIL)))
     })
 
-    it('lets admin and hr list staff records, denies everyone else', async () => {
+    // A list would hand hr the admin's record too: it can't leave some out.
+    it('lets only admins list staff records', async () => {
         await seedStaffRecord()
         await assertSucceeds(getDocs(collection(adminDb(), 'staffRecords')))
-        await assertSucceeds(getDocs(collection(hrDb(), 'staffRecords')))
+        await assertFails(getDocs(collection(hrDb(), 'staffRecords')))
         await assertFails(getDocs(collection(editorDb(), 'staffRecords')))
     })
 

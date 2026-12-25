@@ -335,3 +335,40 @@ describe('AdminQuotes', () => {
         expect(screen.queryByRole('link', { name: /convert/i })).not.toBeInTheDocument()
     })
 })
+
+describe('AdminQuotes for the CEO', () => {
+    beforeEach(() => {
+        signInAs('ceo')
+        mockedGetDoc.mockResolvedValue(bankDetailsSnapshot(null))
+    })
+
+    it('offers no new quote and no conversion', async () => {
+        listQuotes(storedQuote())
+
+        renderQuotes()
+
+        expect(await screen.findByText('FinCorp')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'New Quote' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: /convert/i })).not.toBeInTheDocument()
+    })
+
+    it('still links to the invoice of a converted quote', async () => {
+        listQuotes(storedQuote({ invoiceNumber: 'INV-000009' }))
+
+        renderQuotes()
+
+        expect(await screen.findByRole('link', { name: 'Open INV-000009' })).toBeInTheDocument()
+    })
+
+    it('opens a quote to read, with only the PDF to take', async () => {
+        listQuotes(storedQuote({ customerRequirements: 'A booking app' }))
+        const user = userEvent.setup()
+        renderQuotes()
+
+        await openStoredQuote(user)
+
+        expect(screen.getByLabelText('Client Name')).toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Export PDF' })).toBeEnabled()
+        expect(screen.queryByRole('button', { name: /save|beautify|line item/i })).not.toBeInTheDocument()
+    })
+})

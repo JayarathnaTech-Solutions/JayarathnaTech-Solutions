@@ -1,4 +1,4 @@
-import type { BankDetails, Customer, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, Project, Quote, StaffMember } from '../../types'
+import type { BankDetails, Customer, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, IWorkItem, Project, Quote, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -122,5 +122,27 @@ export const buildQuote = (overrides: Partial<Quote> = {}): Quote => ({
     splitPayment: true,
     includeBankDetails: true,
     createdAt: '2026-12-10T06:00:00.000Z',
+    ...overrides,
+})
+
+export const buildWorkItem = (overrides: Partial<IWorkItem> = {}): IWorkItem => ({
+    id: 'work1',
+    kind: 'task',
+    title: 'Test task',
+    project: '',
+    details: '',
+    link: '',
+    severity: '',
+    version: '',
+    rollback: '',
+    assignee: '',
+    assigneeName: '',
+    status: 'todo',
+    note: '',
+    decidedBy: '',
+    releasedOn: '',
+    createdBy: 'admin@example.com',
+    createdByName: 'Admin',
+    createdAt: '2026-12-20T06:00:00.000Z',
     ...overrides,
 })

@@ -9,6 +9,7 @@ import { useBilling } from '../../lib/useBilling'
 import { useExpenses } from '../../lib/useExpenses'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SlidePanel } from '../../components/SlidePanel'
+import { canChangeAccounts } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { BillingError, BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
 import { ExpenseForm } from '../components/billing/ExpenseForm'
@@ -21,8 +22,9 @@ const columns = [
     { label: 'Project' },
     { label: 'Category' },
     { label: 'Amount', align: 'right' },
-    { label: 'Actions', align: 'right' },
 ] as const
+
+const actionsColumn = { label: 'Actions', align: 'right' } as const
 
 const startOfMonth = () => {
     const now = new Date()
@@ -38,7 +40,7 @@ const MoneyFigure = ({ label, amount, currency }: IMoneyFigureProps) => (
     </div>
 )
 
-const ExpenseRow = ({ expense, onEdit, onDelete }: IExpenseRowProps) => (
+const ExpenseRow = ({ expense, canChange, onEdit, onDelete }: IExpenseRowProps) => (
     <BillingRow>
         <td className={`${cellClass} whitespace-nowrap`}>{formatDay(expense.spentOn)}</td>
         <td className={`${cellClass} max-w-64 truncate font-medium text-white`}>{expense.title}</td>
@@ -47,31 +49,34 @@ const ExpenseRow = ({ expense, onEdit, onDelete }: IExpenseRowProps) => (
         <td className={`${cellClass} text-right font-medium whitespace-nowrap text-white tabular-nums`}>
             {formatMoney(expense.amount, expense.currency)}
         </td>
-        <td className={`${cellClass} text-right whitespace-nowrap`}>
-            <button
-                type="button"
-                aria-label={`Edit ${expense.title}`}
-                title="Edit"
-                onClick={onEdit}
-                className={adminIconButtonClass}
-            >
-                <Pencil size={16} aria-hidden="true" />
-            </button>
-            <button
-                type="button"
-                aria-label={`Delete ${expense.title}`}
-                title="Delete"
-                onClick={onDelete}
-                className={adminIconButtonClass}
-            >
-                <Trash2 size={16} aria-hidden="true" />
-            </button>
-        </td>
+        {canChange && (
+            <td className={`${cellClass} text-right whitespace-nowrap`}>
+                <button
+                    type="button"
+                    aria-label={`Edit ${expense.title}`}
+                    title="Edit"
+                    onClick={onEdit}
+                    className={adminIconButtonClass}
+                >
+                    <Pencil size={16} aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    aria-label={`Delete ${expense.title}`}
+                    title="Delete"
+                    onClick={onDelete}
+                    className={adminIconButtonClass}
+                >
+                    <Trash2 size={16} aria-hidden="true" />
+                </button>
+            </td>
+        )}
     </BillingRow>
 )
 
 export const AdminExpenses = () => {
     const { staff } = useAuth()
+    const canChange = canChangeAccounts(staff.role)
     const { billing, error: billingError } = useBilling()
     const { expenses, error: expensesError, reload } = useExpenses()
     const [from, setFrom] = useState(startOfMonth)
@@ -117,10 +122,12 @@ export const AdminExpenses = () => {
                     <h1 className="text-2xl font-semibold text-white">Expenses</h1>
                     <p className="mt-1 text-sm text-admin-body">What the company spends, on projects and on its own running costs.</p>
                 </div>
-                <button type="button" onClick={() => setPanel({ expense: null })} className={adminPrimaryButtonClass}>
-                    <Plus size={16} aria-hidden="true" />
-                    New expense
-                </button>
+                {canChange && (
+                    <button type="button" onClick={() => setPanel({ expense: null })} className={adminPrimaryButtonClass}>
+                        <Plus size={16} aria-hidden="true" />
+                        New expense
+                    </button>
+                )}
             </div>
 
             <div className="grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -165,7 +172,7 @@ export const AdminExpenses = () => {
                     </div>
                     <BillingTable
                         label="Expenses"
-                        columns={[...columns]}
+                        columns={canChange ? [...columns, actionsColumn] : [...columns]}
                         isEmpty={report.expenses.length === 0}
                         emptyText={from > to ? 'The From date is after the To date.' : 'No expenses in this period.'}
                     >
@@ -173,6 +180,7 @@ export const AdminExpenses = () => {
                             <ExpenseRow
                                 key={expense.id}
                                 expense={expense}
+                                canChange={canChange}
                                 onEdit={() => setPanel({ expense })}
                                 onDelete={() => setDeleting(expense)}
                             />

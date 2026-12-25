@@ -8,6 +8,8 @@ import { formatDate } from '../../lib/format'
 import { adminIconButtonClass, adminPrimaryButtonClass } from '../../lib/ui'
 import { useFirestoreCollection } from '../../lib/useFirestoreCollection'
 import { SlidePanel } from '../../components/SlidePanel'
+import { canChangeAccounts } from '../adminNav'
+import { useAuth } from '../AuthContext'
 import { BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
 import { ContactFields } from '../components/billing/ContactFields'
 import { FormFooter } from '../components/billing/FormParts'
@@ -26,8 +28,9 @@ const columns = [
     { label: 'Phone' },
     { label: 'Email' },
     { label: 'Added' },
-    { label: 'Actions', align: 'right' },
 ] as const
+
+const actionsColumn = { label: 'Actions', align: 'right' } as const
 
 const emptyContact: IBillingContact = { name: '', company: '', phone: '', email: '', address: '' }
 
@@ -59,6 +62,8 @@ const CustomerForm = ({ customer, onSaved, onCancel }: CustomerFormProps) => {
 }
 
 export const AdminCustomers = () => {
+    const { staff } = useAuth()
+    const canChange = canChangeAccounts(staff.role)
     const { data: customers, reload } = useFirestoreCollection(
         () => query(collection(db, 'customers'), orderBy('createdAt', 'desc')),
         customerFromDoc,
@@ -77,10 +82,12 @@ export const AdminCustomers = () => {
                     <h1 className="text-2xl font-semibold text-white">Customers</h1>
                     <p className="mt-1 text-sm text-admin-body">Contact details to fill invoices in from.</p>
                 </div>
-                <button type="button" onClick={() => setPanel({ customer: null })} className={adminPrimaryButtonClass}>
-                    <Plus size={16} aria-hidden="true" />
-                    New customer
-                </button>
+                {canChange && (
+                    <button type="button" onClick={() => setPanel({ customer: null })} className={adminPrimaryButtonClass}>
+                        <Plus size={16} aria-hidden="true" />
+                        New customer
+                    </button>
+                )}
             </div>
 
             {customers === null ? (
@@ -88,7 +95,7 @@ export const AdminCustomers = () => {
             ) : (
                 <BillingTable
                     label="Customers"
-                    columns={[...columns]}
+                    columns={canChange ? [...columns, actionsColumn] : [...columns]}
                     isEmpty={customers.length === 0}
                     emptyText="No customers yet."
                 >
@@ -99,17 +106,19 @@ export const AdminCustomers = () => {
                             <td className={`${cellClass} whitespace-nowrap`}>{customer.phone || '—'}</td>
                             <td className={cellClass}>{customer.email || '—'}</td>
                             <td className={`${cellClass} whitespace-nowrap`}>{formatDate(customer.createdAt)}</td>
-                            <td className={`${cellClass} text-right`}>
-                                <button
-                                    type="button"
-                                    aria-label={`Edit ${customer.name}`}
-                                    title="Edit"
-                                    onClick={() => setPanel({ customer })}
-                                    className={adminIconButtonClass}
-                                >
-                                    <Pencil size={16} aria-hidden="true" />
-                                </button>
-                            </td>
+                            {canChange && (
+                                <td className={`${cellClass} text-right`}>
+                                    <button
+                                        type="button"
+                                        aria-label={`Edit ${customer.name}`}
+                                        title="Edit"
+                                        onClick={() => setPanel({ customer })}
+                                        className={adminIconButtonClass}
+                                    >
+                                        <Pencil size={16} aria-hidden="true" />
+                                    </button>
+                                </td>
+                            )}
                         </BillingRow>
                     ))}
                 </BillingTable>

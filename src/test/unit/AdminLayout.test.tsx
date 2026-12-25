@@ -2,10 +2,10 @@ import { describe, expect, it, jest } from '@jest/globals'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { User } from 'firebase/auth'
-import { signOut } from 'firebase/auth'
 import { Route, Routes } from 'react-router'
 import { AdminLayout } from '../../admin/AdminLayout'
 import { useAuth } from '../../admin/AuthContext'
+import { signOutAccount } from '../../lib/accounts'
 import { buildStaffMember } from '../support/factories'
 import { renderAtRoute } from '../support/render'
 import type { StaffRole } from '../../types'
@@ -15,9 +15,11 @@ jest.mock('../../admin/AuthContext', () => ({
     useAuth: jest.fn(),
 }))
 
-jest.mock('firebase/auth', () => ({
-    ...jest.requireActual<typeof import('firebase/auth')>('firebase/auth'),
-    signOut: jest.fn(),
+jest.mock('../../lib/accounts', () => ({
+    otherAccounts: jest.fn(() => []),
+    switchAccount: jest.fn(),
+    addAccount: jest.fn(),
+    signOutAccount: jest.fn(),
 }))
 
 const renderLayout = (role: StaffRole, route: string) => {
@@ -32,6 +34,7 @@ const renderLayout = (role: StaffRole, route: string) => {
                 <Route index element={<p>Dashboard page</p>} />
                 <Route path="quotes" element={<p>Quotes page</p>} />
                 <Route path="staff" element={<p>Staff page</p>} />
+                <Route path="work" element={<p>Work page</p>} />
                 <Route path="*" element={<p>Some other page</p>} />
             </Route>
         </Routes>,
@@ -54,6 +57,7 @@ describe('AdminLayout', () => {
             'Projects',
             'Companies',
             'Testimonials',
+            'Work',
             'Quotes',
             'Invoices',
             'Receipts',
@@ -69,6 +73,10 @@ describe('AdminLayout', () => {
 
     it.each([
         ['hr', '/admin/staff', ['Staff']],
+        ['ceo', '/admin/work', ['Work', 'Quotes', 'Invoices', 'Receipts', 'Expenses', 'Reports', 'Customers', 'Staff']],
+        ['developer', '/admin/work', ['Work']],
+        ['qa', '/admin/work', ['Work']],
+        ['uiux', '/admin/work', ['Work']],
         ['finance', '/admin/quotes', ['Quotes', 'Invoices', 'Receipts', 'Expenses', 'Reports', 'Customers']],
         [
             'editor',
@@ -93,13 +101,23 @@ describe('AdminLayout', () => {
         ['finance', '/admin/staff', 'Quotes page'],
         ['editor', '/admin/invoices', 'Dashboard page'],
         ['editor', '/admin/expenses', 'Dashboard page'],
+        ['editor', '/admin/work', 'Dashboard page'],
+        ['ceo', '/admin', 'Work page'],
+        ['ceo', '/admin/settings', 'Work page'],
+        // The router ignores case and a closing slash, so the guard has to as well.
+        ['ceo', '/admin/Settings', 'Work page'],
+        ['ceo', '/admin/', 'Work page'],
+        ['ceo', '/admin/settings/', 'Work page'],
+        ['developer', '/admin', 'Work page'],
+        ['qa', '/admin/staff', 'Work page'],
+        ['uiux', '/admin', 'Work page'],
     ] as const)('sends %s from %s to a page they can open', (role, route, expected) => {
         renderLayout(role, route)
 
         expect(screen.getByText(expected)).toBeInTheDocument()
     })
 
-    it.each(['developer', 'qa', 'intern', 'uiux'] as const)('tells %s staff there is nothing for them here', (role) => {
+    it.each(['intern'] as const)('tells %s staff there is nothing for them here', (role) => {
         renderLayout(role, '/admin')
 
         expect(screen.getByRole('heading', { name: 'Nothing here for your role yet' })).toBeInTheDocument()
@@ -167,7 +185,7 @@ describe('AdminLayout', () => {
         await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
         expect(screen.getByRole('dialog', { name: 'Sign out?' })).toBeInTheDocument()
-        expect(signOut).not.toHaveBeenCalled()
+        expect(signOutAccount).not.toHaveBeenCalled()
     })
 
     // The sticky sidebar is its own stacking layer: a dialog inside it is

@@ -234,3 +234,16 @@ describe('AdminExpenses', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t delete the expense.')
     })
 })
+
+describe('AdminExpenses for the CEO', () => {
+    it('lists expenses with nothing to add, edit or delete', async () => {
+        jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role: 'ceo' }) })
+        jest.mocked(loadBilling).mockResolvedValue({ invoices: [], receipts: [] })
+        storeExpenses()
+
+        renderExpenses()
+
+        expect(await screen.findByRole('row', { name: /Domain renewal/ })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /new expense|^edit|^delete/i })).not.toBeInTheDocument()
+    })
+})

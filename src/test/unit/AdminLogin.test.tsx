@@ -5,9 +5,11 @@ import { FirebaseError } from 'firebase/app'
 import { signInWithEmailAndPassword } from 'firebase/auth'
 import { Login } from '../../admin/pages/Login'
 import { useAuthStatus } from '../../admin/useAuthStatus'
+import { signOutAccount } from '../../lib/accounts'
 import { renderAtRoute } from '../support/render'
 
 jest.mock('../../admin/useAuthStatus')
+jest.mock('../../lib/accounts', () => ({ otherAccounts: jest.fn(() => []), switchAccount: jest.fn(), signOutAccount: jest.fn() }))
 
 jest.mock('firebase/auth', () => ({
     ...jest.requireActual<typeof import('firebase/auth')>('firebase/auth'),
@@ -80,6 +82,16 @@ describe('Login', () => {
         await user.dblClick(submit())
 
         expect(signInWithEmailAndPassword).toHaveBeenCalledTimes(1)
+    })
+
+    it('signs out just this account to try another', async () => {
+        const user = userEvent.setup()
+        jest.mocked(useAuthStatus).mockReturnValue({ status: 'not-staff' })
+        renderAtRoute(<Login />, '/admin/login')
+
+        await user.click(screen.getByRole('button', { name: 'Try a different account' }))
+
+        expect(signOutAccount).toHaveBeenCalledTimes(1)
     })
 
     it('says when the account is not on the staff list', () => {

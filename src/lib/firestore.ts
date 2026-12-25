@@ -16,6 +16,7 @@ import type {
     IInvoice,
     IReceipt,
     IVoidable,
+    IWorkItem,
     Project,
     Quote,
     QuoteCurrency,
@@ -154,6 +155,30 @@ export const expenseFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IExpen
         amount: data.amount,
         currency: data.currency,
         spentOn: data.spentOn,
+        createdAt: toIsoString(data.createdAt),
+    }
+}
+
+export const workItemFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IWorkItem => {
+    const data = doc.data()
+    return {
+        id: doc.id,
+        kind: data.kind,
+        title: data.title,
+        project: data.project,
+        details: data.details,
+        link: data.link,
+        severity: data.severity,
+        version: data.version,
+        rollback: data.rollback,
+        assignee: data.assignee,
+        assigneeName: data.assigneeName,
+        status: data.status,
+        note: data.note,
+        decidedBy: data.decidedBy,
+        releasedOn: data.releasedOn,
+        createdBy: data.createdBy,
+        createdByName: data.createdByName,
         createdAt: toIsoString(data.createdAt),
     }
 }

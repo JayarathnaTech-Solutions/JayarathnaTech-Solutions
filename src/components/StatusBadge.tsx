@@ -6,6 +6,7 @@ const statusStyles: Record<string, string> = {
     pending: 'bg-amber-500/10 text-amber-600',
     approved: 'bg-emerald-500/10 text-emerald-600',
     admin: 'bg-blue-500/10 text-blue-600',
+    ceo: 'bg-amber-500/10 text-amber-600',
     finance: 'bg-emerald-500/10 text-emerald-600',
     editor: 'bg-slate-200 text-slate-700',
     developer: 'bg-violet-500/10 text-violet-600',
@@ -15,6 +16,9 @@ const statusStyles: Record<string, string> = {
     uiux: 'bg-fuchsia-500/10 text-fuchsia-600',
 }
 
+// Shown as written here, not just capitalised.
+const statusLabels: Record<string, string> = { ceo: 'CEO', hr: 'HR', qa: 'QA', uiux: 'UI/UX' }
+
 export function StatusBadge({ status }: { status: string }) {
     return (
         <span
@@ -22,7 +26,7 @@ export function StatusBadge({ status }: { status: string }) {
                 statusStyles[status] ?? 'bg-slate-200 text-slate-700'
             }`}
         >
-            {status}
+            {statusLabels[status] ?? status}
         </span>
     )
 }

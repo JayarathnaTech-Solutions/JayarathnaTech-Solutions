@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Navigate } from 'react-router'
-import { signOut } from 'firebase/auth'
-import { auth } from '../firebase/config'
+import { rememberAccount, signOutAccount } from '../lib/accounts'
 import { useAuthStatus } from './useAuthStatus'
 import { AuthContext } from './AuthContext'
 
@@ -27,7 +26,7 @@ function NotStaff() {
             </p>
             <button
                 type="button"
-                onClick={() => signOut(auth)}
+                onClick={() => void signOutAccount()}
                 className="mt-4 text-sm font-medium text-blue-600 hover:text-blue-500"
             >
                 Sign in with a different account
@@ -38,6 +37,11 @@ function NotStaff() {
 
 export function RequireAuth({ children }: { children: ReactNode }) {
     const authStatus = useAuthStatus()
+
+    useEffect(() => {
+        // Only the account switcher depends on this, so a failure must not block the panel.
+        if (authStatus.status === 'authorized') void rememberAccount(authStatus.staff).catch(() => {})
+    }, [authStatus])
 
     if (authStatus.status === 'checking') return <CheckingScreen />
     if (authStatus.status === 'signed-out') return <Navigate to="/admin/login" replace />

@@ -18,7 +18,7 @@ import {
     formatCurrency,
     lineItemTotal,
 } from '../../lib/quote'
-import { ACCOUNT_ROLES } from '../adminNav'
+import { canChangeAccounts, canChangeQuotes } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { SlidePanel } from '../../components/SlidePanel'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -50,10 +50,12 @@ function useQuotes(filter: QuoteStatus | 'all') {
 function LineItemsEditor({
     items,
     currency,
+    readOnly,
     onChange,
 }: {
     items: QuoteLineItem[]
     currency: QuoteCurrency
+    readOnly: boolean
     onChange: (items: QuoteLineItem[]) => void
 }) {
     function updateItem(index: number, patch: Partial<QuoteLineItem>) {
@@ -101,22 +103,26 @@ function LineItemsEditor({
                         <span className="pt-2.5 text-right text-sm text-slate-500">
                             {formatCurrency(lineItemTotal(item), currency)}
                         </span>
-                        <button
-                            type="button"
-                            onClick={() => removeItem(index)}
-                            aria-label="Remove line item"
-                            className="mt-2 justify-self-end text-slate-500 hover:text-red-600"
-                        >
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />
-                            </svg>
-                        </button>
+                        {!readOnly && (
+                            <button
+                                type="button"
+                                onClick={() => removeItem(index)}
+                                aria-label="Remove line item"
+                                className="mt-2 justify-self-end text-slate-500 hover:text-red-600"
+                            >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />
+                                </svg>
+                            </button>
+                        )}
                     </div>
                 ))}
             </div>
-            <button type="button" onClick={addItem} className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-500">
-                + Add Line Item
-            </button>
+            {!readOnly && (
+                <button type="button" onClick={addItem} className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-500">
+                    + Add Line Item
+                </button>
+            )}
         </div>
     )
 }
@@ -127,7 +133,17 @@ const bankDetailsHint = (bankDetails: BankDetails | null | undefined) => {
     return 'Prints the account currently saved in Settings.'
 }
 
-function QuoteForm({ quote, onSaved, onClose }: { quote: Quote | null; onSaved: () => void; onClose: () => void }) {
+function QuoteForm({
+    quote,
+    readOnly,
+    onSaved,
+    onClose,
+}: {
+    quote: Quote | null
+    readOnly: boolean
+    onSaved: () => void
+    onClose: () => void
+}) {
     const [clientName, setClientName] = useState(quote?.clientName ?? '')
     const [clientEmail, setClientEmail] = useState(quote?.clientEmail ?? '')
     const [status, setStatus] = useState<QuoteStatus>(quote?.status ?? 'draft')
@@ -232,230 +248,234 @@ function QuoteForm({ quote, onSaved, onClose }: { quote: Quote | null; onSaved: 
 
     return (
         <div className="space-y-6">
-            <div className="space-y-4">
-                <h3 className="text-sm font-semibold text-slate-600">Client Information</h3>
-                <div>
-                    <label htmlFor="clientName" className="mb-1.5 block text-sm font-medium text-slate-600">
-                        Client Name
-                    </label>
-                    <input
-                        id="clientName"
-                        value={clientName}
-                        onChange={(event) => setClientName(event.target.value)}
-                        placeholder="FinCorp (Pvt) Ltd"
-                        className={inputClass}
-                    />
-                </div>
-                <div>
-                    <label htmlFor="clientEmail" className="mb-1.5 block text-sm font-medium text-slate-600">
-                        Email
-                    </label>
-                    <input
-                        id="clientEmail"
-                        type="email"
-                        value={clientEmail}
-                        onChange={(event) => setClientEmail(event.target.value)}
-                        placeholder="finance@fincorp.com"
-                        className={inputClass}
-                    />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
+            <fieldset disabled={readOnly} className="min-w-0 space-y-6">
+                <div className="space-y-4">
+                    <h3 className="text-sm font-semibold text-slate-600">Client Information</h3>
                     <div>
-                        <label htmlFor="status" className="mb-1.5 block text-sm font-medium text-slate-600">
-                            Status
-                        </label>
-                        <select
-                            id="status"
-                            value={status}
-                            onChange={(event) => setStatus(event.target.value as QuoteStatus)}
-                            className={inputClass}
-                        >
-                            <option value="draft">Draft</option>
-                            <option value="sent">Sent</option>
-                            <option value="accepted">Accepted</option>
-                            <option value="rejected">Rejected</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label htmlFor="currency" className="mb-1.5 block text-sm font-medium text-slate-600">
-                            Currency
-                        </label>
-                        <select
-                            id="currency"
-                            value={currency}
-                            onChange={(event) => setCurrency(event.target.value as QuoteCurrency)}
-                            className={inputClass}
-                        >
-                            <option value="USD">USD</option>
-                            <option value="LKR">LKR</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="customerRequirements" className="text-sm font-medium text-slate-600">
-                        Customer Requirements
-                    </label>
-                    <button
-                        type="button"
-                        onClick={handleBeautify}
-                        disabled={beautifying || !customerRequirements.trim()}
-                        className="text-sm font-medium text-blue-600 hover:text-blue-500 disabled:cursor-not-allowed disabled:text-slate-400"
-                    >
-                        {beautifying ? 'Beautifying…' : 'Beautify with AI'}
-                    </button>
-                </div>
-                <textarea
-                    id="customerRequirements"
-                    rows={5}
-                    value={customerRequirements}
-                    onChange={(event) => setCustomerRequirements(event.target.value)}
-                    placeholder="Paste the raw notes you collected from the customer, then click Beautify with AI to turn them into a clean summary."
-                    className={inputClass}
-                />
-                {beautifyError && <p className="mt-1.5 text-sm text-red-600">{beautifyError}</p>}
-            </div>
-
-            <LineItemsEditor items={lineItems} currency={currency} onChange={setLineItems} />
-
-            <div>
-                <p className="mb-1.5 text-sm font-medium text-slate-600">
-                    Internal Margin{' '}
-                    <span className="font-normal text-slate-500">(rolled into the total, never shown to the client)</span>
-                </p>
-                <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label htmlFor="bufferPercent" className="mb-1.5 block text-xs text-slate-500">
-                            Buffer / Contingency %
+                        <label htmlFor="clientName" className="mb-1.5 block text-sm font-medium text-slate-600">
+                            Client Name
                         </label>
                         <input
-                            id="bufferPercent"
-                            type="number"
-                            min={0}
-                            step="0.5"
-                            value={bufferPercent}
-                            onChange={(event) => setBufferPercent(Number(event.target.value))}
+                            id="clientName"
+                            value={clientName}
+                            onChange={(event) => setClientName(event.target.value)}
+                            placeholder="FinCorp (Pvt) Ltd"
                             className={inputClass}
                         />
                     </div>
                     <div>
-                        <label htmlFor="profitPercent" className="mb-1.5 block text-xs text-slate-500">
-                            Profit Margin %
+                        <label htmlFor="clientEmail" className="mb-1.5 block text-sm font-medium text-slate-600">
+                            Email
                         </label>
                         <input
-                            id="profitPercent"
-                            type="number"
-                            min={0}
-                            step="0.5"
-                            value={profitPercent}
-                            onChange={(event) => setProfitPercent(Number(event.target.value))}
+                            id="clientEmail"
+                            type="email"
+                            value={clientEmail}
+                            onChange={(event) => setClientEmail(event.target.value)}
+                            placeholder="finance@fincorp.com"
                             className={inputClass}
                         />
                     </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label htmlFor="status" className="mb-1.5 block text-sm font-medium text-slate-600">
+                                Status
+                            </label>
+                            <select
+                                id="status"
+                                value={status}
+                                onChange={(event) => setStatus(event.target.value as QuoteStatus)}
+                                className={inputClass}
+                            >
+                                <option value="draft">Draft</option>
+                                <option value="sent">Sent</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label htmlFor="currency" className="mb-1.5 block text-sm font-medium text-slate-600">
+                                Currency
+                            </label>
+                            <select
+                                id="currency"
+                                value={currency}
+                                onChange={(event) => setCurrency(event.target.value as QuoteCurrency)}
+                                className={inputClass}
+                            >
+                                <option value="USD">USD</option>
+                                <option value="LKR">LKR</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
-            </div>
 
-            {/* The whole card is the label so the switch has a large tap target;
-                aria-labelledby keeps its accessible name to the short title. */}
-            <label
-                htmlFor="splitPayment"
-                className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-4 transition-colors hover:border-slate-300"
-            >
-                <span>
-                    <span id="splitPaymentLabel" className="block text-sm font-medium text-slate-600">
-                        Split payment 50/50
-                    </span>
-                    <span id="splitPaymentHint" className="mt-0.5 block text-xs text-slate-500">
-                        {splitPayment
-                            ? 'Deposit due at project start, balance on completion.'
-                            : 'The client pays the grand total in a single payment.'}
-                    </span>
-                </span>
-                <span className="relative mt-0.5 inline-flex shrink-0">
-                    <input
-                        id="splitPayment"
-                        type="checkbox"
-                        role="switch"
-                        checked={splitPayment}
-                        onChange={(event) => setSplitPayment(event.target.checked)}
-                        aria-labelledby="splitPaymentLabel"
-                        aria-describedby="splitPaymentHint"
-                        className="peer sr-only"
+                <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                        <label htmlFor="customerRequirements" className="text-sm font-medium text-slate-600">
+                            Customer Requirements
+                        </label>
+                        {!readOnly && (
+                            <button
+                                type="button"
+                                onClick={handleBeautify}
+                                disabled={beautifying || !customerRequirements.trim()}
+                                className="text-sm font-medium text-blue-600 hover:text-blue-500 disabled:cursor-not-allowed disabled:text-slate-400"
+                            >
+                                {beautifying ? 'Beautifying…' : 'Beautify with AI'}
+                            </button>
+                        )}
+                    </div>
+                    <textarea
+                        id="customerRequirements"
+                        rows={5}
+                        value={customerRequirements}
+                        onChange={(event) => setCustomerRequirements(event.target.value)}
+                        placeholder="Paste the raw notes you collected from the customer, then click Beautify with AI to turn them into a clean summary."
+                        className={inputClass}
                     />
-                    <span
-                        aria-hidden="true"
-                        className="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2"
-                    />
-                    <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"
-                    />
-                </span>
-            </label>
+                    {beautifyError && <p className="mt-1.5 text-sm text-red-600">{beautifyError}</p>}
+                </div>
 
-            <div className="rounded-lg border border-slate-200 p-4">
-                <label htmlFor="includeBankDetails" className="flex cursor-pointer items-start gap-3">
-                    <input
-                        id="includeBankDetails"
-                        type="checkbox"
-                        checked={bankDetailsOnPdf !== null}
-                        disabled={!bankDetails}
-                        onChange={(event) => setIncludeBankDetails(event.target.checked)}
-                        aria-labelledby="includeBankDetailsLabel"
-                        aria-describedby="includeBankDetailsHint"
-                        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed"
-                    />
+                <LineItemsEditor items={lineItems} currency={currency} readOnly={readOnly} onChange={setLineItems} />
+
+                <div>
+                    <p className="mb-1.5 text-sm font-medium text-slate-600">
+                        Internal Margin{' '}
+                        <span className="font-normal text-slate-500">(rolled into the total, never shown to the client)</span>
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label htmlFor="bufferPercent" className="mb-1.5 block text-xs text-slate-500">
+                                Buffer / Contingency %
+                            </label>
+                            <input
+                                id="bufferPercent"
+                                type="number"
+                                min={0}
+                                step="0.5"
+                                value={bufferPercent}
+                                onChange={(event) => setBufferPercent(Number(event.target.value))}
+                                className={inputClass}
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="profitPercent" className="mb-1.5 block text-xs text-slate-500">
+                                Profit Margin %
+                            </label>
+                            <input
+                                id="profitPercent"
+                                type="number"
+                                min={0}
+                                step="0.5"
+                                value={profitPercent}
+                                onChange={(event) => setProfitPercent(Number(event.target.value))}
+                                className={inputClass}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                {/* The whole card is the label so the switch has a large tap target;
+                    aria-labelledby keeps its accessible name to the short title. */}
+                <label
+                    htmlFor="splitPayment"
+                    className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-4 transition-colors hover:border-slate-300"
+                >
                     <span>
-                        <span id="includeBankDetailsLabel" className="block text-sm font-medium text-slate-600">
-                            Include bank transfer details in PDF
+                        <span id="splitPaymentLabel" className="block text-sm font-medium text-slate-600">
+                            Split payment 50/50
                         </span>
-                        <span id="includeBankDetailsHint" className="mt-0.5 block text-xs text-slate-500">
-                            {bankDetailsHint(bankDetails)}
+                        <span id="splitPaymentHint" className="mt-0.5 block text-xs text-slate-500">
+                            {splitPayment
+                                ? 'Deposit due at project start, balance on completion.'
+                                : 'The client pays the grand total in a single payment.'}
                         </span>
+                    </span>
+                    <span className="relative mt-0.5 inline-flex shrink-0">
+                        <input
+                            id="splitPayment"
+                            type="checkbox"
+                            role="switch"
+                            checked={splitPayment}
+                            onChange={(event) => setSplitPayment(event.target.checked)}
+                            aria-labelledby="splitPaymentLabel"
+                            aria-describedby="splitPaymentHint"
+                            className="peer sr-only"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"
+                        />
                     </span>
                 </label>
-                {bankDetailsOnPdf && (
-                    <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md bg-slate-50 px-3 py-2.5 text-xs">
-                        {listBankDetails(bankDetailsOnPdf).map((row) => (
-                            <Fragment key={row.label}>
-                                <dt className="text-slate-500">{row.label}</dt>
-                                <dd className="font-medium break-words text-slate-700">{row.value}</dd>
-                            </Fragment>
-                        ))}
-                    </dl>
-                )}
-            </div>
 
-            <div className="space-y-2 border-t border-slate-200 pt-4">
-                <div className="flex items-center justify-between text-sm text-slate-500">
-                    <span>Subtotal</span>
-                    <span>{formatCurrency(subtotal, currency)}</span>
+                <div className="rounded-lg border border-slate-200 p-4">
+                    <label htmlFor="includeBankDetails" className="flex cursor-pointer items-start gap-3">
+                        <input
+                            id="includeBankDetails"
+                            type="checkbox"
+                            checked={bankDetailsOnPdf !== null}
+                            disabled={!bankDetails}
+                            onChange={(event) => setIncludeBankDetails(event.target.checked)}
+                            aria-labelledby="includeBankDetailsLabel"
+                            aria-describedby="includeBankDetailsHint"
+                            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed"
+                        />
+                        <span>
+                            <span id="includeBankDetailsLabel" className="block text-sm font-medium text-slate-600">
+                                Include bank transfer details in PDF
+                            </span>
+                            <span id="includeBankDetailsHint" className="mt-0.5 block text-xs text-slate-500">
+                                {bankDetailsHint(bankDetails)}
+                            </span>
+                        </span>
+                    </label>
+                    {bankDetailsOnPdf && (
+                        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md bg-slate-50 px-3 py-2.5 text-xs">
+                            {listBankDetails(bankDetailsOnPdf).map((row) => (
+                                <Fragment key={row.label}>
+                                    <dt className="text-slate-500">{row.label}</dt>
+                                    <dd className="font-medium break-words text-slate-700">{row.value}</dd>
+                                </Fragment>
+                            ))}
+                        </dl>
+                    )}
                 </div>
-                {bufferPercent > 0 && (
+
+                <div className="space-y-2 border-t border-slate-200 pt-4">
                     <div className="flex items-center justify-between text-sm text-slate-500">
-                        <span>Buffer ({bufferPercent}%)</span>
-                        <span>{formatCurrency(bufferAmount, currency)}</span>
+                        <span>Subtotal</span>
+                        <span>{formatCurrency(subtotal, currency)}</span>
                     </div>
-                )}
-                {profitPercent > 0 && (
-                    <div className="flex items-center justify-between text-sm text-slate-500">
-                        <span>Profit Margin ({profitPercent}%)</span>
-                        <span>{formatCurrency(profitAmount, currency)}</span>
+                    {bufferPercent > 0 && (
+                        <div className="flex items-center justify-between text-sm text-slate-500">
+                            <span>Buffer ({bufferPercent}%)</span>
+                            <span>{formatCurrency(bufferAmount, currency)}</span>
+                        </div>
+                    )}
+                    {profitPercent > 0 && (
+                        <div className="flex items-center justify-between text-sm text-slate-500">
+                            <span>Profit Margin ({profitPercent}%)</span>
+                            <span>{formatCurrency(profitAmount, currency)}</span>
+                        </div>
+                    )}
+                    {paymentInstallments.map((installment) => (
+                        <div key={installment.label} className="flex items-center justify-between text-sm text-slate-500">
+                            <span>{installment.label}</span>
+                            <span>{formatCurrency(installment.amount, currency)}</span>
+                        </div>
+                    ))}
+                    <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-3">
+                        <span className="text-sm font-semibold text-slate-600">Grand Total</span>
+                        <span className="text-xl font-bold text-blue-600">{formatCurrency(total, currency)}</span>
                     </div>
-                )}
-                {paymentInstallments.map((installment) => (
-                    <div key={installment.label} className="flex items-center justify-between text-sm text-slate-500">
-                        <span>{installment.label}</span>
-                        <span>{formatCurrency(installment.amount, currency)}</span>
-                    </div>
-                ))}
-                <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-3">
-                    <span className="text-sm font-semibold text-slate-600">Grand Total</span>
-                    <span className="text-xl font-bold text-blue-600">{formatCurrency(total, currency)}</span>
                 </div>
-            </div>
+            </fieldset>
 
             {error && <p className="text-sm text-red-600">Something went wrong — please try again.</p>}
 
@@ -473,16 +493,18 @@ function QuoteForm({ quote, onSaved, onClose }: { quote: Quote | null; onSaved: 
                     onClick={onClose}
                     className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:border-slate-400"
                 >
-                    Cancel
+                    {readOnly ? 'Close' : 'Cancel'}
                 </button>
-                <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={saving}
-                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
-                >
-                    {saving ? 'Saving…' : 'Save Quote'}
-                </button>
+                {!readOnly && (
+                    <button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
+                    >
+                        {saving ? 'Saving…' : 'Save Quote'}
+                    </button>
+                )}
             </div>
         </div>
     )
@@ -507,8 +529,8 @@ function FilterTabs({ active, onChange }: { active: QuoteStatus | 'all'; onChang
     )
 }
 
-const QuoteInvoiceLink = ({ quote }: { quote: Quote }) => {
-    if (quote.status === 'rejected') return null
+const QuoteInvoiceLink = ({ quote, canConvert }: { quote: Quote; canConvert: boolean }) => {
+    if (quote.status === 'rejected' || (!canConvert && !quote.invoiceNumber)) return null
 
     return (
         <Link
@@ -522,9 +544,11 @@ const QuoteInvoiceLink = ({ quote }: { quote: Quote }) => {
 }
 
 export function AdminQuotes() {
-    // Editors share this page but can't open invoices.
+    // Editors share this page but can't open invoices; the CEO can open but not write.
     const { staff } = useAuth()
-    const canInvoice = ACCOUNT_ROLES.includes(staff.role)
+    const canConvert = canChangeAccounts(staff.role)
+    const canInvoice = canConvert || staff.role === 'ceo'
+    const readOnly = !canChangeQuotes(staff.role)
     const [filter, setFilter] = useState<QuoteStatus | 'all'>('all')
     const { quotes, reload } = useQuotes(filter)
     const [panelOpen, setPanelOpen] = useState(false)
@@ -549,13 +573,15 @@ export function AdminQuotes() {
         <div>
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold">Quotes</h1>
-                <button
-                    type="button"
-                    onClick={openCreate}
-                    className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-                >
-                    New Quote
-                </button>
+                {!readOnly && (
+                    <button
+                        type="button"
+                        onClick={openCreate}
+                        className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500"
+                    >
+                        New Quote
+                    </button>
+                )}
             </div>
 
             <div className="mt-6">
@@ -575,7 +601,7 @@ export function AdminQuotes() {
                         ))}
                     </div>
                 ) : quotes.length === 0 ? (
-                    <div className="p-10 text-center text-sm text-slate-500">No quotes yet — create your first one.</div>
+                    <div className="p-10 text-center text-sm text-slate-500">{readOnly ? 'No quotes yet.' : 'No quotes yet — create your first one.'}</div>
                 ) : (
                     <table className="w-full text-left text-sm whitespace-nowrap">
                         <thead className="border-b border-slate-200 text-xs text-slate-500">
@@ -608,7 +634,7 @@ export function AdminQuotes() {
                                     {canInvoice && (
                                         // The row opens the quote; the link inside it must not.
                                         <td className="px-6 py-3 text-right" onClick={(event) => event.stopPropagation()}>
-                                            <QuoteInvoiceLink quote={quote} />
+                                            <QuoteInvoiceLink quote={quote} canConvert={canConvert} />
                                         </td>
                                     )}
                                 </tr>
@@ -618,8 +644,8 @@ export function AdminQuotes() {
                 )}
             </div>
 
-            <SlidePanel open={panelOpen} title={editing ? 'Edit Quote' : 'Create Quote'} onClose={() => setPanelOpen(false)}>
-                <QuoteForm quote={editing} onSaved={handleSaved} onClose={() => setPanelOpen(false)} />
+            <SlidePanel open={panelOpen} title={readOnly ? 'Quote' : editing ? 'Edit Quote' : 'Create Quote'} onClose={() => setPanelOpen(false)}>
+                <QuoteForm quote={editing} readOnly={readOnly} onSaved={handleSaved} onClose={() => setPanelOpen(false)} />
             </SlidePanel>
         </div>
     )

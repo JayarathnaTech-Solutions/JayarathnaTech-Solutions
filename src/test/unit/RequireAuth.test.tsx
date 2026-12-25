@@ -8,6 +8,7 @@ import { renderAtRoute } from '../support/render'
 import { buildStaffMember } from '../support/factories'
 
 jest.mock('../../admin/useAuthStatus')
+jest.mock('../../lib/accounts', () => ({ rememberAccount: jest.fn(async () => undefined), signOutAccount: jest.fn() }))
 
 const mockedUseAuthStatus = jest.mocked(useAuthStatus)
 

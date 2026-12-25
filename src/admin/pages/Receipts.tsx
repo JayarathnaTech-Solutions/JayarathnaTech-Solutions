@@ -8,6 +8,7 @@ import { formatDay, paymentMethodLabels } from '../../lib/invoices'
 import { adminIconButtonClass } from '../../lib/ui'
 import { useBilling } from '../../lib/useBilling'
 import { SlidePanel } from '../../components/SlidePanel'
+import { canChangeAccounts } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { BillingError, BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
 import { StatusPill } from '../components/billing/StatusPill'
@@ -25,7 +26,7 @@ const columns = [
     { label: 'Actions', align: 'right' },
 ] as const
 
-const ReceiptRow = ({ receipt, onVoid }: { receipt: IReceipt; onVoid: () => void }) => (
+const ReceiptRow = ({ receipt, canChange, onVoid }: { receipt: IReceipt; canChange: boolean; onVoid: () => void }) => (
     <BillingRow>
         <td className={`${cellClass} font-medium whitespace-nowrap text-white`}>{receipt.number}</td>
         <td className={`${cellClass} whitespace-nowrap`}>
@@ -55,17 +56,19 @@ const ReceiptRow = ({ receipt, onVoid }: { receipt: IReceipt; onVoid: () => void
             >
                 <Download size={16} aria-hidden="true" />
             </button>
-            <button
-                type="button"
-                aria-label={`Void ${receipt.number}`}
-                // An old payment has no receipt of its own to void, only its invoice.
-                title={receipt.hasDocument ? 'Void' : 'Open the invoice to void this old payment'}
-                disabled={receipt.voidedAt !== undefined || !receipt.hasDocument}
-                onClick={onVoid}
-                className={adminIconButtonClass}
-            >
-                <Ban size={16} aria-hidden="true" />
-            </button>
+            {canChange && (
+                <button
+                    type="button"
+                    aria-label={`Void ${receipt.number}`}
+                    // An old payment has no receipt of its own to void, only its invoice.
+                    title={receipt.hasDocument ? 'Void' : 'Open the invoice to void this old payment'}
+                    disabled={receipt.voidedAt !== undefined || !receipt.hasDocument}
+                    onClick={onVoid}
+                    className={adminIconButtonClass}
+                >
+                    <Ban size={16} aria-hidden="true" />
+                </button>
+            )}
         </td>
     </BillingRow>
 )
@@ -92,7 +95,12 @@ export const AdminReceipts = () => {
                     emptyText="No receipts yet."
                 >
                     {billing.receipts.map((receipt) => (
-                        <ReceiptRow key={receipt.id} receipt={receipt} onVoid={() => setVoiding(receipt)} />
+                        <ReceiptRow
+                            key={receipt.id}
+                            receipt={receipt}
+                            canChange={canChangeAccounts(staff.role)}
+                            onVoid={() => setVoiding(receipt)}
+                        />
                     ))}
                 </BillingTable>
             )}

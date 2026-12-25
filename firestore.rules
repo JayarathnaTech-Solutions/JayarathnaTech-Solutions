@@ -42,6 +42,22 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role in ['admin', 'finance'];
     }
 
+    function isCeo() {
+      return hasVerifiedEmail()
+        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'ceo';
+    }
+
+    // The ceo reads the accounts and never writes them, so reads and writes
+    // there have separate helpers.
+    function readsAccounts() {
+      return keepsAccounts() || isCeo();
+    }
+
+    // The roles that look after what the public site shows.
+    function editsSite() {
+      return isAdmin() || isEditor();
+    }
+
     // Blocks `javascript:`/`data:`/etc. URIs from being stored in fields the
     // UI renders as an `href`/`src` (staff NIC scans) — the app only ever writes Cloudinary HTTPS URLs here,
     // but that's a client-side convention, not something rules can trust;
@@ -50,17 +66,17 @@ service cloud.firestore {
       return url is string && url.matches('^https://.*');
     }
 
-    // Mirrors the staff/{staffId} HR-vs-admin-target guard above, for rules
-    // (staffRecords) keyed by staffId rather than by the caller's own doc.
-    function targetIsAdmin(staffId) {
-      return get(/databases/$(database)/documents/staff/$(staffId)).data.role == 'admin';
+    // Mirrors the HR guard on staff/{staffId} below, for rules (staffRecords)
+    // keyed by staffId rather than by the caller's own doc.
+    function targetIsOutOfHrReach(staffId) {
+      return get(/databases/$(database)/documents/staff/$(staffId)).data.role in ['admin', 'finance', 'ceo'];
     }
 
     match /staff/{staffId} {
       allow get: if hasVerifiedEmail() && request.auth.token.email == staffId;
-      allow list: if isAdmin() || isHr();
+      allow list: if isAdmin() || isHr() || isCeo();
       // Admin has no target-role restriction. HR gets the same create/update/
-      // delete powers, EXCEPT it can never touch an admin or finance account:
+      // delete powers, EXCEPT it can never touch an admin, finance or ceo account:
       // not the existing doc (resource.data.role), not the incoming one
       // (promoting someone), so HR can't hand out or take those, or self-promote.
       // Neither role can change their OWN role — otherwise a self-demotion
@@ -68,16 +84,16 @@ service cloud.firestore {
       // staff member around to undo it; self can still rename via the
       // dedicated name-only rule below.
       allow create, update: if isAdmin()
-        && request.resource.data.role in ['admin', 'finance', 'editor', 'developer', 'hr', 'qa', 'intern', 'uiux']
+        && request.resource.data.role in ['admin', 'ceo', 'finance', 'editor', 'developer', 'hr', 'qa', 'intern', 'uiux']
         && request.auth.token.email != staffId;
       allow create, update: if isHr()
-        && (resource == null || !(resource.data.role in ['admin', 'finance']))
+        && (resource == null || !(resource.data.role in ['admin', 'finance', 'ceo']))
         && request.resource.data.role in ['editor', 'developer', 'hr', 'qa', 'intern', 'uiux']
         && request.auth.token.email != staffId;
       allow update: if hasVerifiedEmail() && request.auth.token.email == staffId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
       allow delete: if isAdmin();
-      allow delete: if isHr() && !(resource.data.role in ['admin', 'finance']);
+      allow delete: if isHr() && !(resource.data.role in ['admin', 'finance', 'ceo']);
     }
 
     // Sensitive personal data (NIC, birthday, address, phones, NIC scans),
@@ -85,40 +101,42 @@ service cloud.firestore {
     // the isAdmin()/isStaff() lookups every other rule in this file does —
     // only admin/hr can read or write any of it.
     match /staffRecords/{staffId} {
-      // HR can never read or write an admin's personal info, same boundary
-      // as the staff/{staffId} rules above.
-      allow list: if isAdmin() || isHr();
-      allow get: if isAdmin() || (isHr() && !targetIsAdmin(staffId));
+      // HR can never read or write an admin's, finance's or ceo's personal info,
+      // same boundary as the staff/{staffId} rules above. So HR opens records
+      // one at a time: a list can't leave those out.
+      allow list: if isAdmin();
+      allow get: if isAdmin() || (isHr() && !targetIsOutOfHrReach(staffId));
       // `resource.data` doesn't exist yet on create (no doc to diff against),
       // so create validates the incoming keys directly; update diffs against
       // the existing doc — same allowlist, two different Firestore APIs.
-      allow create: if (isAdmin() || (isHr() && !targetIsAdmin(staffId)))
+      allow create: if (isAdmin() || (isHr() && !targetIsOutOfHrReach(staffId)))
         && request.resource.data.keys()
              .hasOnly(['nic', 'birthday', 'address', 'phone1', 'phone2', 'nicFrontUrl', 'nicBackUrl', 'updatedAt', 'updatedBy'])
         && (!('nicFrontUrl' in request.resource.data) || request.resource.data.nicFrontUrl == '' || isHttpsUrl(request.resource.data.nicFrontUrl))
         && (!('nicBackUrl' in request.resource.data) || request.resource.data.nicBackUrl == '' || isHttpsUrl(request.resource.data.nicBackUrl));
-      allow update: if (isAdmin() || (isHr() && !targetIsAdmin(staffId)))
+      allow update: if (isAdmin() || (isHr() && !targetIsOutOfHrReach(staffId)))
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['nic', 'birthday', 'address', 'phone1', 'phone2', 'nicFrontUrl', 'nicBackUrl', 'updatedAt', 'updatedBy'])
         && (!('nicFrontUrl' in request.resource.data) || request.resource.data.nicFrontUrl == '' || isHttpsUrl(request.resource.data.nicFrontUrl))
         && (!('nicBackUrl' in request.resource.data) || request.resource.data.nicBackUrl == '' || isHttpsUrl(request.resource.data.nicBackUrl));
-      allow delete: if isAdmin() || (isHr() && !targetIsAdmin(staffId));
+      allow delete: if isAdmin() || (isHr() && !targetIsOutOfHrReach(staffId));
     }
 
     // Contact details for quotes and invoices. Older docs are keyed by the
     // Auth uid of a customer portal login; that portal is gone, so an account
     // that can still sign in must not reach anything here.
     match /customers/{customerId} {
-      allow read, delete: if keepsAccounts();
+      allow read: if readsAccounts();
+      allow delete: if keepsAccounts();
       allow create, update: if keepsAccounts()
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0;
     }
 
-    // Single global doc (settings/bankDetails), printed on quotes by any staff
-    // member; only admin can change it.
+    // Single global doc (settings/bankDetails), printed on quotes, so only the
+    // roles that see quotes need it; only admin can change it.
     match /settings/{settingId} {
-      allow get: if isStaff();
+      allow get: if keepsAccounts() || isEditor() || isCeo();
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }
@@ -126,7 +144,7 @@ service cloud.firestore {
     // The engagements feature was removed. Its records stay readable so the
     // admin panel can tell which old invoices belong to a deleted engagement.
     match /engagements/{engagementId} {
-      allow read: if keepsAccounts();
+      allow read: if readsAccounts();
     }
 
     // The last number given out for `invoices` and `receipts`. It only ever
@@ -169,7 +187,7 @@ service cloud.firestore {
         return resource.data.get('total', resource.data.get('amount', 0));
       }
 
-      allow read: if keepsAccounts();
+      allow read: if readsAccounts();
 
       allow create: if keepsAccounts()
         && takesNextNumber('invoices', 'INV', invoiceId)
@@ -202,7 +220,7 @@ service cloud.firestore {
         return /databases/$(database)/documents/invoices/$(invoiceId);
       }
 
-      allow read: if keepsAccounts();
+      allow read: if readsAccounts();
 
       // Creating or voiding a receipt has to move the invoice's paid amount in
       // the same transaction, or the two would disagree. Direction only: the
@@ -241,7 +259,8 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp;
       }
 
-      allow read, delete: if keepsAccounts();
+      allow read: if readsAccounts();
+      allow delete: if keepsAccounts();
       allow create: if keepsAccounts()
         && isExpense()
         && request.resource.data.createdBy == request.auth.token.email;
@@ -252,19 +271,20 @@ service cloud.firestore {
 
     match /projects/{projectId} {
       allow read: if true;
-      allow create, update, delete: if isStaff();
+      allow create, update, delete: if editsSite();
     }
 
     // Client/partner logos shown in the "Trusted by" strip on the homepage.
     match /companies/{companyId} {
       allow read: if true;
-      allow create, update, delete: if isStaff();
+      allow create, update, delete: if editsSite();
     }
 
     // The roles that have the Quotes page (adminNav.ts). Quotes hold prices and
     // customer details, so the rest of the staff can't reach them here either.
     match /quotes/{quoteId} {
-      allow read, create, update, delete: if keepsAccounts() || isEditor();
+      allow read: if readsAccounts() || isEditor();
+      allow create, update, delete: if keepsAccounts() || isEditor();
     }
 
     // Client addresses and NIC numbers, so only the two roles that have the page.
@@ -282,7 +302,7 @@ service cloud.firestore {
     }
 
     match /testimonials/{testimonialId} {
-      allow read: if resource.data.status == 'approved' || isStaff();
+      allow read: if resource.data.status == 'approved' || editsSite();
       allow create: if request.resource.data.status == 'pending'
         && request.resource.data.clientName is string
         && request.resource.data.clientName.size() > 0
@@ -292,18 +312,183 @@ service cloud.firestore {
           || (request.resource.data.rating is number
             && request.resource.data.rating >= 1
             && request.resource.data.rating <= 5));
-      allow update, delete: if isStaff();
+      allow update, delete: if editsSite();
     }
 
     // Doc id doubles as the invite token — public `get`-by-exact-id only, no
     // `list`, so a token can't be discovered by enumeration.
     match /testimonialInvites/{inviteId} {
       allow get: if true;
-      allow list: if isStaff();
-      allow create: if isStaff();
+      allow list: if editsSite();
+      allow create: if editsSite();
       allow update: if resource.data.used == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
         && request.resource.data.used == true;
+    }
+
+    // The company's to-do list: tasks, bugs, designs and releases. One write
+    // either edits an item or moves it a step, never both, so what was approved
+    // is what goes live.
+    match /workItems/{itemId} {
+      function hasRole(roles) {
+        return hasVerifiedEmail()
+          && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role in roles;
+      }
+
+      function takesPart() {
+        return hasRole(['admin', 'ceo', 'uiux', 'developer', 'qa']);
+      }
+
+      function assignsWork() {
+        return hasRole(['admin', 'ceo']);
+      }
+
+      function myName() {
+        return get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.get('name', '');
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      function isText(value, max) {
+        return value is string && value.size() <= max;
+      }
+
+      function isWorkItem(data) {
+        return data.keys().hasOnly(['kind', 'title', 'project', 'details', 'link', 'severity', 'version',
+               'rollback', 'assignee', 'assigneeName', 'status', 'note', 'decidedBy', 'releasedOn',
+               'createdBy', 'createdByName', 'createdAt'])
+          && data.keys().hasAll(['kind', 'title', 'project', 'details', 'link', 'severity', 'version',
+               'rollback', 'assignee', 'assigneeName', 'status', 'note', 'decidedBy', 'releasedOn',
+               'createdBy', 'createdByName', 'createdAt'])
+          && data.kind in ['task', 'bug', 'design', 'release']
+          && isText(data.title, 200) && data.title.size() > 0
+          && isText(data.project, 200)
+          && isText(data.details, 4000)
+          && isText(data.link, 500) && (data.link == '' || isHttpsUrl(data.link))
+          && (data.severity == '' || (data.kind == 'bug' && data.severity in ['minor', 'major', 'blocker']))
+          && isText(data.version, 50) && (data.kind == 'release' || data.version == '')
+          && isText(data.rollback, 1000) && (data.kind == 'release' || data.rollback == '')
+          && data.assignee is string
+          && isText(data.assigneeName, 200);
+      }
+
+      // Without the name check someone could put a colleague's name on their
+      // own item.
+      function isSelfOrNobody(data) {
+        return (data.assignee == '' && data.assigneeName == '')
+          || (data.assignee == request.auth.token.email && data.assigneeName == myName());
+      }
+
+      function isNew() {
+        return isWorkItem(request.resource.data)
+          && request.resource.data.status == 'todo'
+          && request.resource.data.note == ''
+          && request.resource.data.decidedBy == ''
+          && request.resource.data.releasedOn == ''
+          && request.resource.data.createdBy == request.auth.token.email
+          && isText(request.resource.data.createdByName, 200)
+          && request.resource.data.createdByName == myName()
+          && request.resource.data.createdAt == request.time
+          && (assignsWork() || isSelfOrNobody(request.resource.data));
+      }
+
+      // Content is frozen from the moment it waits for a decision.
+      function editsContent() {
+        return resource.data.status in ['todo', 'doing']
+          && (request.auth.token.email in [resource.data.assignee, resource.data.createdBy] || assignsWork());
+      }
+
+      function isEdit() {
+        return request.resource.data.status == resource.data.status
+          && changed().hasOnly(['title', 'project', 'details', 'link', 'severity', 'version', 'rollback',
+               'assignee', 'assigneeName'])
+          && (!changed().hasAny(['title', 'project', 'details', 'link', 'severity', 'version', 'rollback'])
+            || editsContent())
+          && (!changed().hasAny(['assignee', 'assigneeName'])
+            || (assignsWork() && resource.data.status != 'done'))
+          && isWorkItem(request.resource.data);
+      }
+
+      function isWorker() {
+        return resource.data.assignee == request.auth.token.email || assignsWork();
+      }
+
+      // Tasks and bugs are passed by testing; designs and releases only by the
+      // owner.
+      function judges() {
+        return resource.data.kind in ['task', 'bug'] ? hasRole(['qa', 'admin', 'ceo']) : isAdmin();
+      }
+
+      // A step that is not a decision: the last decision stays on the item.
+      function isStep(from, to) {
+        return resource.data.status == from
+          && request.resource.data.status == to
+          && changed().hasOnly(['status'])
+          && isWorker();
+      }
+
+      function signsDecision() {
+        return request.resource.data.decidedBy == request.auth.token.email
+          && isText(request.resource.data.note, 1000);
+      }
+
+      function givesReason() {
+        return signsDecision() && request.resource.data.note.trim().size() > 0;
+      }
+
+      function passes() {
+        return resource.data.status == 'review'
+          && request.resource.data.status == (resource.data.kind == 'release' ? 'approved' : 'done')
+          && changed().hasOnly(['status', 'note', 'decidedBy'])
+          && signsDecision()
+          && judges();
+      }
+
+      function sendsBack() {
+        return resource.data.status in ['review', 'approved']
+          && request.resource.data.status == 'todo'
+          && changed().hasOnly(['status', 'note', 'decidedBy'])
+          && givesReason()
+          && judges();
+      }
+
+      function reopens() {
+        return resource.data.status == 'done'
+          && request.resource.data.status == 'todo'
+          && changed().hasOnly(['status', 'note', 'decidedBy', 'releasedOn'])
+          && request.resource.data.releasedOn == ''
+          && givesReason()
+          && judges();
+      }
+
+      // Only releases are ever `approved`. The day is the releaser's local one,
+      // which the server's clock cannot confirm.
+      function goesLive() {
+        return resource.data.status == 'approved'
+          && request.resource.data.status == 'done'
+          && changed().hasOnly(['status', 'releasedOn'])
+          && request.resource.data.releasedOn is string
+          && request.resource.data.releasedOn.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && isWorker();
+      }
+
+      function isMove() {
+        return isStep('todo', 'doing')
+          || isStep('doing', 'todo')
+          || isStep('doing', 'review')
+          || isStep('review', 'doing')
+          || passes()
+          || sendsBack()
+          || reopens()
+          || goesLive();
+      }
+
+      allow read: if hasRole(['admin', 'ceo', 'uiux', 'developer', 'qa', 'hr']);
+      allow create: if takesPart() && isNew();
+      allow update: if takesPart() && (isEdit() || isMove());
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

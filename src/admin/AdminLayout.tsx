@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { signOut } from 'firebase/auth'
-import { auth } from '../firebase/config'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Logo } from '../components/Logo'
+import { signOutAccount } from '../lib/accounts'
 import { adminSecondaryButtonClass } from '../lib/ui'
 import { findNavItem, navItemsFor, roleLabels } from './adminNav'
 import { useAuth } from './AuthContext'
+import { AccountSwitcher } from './components/AccountSwitcher'
 import { MobileNavDrawer, Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
 import type { StaffRole } from '../types'
 
-// Developers, QA, interns and UI/UX only ever had the engagement pages, which
-// are gone. They can still sign in, so tell them instead of showing a blank panel.
+// Interns only ever had the engagement pages, which are gone. They can still
+// sign in, so tell them instead of showing a blank panel.
 const NoPages = ({ staffRole }: { staffRole: StaffRole }) => (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-admin-bg p-6 text-center">
         <Logo variant="dark" />
@@ -20,9 +20,12 @@ const NoPages = ({ staffRole }: { staffRole: StaffRole }) => (
         <p className="max-w-sm text-sm text-admin-body">
             You are signed in as {roleLabels[staffRole]}, which has no admin pages. Ask an admin to change your role if you need one.
         </p>
-        <button type="button" onClick={() => signOut(auth)} className={adminSecondaryButtonClass}>
+        <button type="button" onClick={() => void signOutAccount()} className={adminSecondaryButtonClass}>
             Sign out
         </button>
+        <div className="w-full max-w-xs">
+            <AccountSwitcher />
+        </div>
     </main>
 )
 
@@ -65,7 +68,7 @@ export function AdminLayout() {
                 title="Sign out?"
                 message="You'll need to sign in again to access the admin panel."
                 confirmLabel="Sign Out"
-                onConfirm={() => signOut(auth)}
+                onConfirm={() => void signOutAccount()}
                 onCancel={() => setSignOutOpen(false)}
             />
         </div>

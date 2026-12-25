@@ -90,3 +90,15 @@ describe('AdminReports', () => {
         expect(screen.getByRole('button', { name: 'Download PDF' })).toBeDisabled()
     })
 })
+
+describe('AdminReceipts for the CEO', () => {
+    it('offers only the PDF', async () => {
+        jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role: 'ceo' }) })
+        jest.mocked(loadBilling).mockResolvedValue({ invoices: [], receipts: [buildReceipt()] })
+
+        renderAtRoute(<AdminReceipts />, '/admin/receipts')
+
+        expect(await screen.findByRole('button', { name: 'Download RCT-000001' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Void RCT-000001' })).not.toBeInTheDocument()
+    })
+})

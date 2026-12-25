@@ -11,7 +11,7 @@ route trees in `src/App.tsx`:
   tokenized testimonial submission (`/testimonial/:token`), 404. Floating Gemini chat
   widget on every public page.
 - **Admin dashboard** (`/admin/*`, Google or password sign-in, invite-only staff): Dashboard,
-  Projects, Companies, Testimonials, Accounts (Quotes with AI requirement refinement,
+  Projects, Companies, Testimonials, Work, Accounts (Quotes with AI requirement refinement,
   optional 50/50 split and bank details on the PDF; Invoices; Receipts; Expenses; Reports),
   Customers (contact records, no login), Agreements, Staff, Settings (the one
   company bank account).
@@ -227,6 +227,20 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - `project` is free text, compared without case or outer spaces. Receipts hold no project, so
   Received and Left are only shown for all projects together.
 
+## Work
+
+- Tasks, bugs, designs and releases in `workItems`, for admin, ceo, uiux, developer and qa.
+- The steps are one table in `src/lib/workFlow.ts` and the same table in `firestore.rules`; change
+  both together. Only an admin approves designs and releases, and content is locked from review on.
+- An update either edits or moves an item, never both. Sending back needs a reason.
+
+## Several people on one browser
+
+- Each person has their own named Firebase app (`src/lib/accountSlots.ts`, `src/firebase/config.ts`),
+  so "Switch account" needs no password. localStorage holds only the app's name, email and name.
+- Sign out with `signOutAccount` (`src/lib/accounts.ts`), never `signOut(auth)`, or the person stays
+  on the switch list.
+
 ## Agreements
 
 - Saved in `agreements` (admin and editor only: they hold NIC numbers), read and written
@@ -238,16 +252,19 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 
 ## Roles and access
 
-`StaffRole` = `admin | finance | editor | developer | hr | qa | intern | uiux`.
+`StaffRole` = `admin | ceo | finance | editor | developer | hr | qa | intern | uiux`.
 
 - `admin` — everything, including Invoices, Receipts, Expenses, Reports, Staff, Customers, Settings
+- `ceo` — Work, and read-only Quotes, Invoices, Receipts, Expenses, Reports, Customers and Staff.
+  Only an admin can give or take this role
 - `finance` — Quotes, Invoices, Receipts, Expenses, Reports, Customers. Only an admin can give or
   take this role
 - `editor` — Dashboard, Projects, Companies, Testimonials, Quotes, Agreements;
   none of the other pages above
-- `developer` / `qa` / `intern` / `uiux` — no pages; `AdminLayout` tells them so
+- `developer` / `qa` / `uiux` — Work only
+- `intern` — no pages; `AdminLayout` tells them so
 - `hr` — Staff page only, plus `staffRecords` (personal info/NIC images), never for
-  admin or finance targets
+  admin, ceo or finance targets
 
 UI enforcement is `visibleTo` in `src/admin/adminNav.ts`; `src/admin/AdminLayout.tsx` sends
 a role away from pages it isn't listed for. **The real enforcement is `firestore.rules`**; when adding
@@ -265,7 +282,9 @@ a role or page, update both, plus the rules tests.
     else's address
   - Invoices, receipts, expenses, counters and customers are for admin and finance; old
     engagements are readable by both, never written, and their chat is closed to everyone
-  - Quotes are for admin, finance and editor
+  - Quotes are for admin, finance and editor; the ceo reads them and the accounts, never writes
+  - The public site's content (projects, companies, testimonials) is changed by admin and editor only
+  - HR opens `staffRecords` one at a time; a list would include the admin's
   - Counters only go up by one, and a new document must use the number just taken
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted
   - URL fields must be `https://`
@@ -273,7 +292,7 @@ a role or page, update both, plus the rules tests.
 - Rules/index changes are **not live** until deployed:
   `firebase deploy --only firestore --project jayarathnatech-solutions`
 - The company bank account is one doc, `settings/bankDetails` (admin-write, readable by
-  staff), read through `useBankDetails`. Quotes store only the
+  the roles that see quotes), read through `useBankDetails`. Quotes store only the
   `includeBankDetails` tick, never the account: the quote PDF prints whatever account
   Settings holds at export time, so changing it in Settings updates later PDFs.
 - Auth providers and Firestore DB setup are done in the Firebase console/CLI, not code.

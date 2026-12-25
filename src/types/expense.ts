@@ -48,6 +48,7 @@ export interface IExpenseFormProps {
 }
 
 export interface IExpenseRowProps {
+  canChange: boolean
   expense: IExpense
   onEdit: () => void
   onDelete: () => void

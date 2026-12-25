@@ -7,6 +7,7 @@ const FINANCE_EMAIL = 'finance@example.com'
 const ADMIN_EMAIL = 'admin@example.com'
 const HR_EMAIL = 'hr@example.com'
 const QA_EMAIL = 'qa@example.com'
+const EDITOR_EMAIL = 'editor@example.com'
 
 let testEnv: RulesTestEnvironment
 
@@ -32,6 +33,7 @@ beforeEach(async () => {
         await setDoc(doc(db, 'staff', ADMIN_EMAIL), { email: ADMIN_EMAIL, name: 'Admin', role: 'admin' })
         await setDoc(doc(db, 'staff', HR_EMAIL), { email: HR_EMAIL, name: 'HR', role: 'hr' })
         await setDoc(doc(db, 'staff', QA_EMAIL), { email: QA_EMAIL, name: 'QA', role: 'qa' })
+        await setDoc(doc(db, 'staff', EDITOR_EMAIL), { email: EDITOR_EMAIL, name: 'Editor', role: 'editor' })
     })
 })
 
@@ -136,7 +138,7 @@ describe('a login whose email was never verified', () => {
         ['admin', ADMIN_EMAIL, 'invoices'],
         ['finance', FINANCE_EMAIL, 'invoices'],
         ['hr', HR_EMAIL, 'staff'],
-        ['staff', QA_EMAIL, 'testimonialInvites'],
+        ['editor', EDITOR_EMAIL, 'testimonialInvites'],
     ])('gets no %s access', async (_role, email, path) => {
         await assertFails(getDocs(collection(signedInAs(email, false), path)))
     })

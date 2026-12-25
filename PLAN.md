@@ -477,3 +477,10 @@ Replaces engagements and the customer portal (section 18).
 - [x] Staff access needs a verified email
 - [x] Deploy the rules before the site that uses them
 - [x] Quotes closed in the rules to roles without the page
+
+## 25. Admin — Work Page and CEO Role
+- [x] Work page: tasks, bugs, designs and releases, with testing and the owner's approval
+- [x] CEO role: assigns work, reads the accounts, changes nothing in them
+- [x] Switch between people signed in on one browser without typing a password again
+- [x] Projects, companies and testimonials closed in the rules to roles without the page
+- [x] Deploy the rules before the site that uses them
