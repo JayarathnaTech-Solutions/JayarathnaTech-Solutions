@@ -243,6 +243,10 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - `scripts/agent-usage.mjs` writes them from the owner's computer, run by Claude Code hooks in the owner's
   `~/.claude/settings.json`. It uses the owner's firebase-tools sign-in, which rules don't apply to, so
   `scripts/agentUsage/store.cjs` refuses every other path. It must never block a session or save chat content.
+- The hook that starts work stays on as the session's one watcher and updates running jobs every 20 s
+  (`scripts/agentUsage/watch.cjs`). It writes figures and a missing title only, never `status` or `endedAt`, so it
+  can't undo a finish. Those hooks must be `async`. What the hooks share is in the system temp folder.
+- `resumedAt` is when the present stretch of a job began; "so far" times and the 6-hour stale rule count from it.
 - `node scripts/agent-usage.mjs backfill` lists past jobs from the transcripts; `--save` writes them.
 - "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
 - An agent's panel has a Skills tab. The 116 skills are listed in `src/content/agentSkills.json`; only the ids

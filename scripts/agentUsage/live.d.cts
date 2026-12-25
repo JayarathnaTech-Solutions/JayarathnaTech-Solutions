@@ -1,0 +1,12 @@
+// Types for the tests, which TypeScript checks; the script itself is plain Node.
+import type { IJobWrite } from './jobs.cjs'
+import type { ISessionState } from './state.cjs'
+export function handleHook(
+    input: Record<string, unknown>,
+    options: {
+        state: ISessionState
+        now?: Date
+        wait: (milliseconds: number) => unknown
+        save: (writes: IJobWrite[]) => Promise<unknown>
+    },
+): Promise<boolean>

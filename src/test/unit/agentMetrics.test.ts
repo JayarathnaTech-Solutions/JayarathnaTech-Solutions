@@ -117,6 +117,12 @@ describe('summariseTeam', () => {
         expect(summary.jobs.map(({ id }) => id)).toEqual(['stale', 'done'])
     })
 
+    it('counts a resumed job’s six hours from when it was resumed', () => {
+        const resumed = job({ status: 'working', endedAt: null, startedAt: local(26, 1), resumedAt: local(26, 11) })
+
+        expect(summaryOf([resumed]).isWorking).toBe(true)
+    })
+
     it('picks the last to finish as the team’s last job', () => {
         const long = job({ id: 'long', agent: 'ashen', startedAt: local(26, 1), endedAt: local(26, 11) })
         const short = job({ id: 'short', startedAt: local(26, 9), endedAt: local(26, 10) })

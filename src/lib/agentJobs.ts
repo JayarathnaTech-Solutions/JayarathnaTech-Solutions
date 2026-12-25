@@ -11,6 +11,7 @@ export const agentJobFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IAgen
         status: data.status,
         startedAt: toIsoString(data.startedAt),
         endedAt: data.endedAt ? toIsoString(data.endedAt) : null,
+        ...(data.resumedAt && { resumedAt: toIsoString(data.resumedAt) }),
         activeSeconds: data.activeSeconds ?? 0,
         tokensByDay: data.tokensByDay ?? {},
         cacheByDay: data.cacheByDay ?? {},

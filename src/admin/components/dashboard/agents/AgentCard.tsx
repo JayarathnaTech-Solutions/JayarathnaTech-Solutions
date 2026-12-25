@@ -1,3 +1,4 @@
+import { workingSince } from '../../../../lib/agentMetrics'
 import { agentOf, firstName } from './agentName'
 import { formatSoFar, formatTokens, formatWhen } from './format'
 import type { IAgentCardProps } from './props'
@@ -42,7 +43,7 @@ export const AgentCard = ({ summary, total, now, isOpen, onOpen, onPoint, onFocu
                 {latestJob && (
                     <time>
                         {isWorking
-                            ? formatSoFar(latestJob.startedAt, now)
+                            ? formatSoFar(workingSince(latestJob), now)
                             : formatWhen(latestJob.endedAt ?? latestJob.startedAt, now)}
                     </time>
                 )}

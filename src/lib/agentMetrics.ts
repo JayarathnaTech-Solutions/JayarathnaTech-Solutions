@@ -24,8 +24,11 @@ export const AGENTS: IAgent[] = [
 // The computer may be switched off mid-job, which leaves it saved as working.
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000
 
+/** When the work going on now began: a resumed job's start is long before it. */
+export const workingSince = (job: IAgentJob): string => job.resumedAt ?? job.startedAt
+
 export const isWorking = (job: IAgentJob, now: Date): boolean =>
-    job.status === 'working' && now.getTime() - new Date(job.startedAt).getTime() < STALE_AFTER_MS
+    job.status === 'working' && now.getTime() - new Date(workingSince(job)).getTime() < STALE_AFTER_MS
 
 /** Today and the six days before it. */
 const weekEnding = (now: Date): string[] =>

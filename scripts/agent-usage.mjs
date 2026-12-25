@@ -1,20 +1,24 @@
 // Saves what the AI agents did, for the owner's Dashboard. Run by Claude Code
 // hooks on the owner's computer, so it must never block or break a session:
-// it prints nothing, always exits 0 and stops by itself.
+// it prints nothing, always exits 0 and stops by itself. A hook that starts
+// work stays on as the session's watcher, so those hooks must be async.
 //
 //   node scripts/agent-usage.mjs hook                     (hook JSON on stdin)
 //   node scripts/agent-usage.mjs limits <5h%> <weekly%>
 //   node scripts/agent-usage.mjs backfill [--save]        (run by hand; lists past jobs)
 //   --dry-run on any of them prints what would be written and sends nothing.
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { text } from 'node:stream/consumers'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import jobs from './agentUsage/jobs.cjs'
+import live from './agentUsage/live.cjs'
 import parse from './agentUsage/parse.cjs'
+import sessionState from './agentUsage/state.cjs'
 import store from './agentUsage/store.cjs'
+import watcher from './agentUsage/watch.cjs'
 
 const PROJECT = 'jayarathnatech-solutions'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -25,7 +29,7 @@ const [command, ...rest] = args.filter((arg) => !arg.startsWith('--'))
 // Only a backfill is run by someone waiting to read it.
 const isByHand = command === 'backfill'
 
-setTimeout(() => process.exit(0), isByHand ? 10 * 60_000 : 20_000).unref()
+const giveUp = setTimeout(() => process.exit(0), isByHand ? 10 * 60_000 : 20_000).unref()
 process.on('uncaughtException', () => process.exit(0))
 if (!isByHand && !isDryRun) {
     process.stdout.write = () => true
@@ -47,22 +51,39 @@ const connect = async () => {
     return store.createStore(client, PROJECT)
 }
 
+let database
 const save = async (writes) => {
     if (!writes.length) return
     if (isDryRun) {
         for (const write of writes) process.stdout.write(`${JSON.stringify(write)}\n`)
         return
     }
-    const database = await connect()
+    database ??= await connect()
     for (const write of writes) await database.write(write.path, write.data)
+}
+
+// A dry run keeps its own state, so it never disturbs a real watcher.
+const STATE = path.join(tmpdir(), `jayarathnatech-agent-usage${isDryRun ? '-dry-run' : ''}`)
+
+const follow = async (state, { session_id: sessionId, transcript_path: transcript }) => {
+    clearTimeout(giveUp)
+    // The watcher ends itself after 3 hours; this is in case a pass hangs.
+    setTimeout(() => process.exit(0), 3 * 60 * 60_000 + 5 * 60_000).unref()
+    const update = async (target, data) => {
+        database ??= await connect()
+        await database.update(target, data)
+    }
+    await watcher.watch({ state, sessionId, transcript, wait, update })
 }
 
 const sum = (byDay) => Object.values(byDay).reduce((total, value) => total + value, 0)
 
 const commands = {
     hook: async () => {
-        const write = await jobs.jobFromHook(JSON.parse(await text(process.stdin)), { wait })
-        await save(write ? [write] : [])
+        const input = JSON.parse(await text(process.stdin))
+        const state = sessionState.openSession(STATE, input.session_id)
+        const shouldWatch = await live.handleHook(input, { state, wait, save })
+        if (shouldWatch && !isDryRun) await follow(state, input)
     },
     limits: async () => {
         const limits = parse.parseLimits(...rest)

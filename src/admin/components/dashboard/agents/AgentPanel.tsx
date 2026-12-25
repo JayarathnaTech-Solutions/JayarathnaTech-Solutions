@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { SlidePanel } from '../../../../components/SlidePanel'
-import { isWorking } from '../../../../lib/agentMetrics'
+import { isWorking, workingSince } from '../../../../lib/agentMetrics'
 import { agentOf, firstName } from './agentName'
 import { AgentTabs } from './AgentTabs'
 import { formatDayAndTime, formatDuration, formatSoFar, formatTokens } from './format'
@@ -26,7 +26,7 @@ const JobRow = ({ job, now }: IJobRowProps) => (
             </p>
         ) : isWorking(job, now) ? (
             <p className="ai-meta">
-                <span className="ai-now">Working now</span> <span>{formatSoFar(job.startedAt, now)}</span>
+                <span className="ai-now">Working now</span> <span>{formatSoFar(workingSince(job), now)}</span>
             </p>
         ) : (
             // Left "working" when the computer went off in the middle of it.

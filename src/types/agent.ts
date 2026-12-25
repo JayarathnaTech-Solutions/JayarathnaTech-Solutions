@@ -9,6 +9,8 @@ export interface IAgentJob {
     /** ISO times; `endedAt` is null while working. */
     startedAt: string
     endedAt: string | null
+    /** When the present stretch of work began, if the job had an earlier one. */
+    resumedAt?: string
     /** Time really spent, leaving out waits between two runs of the same job. */
     activeSeconds: number
     /** New input plus output, per local `yyyy-mm-dd` day: one job can run past midnight. */

@@ -32,14 +32,24 @@ const isTeamCommand = (line) => {
     return line.type === 'user' && /^<command-(message|name)>/.test(text) && TEAM_COMMAND.test(text)
 }
 
+/** True where the main session hands a job to one of ours. */
+const isTeamLaunch = (line) =>
+    line.type === 'assistant' &&
+    blocksOf(line.message?.content).some(
+        (block) =>
+            block.type === 'tool_use' &&
+            ['Agent', 'Task'].includes(block.name) &&
+            whoIs(block.input?.subagent_type, block.input?.description) !== null,
+    )
+
 const toDay = (date) =>
     [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 
 /**
  * Reads a transcript a line at a time, as some are 80 MB. A run starts at a
  * prompt and ends at the last message before the next, so the waits between
- * runs aren't counted. `isCeo` reads a main session from its team command on,
- * without the subagents' lines.
+ * runs aren't counted. `isCeo` reads a main session without the subagents'
+ * lines, from the run where the team was first called or used.
  */
 const createTranscript = ({ isCeo = false } = {}) => {
     const runs = []
@@ -49,7 +59,6 @@ const createTranscript = ({ isCeo = false } = {}) => {
     let isFinished = false
 
     const add = (raw) => {
-        if (!isCounting && !raw.includes('<command-name>')) return
         let line
         try {
             line = JSON.parse(raw)
@@ -58,11 +67,6 @@ const createTranscript = ({ isCeo = false } = {}) => {
         }
         if (line.type !== 'user' && line.type !== 'assistant') return
         if (isCeo && line.isSidechain) return
-        if (!isCounting) {
-            if (!isTeamCommand(line)) return
-            isCounting = true
-        }
-
         const time = new Date(line.timestamp)
         if (Number.isNaN(time.getTime())) return
         const { content, id, model, usage, stop_reason: stopReason } = line.message ?? {}
@@ -70,6 +74,11 @@ const createTranscript = ({ isCeo = false } = {}) => {
         const isToolResult = blocksOf(content).some((block) => block.type === 'tool_result')
         const isPrompt = line.type === 'user' && !isToolResult && !line.isCompactSummary && (!line.isMeta || isFinished)
         if (isPrompt) {
+            // Until the team is used, only the run in hand is kept.
+            if (!isCounting) {
+                runs.length = 0
+                replies.clear()
+            }
             runs.push({ start: time, end: time })
             isFinished = false
         }
@@ -78,6 +87,7 @@ const createTranscript = ({ isCeo = false } = {}) => {
         const run = runs.at(-1)
         if (!run) return
         if (time > run.end) run.end = time
+        if (!isCounting) isCounting = isTeamCommand(line) || isTeamLaunch(line)
 
         if (line.type !== 'assistant') return
         isFinished = stopReason === 'end_turn' || blocksOf(content).some((block) => block.name === 'SubagentHandback')
@@ -85,7 +95,7 @@ const createTranscript = ({ isCeo = false } = {}) => {
     }
 
     const result = () => {
-        if (!runs.length) return null
+        if (!isCounting || !runs.length) return null
 
         const tokensByDay = {}
         const cacheByDay = {}
@@ -101,6 +111,7 @@ const createTranscript = ({ isCeo = false } = {}) => {
         return {
             startedAt: runs[0].start.toISOString(),
             endedAt: runs.at(-1).end.toISOString(),
+            resumedAt: runs.at(-1).start.toISOString(),
             activeSeconds: Math.round(runs.reduce((total, run) => total + (run.end - run.start), 0) / 1000),
             tokensByDay,
             cacheByDay,

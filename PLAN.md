@@ -489,6 +489,7 @@ Replaces engagements and the customer portal (section 18).
 - [x] Ring and cards: who is working, tokens today and over 7 days, last job; owner only
 - [x] Opening an agent: tokens and time per job, jobs done, sent back by QA, job list
 - [x] Usage script run by Claude Code hooks on the owner's computer; counts and names only
+- [x] Figures move every 20 s while agents work, and Ashen shows as working
 - [x] Deploy the rules before the site that uses them
 
 ## 27. Admin — AI Team Skills

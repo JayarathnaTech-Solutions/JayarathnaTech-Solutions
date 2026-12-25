@@ -1,0 +1,435 @@
+// The script runs in Node, so its test reads and writes real files.
+/// <reference types="node" />
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { createFollower } from '../../../scripts/agentUsage/follow.cjs'
+import { handleHook } from '../../../scripts/agentUsage/live.cjs'
+import { openSession } from '../../../scripts/agentUsage/state.cjs'
+import { createStore } from '../../../scripts/agentUsage/store.cjs'
+import { watch } from '../../../scripts/agentUsage/watch.cjs'
+
+const SESSION = '0c051064-b3c0-4782-8776-bc7f14a0033c'
+const CEO = 'agentJobs/ashen-0c051064'
+const AGENT = 'agentJobs/a1'
+const QA = 'jayarathnatechsolutions:qa'
+const START = new Date(2026, 11, 26, 10).getTime()
+
+const at = (seconds: number) => new Date(START + seconds * 1000).toISOString()
+const prompt = (seconds: number, content = 'secret prompt') => ({ type: 'user', timestamp: at(seconds), message: { content } })
+const reply = (seconds: number, id: string, output: number, content: object[] = []) => ({
+    type: 'assistant',
+    timestamp: at(seconds),
+    message: {
+        id,
+        model: 'claude',
+        stop_reason: 'tool_use',
+        content,
+        usage: { input_tokens: 0, output_tokens: output, cache_read_input_tokens: 5 },
+    },
+})
+const launch = (seconds: number, type = QA) =>
+    reply(seconds, `launch-${seconds}`, 1, [{ type: 'tool_use', name: 'Agent', input: { subagent_type: type, description: 'x' } }])
+const teamCommand = (seconds: number) => prompt(seconds, '<command-name>/team</command-name>')
+const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('')
+
+let root: string
+let main: string
+let agentFile: string
+let metaFile: string
+let clock: number
+const alive = new Set<number>()
+
+const session = (pid = 100) =>
+    openSession(path.join(root, 'state'), SESSION, { pid, now: () => clock, isAlive: (other: number) => alive.has(other) })
+
+beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'agent-live-'))
+    main = path.join(root, `${SESSION}.jsonl`)
+    const agents = path.join(root, SESSION, 'subagents')
+    mkdirSync(agents, { recursive: true })
+    agentFile = path.join(agents, 'agent-a1.jsonl')
+    metaFile = path.join(agents, 'agent-a1.meta.json')
+    clock = START
+    alive.clear()
+    alive.add(100)
+})
+
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+interface IWrite {
+    path: string
+    data: Record<string, unknown>
+}
+
+const hook = async (event: string, extra: object = {}, state = session()) => {
+    const saved: IWrite[] = []
+    const shouldWatch = await handleHook(
+        { hook_event_name: event, session_id: SESSION, transcript_path: main, ...extra },
+        { state, now: new Date(clock), wait: async () => {}, save: async (writes: IWrite[]) => void saved.push(...writes) },
+    )
+    return { saved, shouldWatch }
+}
+const agentInput = { agent_id: 'a1', agent_type: QA }
+const meta = (description = 'Nethmi: test the page') => writeFileSync(metaFile, JSON.stringify({ description }))
+
+describe('the lock', () => {
+    it('lets one watcher per session', () => {
+        alive.add(200)
+
+        expect([session(100).takeLock(), session(200).takeLock()]).toEqual([true, false])
+    })
+
+    it('is taken over from a dead watcher', () => {
+        session(100).takeLock()
+        alive.delete(100)
+
+        expect(session(200).takeLock()).toBe(true)
+    })
+
+    it('is taken over from one that stopped beating, which then gives up', () => {
+        const old = session(100)
+        old.takeLock()
+        clock += 91_000
+
+        expect(session(200).takeLock()).toBe(true)
+        expect(old.beat()).toBe(false)
+    })
+
+    it('is kept by one that beats', () => {
+        const first = session(100)
+        first.takeLock()
+        clock += 60_000
+        first.beat()
+        clock += 60_000
+
+        expect(session(200).takeLock()).toBe(false)
+    })
+
+    it('refuses ids that are paths', () => {
+        const state = session()
+
+        state.startAgent('../x', {})
+
+        expect(state.runningAgents()).toEqual([])
+    })
+})
+
+describe('reading what was added', () => {
+    it('counts a message once across passes, and a half-written line when it is whole', async () => {
+        const follower = createFollower(agentFile)
+        const last = JSON.stringify(reply(20, 'm1', 100))
+        writeFileSync(agentFile, jsonl([prompt(0), reply(10, 'm1', 5)]) + last.slice(0, 20))
+        const first = await follower.read()
+
+        appendFileSync(agentFile, `${last.slice(20)}\n`)
+        const second = await follower.read()
+
+        expect(first.figures.tokensByDay).toEqual({ '2026-12-26': 5 })
+        expect(second.figures.tokensByDay).toEqual({ '2026-12-26': 100 })
+    })
+
+    it('says when nothing was added', async () => {
+        writeFileSync(agentFile, jsonl([prompt(0)]))
+        const follower = createFollower(agentFile)
+        await follower.read()
+
+        expect((await follower.read()).isChanged).toBe(false)
+    })
+
+    it('keeps characters split between two passes', async () => {
+        const follower = createFollower(agentFile)
+        const bytes = Buffer.from(jsonl([prompt(0, 'ආයුබෝවන්')]))
+        const cut = bytes.indexOf(Buffer.from('ආ')) + 1
+        writeFileSync(agentFile, bytes.subarray(0, cut))
+        await follower.read()
+
+        appendFileSync(agentFile, bytes.subarray(cut))
+
+        expect((await follower.read()).figures.startedAt).toBe(at(0))
+    })
+})
+
+describe('hooks', () => {
+    it('writes nothing for a session that never used the team', async () => {
+        writeFileSync(main, jsonl([prompt(0), reply(1, 'c1', 9)]))
+
+        const results = [await hook('UserPromptSubmit', { prompt: 'hello' }), await hook('Stop')]
+
+        expect(results.flatMap(({ saved }) => saved)).toEqual([])
+        expect(results[0].shouldWatch).toBe(false)
+    })
+
+    it('sets Ashen working on a prompt and done on stop, in a session that used an agent', async () => {
+        writeFileSync(main, jsonl([prompt(0), launch(5)]))
+        clock += 100_000
+
+        const working = await hook('UserPromptSubmit', { prompt: 'more' })
+        const done = await hook('Stop')
+
+        expect(working.shouldWatch).toBe(true)
+        expect(working.saved).toEqual([
+            {
+                path: CEO,
+                data: expect.objectContaining({ status: 'working', title: 'Running the team', endedAt: null, resumedAt: new Date(clock) }),
+            },
+        ])
+        expect(done.saved[0].data).toMatchObject({ status: 'done', title: 'Ran the team' })
+    })
+
+    it('counts Ashen from the prompt where the team was first used', async () => {
+        writeFileSync(main, jsonl([prompt(0), reply(1, 'old', 900), prompt(100), launch(105)]))
+
+        const { saved } = await hook('UserPromptSubmit', { prompt: 'more' })
+
+        expect(saved[0].data).toMatchObject({ startedAt: new Date(at(100)), tokensByDay: { '2026-12-26': 1 } })
+    })
+
+    it('sets Ashen working when the prompt is the team command, before it is on disk', async () => {
+        const { saved } = await hook('UserPromptSubmit', { prompt: '/team build it' })
+
+        expect(saved[0]).toMatchObject({ path: CEO, data: { status: 'working', tokensByDay: {} } })
+    })
+
+    it('saves Ashen with the first agent when the team is first used in the middle of a turn', async () => {
+        writeFileSync(main, jsonl([prompt(0)]))
+        await hook('UserPromptSubmit', { prompt: 'x' })
+        writeFileSync(main, jsonl([prompt(0), launch(5)]))
+        meta()
+
+        const { saved, shouldWatch } = await hook('SubagentStart', agentInput)
+
+        expect(shouldWatch).toBe(true)
+        expect(saved.map(({ path: target }) => target)).toEqual([AGENT, CEO])
+        expect(saved[1].data).toMatchObject({ status: 'working', resumedAt: new Date(at(0)) })
+    })
+
+    it('does not save Ashen again when the prompt already did', async () => {
+        writeFileSync(main, jsonl([prompt(0), launch(5)]))
+        await hook('UserPromptSubmit', { prompt: 'x' })
+        meta()
+
+        const { saved } = await hook('SubagentStart', agentInput)
+
+        expect(saved.map(({ path: target }) => target)).toEqual([AGENT])
+    })
+
+    it.each([
+        ['Ashen done when a new prompt', 'Stop', {}, () => session().setCeo({ isWorking: true })],
+        ['an agent done when it was resumed', 'SubagentStop', agentInput, () => session().startAgent('a1', {})],
+    ])('does not save %s arrived while it was waiting', async (_what, event, extra, arrive) => {
+        writeFileSync(main, jsonl([teamCommand(0), reply(1, 'c1', 9)]))
+        writeFileSync(agentFile, jsonl([prompt(0), reply(10, 'm1', 5)]))
+        meta()
+        const saved: IWrite[] = []
+
+        await handleHook(
+            { hook_event_name: event, session_id: SESSION, transcript_path: main, ...extra },
+            { state: session(), now: new Date(clock), wait: async () => arrive(), save: async (writes: IWrite[]) => void saved.push(...writes) },
+        )
+
+        expect(saved).toEqual([])
+    })
+
+    it('saves resumedAt on a resumed agent, and none on a new one', async () => {
+        meta()
+        writeFileSync(agentFile, jsonl([prompt(0)]))
+        const fresh = await hook('SubagentStart', agentInput)
+        writeFileSync(agentFile, jsonl([prompt(0), reply(10, 'm1', 5)]))
+        clock += 500_000
+
+        const resumed = await hook('SubagentStart', agentInput)
+
+        expect(fresh.saved[0].data).not.toHaveProperty('resumedAt')
+        expect(resumed.saved[0].data).toMatchObject({ startedAt: new Date(at(0)), resumedAt: new Date(clock) })
+    })
+
+    it('does not save an agent as working that stopped while it was being read', async () => {
+        const state = session()
+        const saved: IWrite[] = []
+
+        await handleHook(
+            { hook_event_name: 'SubagentStart', session_id: SESSION, transcript_path: main, ...agentInput },
+            { state, now: new Date(clock), wait: async () => state.stopAgent('a1'), save: async (writes: IWrite[]) => void saved.push(...writes) },
+        )
+
+        expect(saved).toEqual([])
+    })
+
+    it('leaves no marker for someone else’s agent', async () => {
+        const { shouldWatch } = await hook('SubagentStart', { agent_id: 'a1', agent_type: 'Explore' })
+
+        expect(shouldWatch).toBe(false)
+        expect(session().runningAgents()).toEqual([])
+    })
+})
+
+describe('the watcher', () => {
+    const update = jest.fn<(path: string, data: Record<string, unknown>) => Promise<void>>()
+
+    beforeEach(() => {
+        update.mockReset().mockResolvedValue(undefined)
+    })
+
+    /** Runs a watcher, doing one step between each of its waits. */
+    const run = async (steps: Array<() => unknown>) => {
+        let passes = 0
+        await watch({
+            state: session(),
+            sessionId: SESSION,
+            transcript: main,
+            now: () => clock,
+            wait: async (ms: number) => {
+                clock += ms
+                await steps[passes++]?.()
+                if (passes > 1000) throw new Error('never ended')
+            },
+            update,
+        })
+        return passes
+    }
+    const writesTo = (target: string) => update.mock.calls.filter(([written]) => written === target).map(([, data]) => data)
+    const stopAll = () => {
+        session().stopAgent('a1')
+        session().setCeo({ isWorking: false })
+    }
+    const startAgent = (info: object = {}) => {
+        writeFileSync(agentFile, jsonl([prompt(0), reply(10, 'm1', 5)]))
+        session().startAgent('a1', { agentType: QA, ...info })
+    }
+    const ceoWorks = () => {
+        writeFileSync(main, jsonl([teamCommand(0), reply(10, 'c1', 9)]))
+        session().setCeo({ isWorking: true, isSaved: true })
+    }
+
+    it('writes only figures, of Ashen and of running agents', async () => {
+        startAgent()
+        ceoWorks()
+
+        await run([() => {}, stopAll])
+
+        expect(writesTo(AGENT)).toEqual([{ tokensByDay: { '2026-12-26': 5 }, cacheByDay: { '2026-12-26': 5 }, activeSeconds: 10 }])
+        expect(writesTo(CEO)).toEqual([{ tokensByDay: { '2026-12-26': 9 }, cacheByDay: { '2026-12-26': 5 }, activeSeconds: 10 }])
+    })
+
+    it('writes nothing while nothing changes, and only what did', async () => {
+        startAgent()
+
+        await run([() => {}, () => {}, () => appendFileSync(agentFile, jsonl([reply(10, 'm2', 1)])), stopAll])
+
+        expect(writesTo(AGENT)).toHaveLength(2)
+        expect(writesTo(AGENT)[1]).toEqual({ tokensByDay: { '2026-12-26': 6 }, cacheByDay: { '2026-12-26': 10 } })
+    })
+
+    it('tries again after a write that failed', async () => {
+        startAgent()
+        update.mockRejectedValueOnce(new Error('offline'))
+
+        await run([() => {}, () => {}, stopAll])
+
+        expect(writesTo(AGENT)).toHaveLength(2)
+    })
+
+    it('leaves a finished agent and a stopped Ashen alone', async () => {
+        startAgent()
+        ceoWorks()
+
+        await run([stopAll])
+
+        expect(update).not.toHaveBeenCalled()
+    })
+
+    it('writes the title once it is known, while the job has the placeholder', async () => {
+        startAgent({ isUntitled: true })
+
+        await run([() => {}, () => meta(), () => {}, stopAll])
+
+        expect(writesTo(AGENT).filter((data) => 'title' in data)).toEqual([{ title: 'test the page' }])
+    })
+
+    it('never writes the title of a job that already has its name', async () => {
+        startAgent()
+        meta()
+
+        await run([() => {}, stopAll])
+
+        expect(writesTo(AGENT)[0]).not.toHaveProperty('title')
+    })
+
+    it('ends when Ashen has stopped and no agent runs', async () => {
+        startAgent()
+        session().setCeo({ isWorking: false })
+
+        const passes = await run([() => {}, () => session().stopAgent('a1')])
+
+        expect(passes).toBe(2)
+    })
+
+    it('runs on while a background agent works after Ashen stopped', async () => {
+        startAgent()
+        session().setCeo({ isWorking: false })
+
+        const passes = await run([() => {}, () => {}, () => {}, stopAll])
+
+        expect(passes).toBe(4)
+    })
+
+    it('ends after 30 minutes without a change, and forgets the dead agents', async () => {
+        startAgent()
+
+        const passes = await run([])
+
+        expect(passes).toBe(91)
+        expect(session().runningAgents()).toEqual([])
+    })
+
+    it('ends after 3 hours at most', async () => {
+        startAgent()
+        let count = 0
+        const grow = () => appendFileSync(agentFile, jsonl([reply(10, `n${count++}`, 1)]))
+
+        const passes = await run(Array.from({ length: 1000 }, () => grow))
+
+        expect(passes).toBe(540)
+    })
+
+    it('does nothing when another one is watching', async () => {
+        alive.add(200)
+        session(200).takeLock()
+
+        expect(await run([])).toBe(0)
+    })
+
+    it('frees the lock when it ends', async () => {
+        await run([])
+        alive.add(200)
+
+        expect(session(200).takeLock()).toBe(true)
+    })
+})
+
+describe('updating part of a job', () => {
+    const patch = jest.fn<(path: string, body: unknown, options?: { queryParams: URLSearchParams }) => Promise<unknown>>(async () => ({}))
+    const store = createStore({ patch }, 'demo')
+
+    beforeEach(() => {
+        patch.mockClear()
+    })
+
+    it('names only those fields, on a job that exists', async () => {
+        await store.update('agentJobs/a1', { activeSeconds: 3 })
+
+        expect(patch.mock.calls[0][2]!.queryParams.toString()).toBe('updateMask.fieldPaths=activeSeconds&currentDocument.exists=true')
+    })
+
+    it.each([
+        ['agentLimits/latest', { activeSeconds: 1 }],
+        ['staff/a', { title: 'x' }],
+        ['agentJobs/a1', { status: 'working' }],
+        ['agentJobs/a1', { endedAt: null }],
+    ])('refuses %s %o', async (target, data) => {
+        await expect(store.update(target, data)).rejects.toThrow('Refused')
+        expect(patch).not.toHaveBeenCalled()
+    })
+})

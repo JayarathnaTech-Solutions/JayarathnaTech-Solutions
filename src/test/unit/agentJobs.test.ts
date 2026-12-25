@@ -37,6 +37,18 @@ describe('agentJobFromDoc', () => {
     })
 })
 
+describe('a job’s present stretch', () => {
+    it('is read as an ISO time when saved', () => {
+        const job = agentJobFromDoc(docOf({ ...stored, resumedAt: stored.endedAt }))
+
+        expect(job.resumedAt).toBe('2026-12-25T19:22:59.000Z')
+    })
+
+    it('is left off an older job', () => {
+        expect(agentJobFromDoc(docOf(stored))).not.toHaveProperty('resumedAt')
+    })
+})
+
 describe('agentLimitsFromDoc', () => {
     it('maps the saved limits', () => {
         const limits = agentLimitsFromDoc(docOf({ fiveHourPercent: 12, weeklyPercent: 40, savedAt: stored.endedAt }))

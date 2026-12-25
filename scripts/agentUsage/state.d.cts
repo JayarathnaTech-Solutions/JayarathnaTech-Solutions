@@ -1,0 +1,21 @@
+// Types for the tests, which TypeScript checks; the script itself is plain Node.
+export interface ICeoState {
+    isWorking?: boolean
+    isSaved?: boolean
+}
+export interface ISessionState {
+    startAgent: (id: string, info: object) => void
+    stopAgent: (id: string) => void
+    agent: (id: string) => object | null
+    runningAgents: () => [string, object][]
+    ceo: () => ICeoState | null
+    setCeo: (ceo: ICeoState) => void
+    takeLock: () => boolean
+    beat: () => boolean
+    releaseLock: () => void
+}
+export function openSession(
+    root: string,
+    sessionId: string,
+    options?: { pid?: number; now?: () => number; isAlive?: (pid: number) => boolean },
+): ISessionState

@@ -13,12 +13,30 @@ const valueOf = (value) => {
 
 const fieldsOf = (data) => Object.fromEntries(Object.entries(data).map(([key, value]) => [key, valueOf(value)]))
 
-/** `client` is firebase-tools' API client; a write replaces the whole document. */
-const createStore = (client, project) => ({
-    write: async (target, data) => {
-        if (!ALLOWED.test(target)) throw new Error(`Refused to write ${target}`)
-        await client.patch(`/projects/${project}/databases/(default)/documents/${target}`, { fields: fieldsOf(data) })
-    },
-})
+// All a running job's update may change, so it can never undo a finish.
+const UPDATABLE = ['tokensByDay', 'cacheByDay', 'activeSeconds', 'title']
+
+/**
+ * `client` is firebase-tools' API client. A write replaces the whole document;
+ * an update changes the named fields of one that exists.
+ */
+const createStore = (client, project) => {
+    const urlOf = (target) => `/projects/${project}/databases/(default)/documents/${target}`
+
+    return {
+        write: async (target, data) => {
+            if (!ALLOWED.test(target)) throw new Error(`Refused to write ${target}`)
+            await client.patch(urlOf(target), { fields: fieldsOf(data) })
+        },
+        update: async (target, data) => {
+            const fields = Object.keys(data)
+            const isAllowed = ALLOWED.test(target) && target.startsWith('agentJobs/')
+            if (!isAllowed || !fields.every((field) => UPDATABLE.includes(field))) throw new Error(`Refused to update ${target}`)
+            const queryParams = new URLSearchParams(fields.map((field) => ['updateMask.fieldPaths', field]))
+            queryParams.append('currentDocument.exists', 'true')
+            await client.patch(urlOf(target), { fields: fieldsOf(data) }, { queryParams })
+        },
+    }
+}
 
 module.exports = { createStore }

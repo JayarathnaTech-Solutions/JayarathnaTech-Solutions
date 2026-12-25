@@ -198,6 +198,18 @@ describe('AI team on the Dashboard', () => {
         expect(team()).toHaveTextContent(/Last job: Nethmi, 3:36\sPM/)
     })
 
+    it('counts a resumed job from when it was resumed, on the card and in the panel', async () => {
+        mockReducedMotion(true)
+        teamIs([{ ...runningJob('ashen', at(9, 0), 'Running the team'), resumedAt: at(15, 33).toISOString() }])
+        const user = setup()
+        await renderDashboard()
+
+        await user.click(card('Ashen'))
+
+        expect(card('Ashen')).toHaveAccessibleName(/Working.*Running the team.*\b7 min so far/)
+        expect(screen.getByRole('dialog')).toHaveTextContent(/Working now 7 min so far/)
+    })
+
     it('shows who is working and counts the minutes up', async () => {
         teamIs([runningJob('kavindu', at(15, 28))])
         await renderDashboard()
