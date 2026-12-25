@@ -5,13 +5,21 @@ service cloud.firestore {
     // `staff` doc id is the person's email, not their uid — invites are created
     // by email before the invitee has ever signed in (no Cloud Functions means
     // no server-side step to reconcile a uid after the fact).
+    //
+    // So the email has to be proven. Anyone can register a password login with
+    // an address that isn't theirs; Google's addresses are always verified, and
+    // a password login works only once an admin has marked it verified.
+    function hasVerifiedEmail() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
     function isStaff() {
-      return request.auth != null
+      return hasVerifiedEmail()
         && exists(/databases/$(database)/documents/staff/$(request.auth.token.email));
     }
 
     function isAdmin() {
-      return request.auth != null
+      return hasVerifiedEmail()
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'admin';
     }
 
@@ -19,13 +27,19 @@ service cloud.firestore {
     // string: an earlier version doing that tripped a "Null value error" in
     // the rules evaluator.
     function isHr() {
-      return request.auth != null
+      return hasVerifiedEmail()
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'hr';
     }
 
     function isEditor() {
-      return request.auth != null
+      return hasVerifiedEmail()
         && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role == 'editor';
+    }
+
+    // The roles that work in the company's accounts.
+    function keepsAccounts() {
+      return hasVerifiedEmail()
+        && get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.role in ['admin', 'finance'];
     }
 
     // Blocks `javascript:`/`data:`/etc. URIs from being stored in fields the
@@ -43,27 +57,27 @@ service cloud.firestore {
     }
 
     match /staff/{staffId} {
-      allow get: if request.auth != null && request.auth.token.email == staffId;
+      allow get: if hasVerifiedEmail() && request.auth.token.email == staffId;
       allow list: if isAdmin() || isHr();
       // Admin has no target-role restriction. HR gets the same create/update/
-      // delete powers, EXCEPT it can never touch an admin account: not the
-      // existing doc (resource.data.role), not the incoming one (promoting
-      // someone to admin), so HR can't edit/delete admins or self-promote.
+      // delete powers, EXCEPT it can never touch an admin or finance account:
+      // not the existing doc (resource.data.role), not the incoming one
+      // (promoting someone), so HR can't hand out or take those, or self-promote.
       // Neither role can change their OWN role — otherwise a self-demotion
       // (accidental or not) can lock an admin/hr account out with no other
       // staff member around to undo it; self can still rename via the
       // dedicated name-only rule below.
       allow create, update: if isAdmin()
-        && request.resource.data.role in ['admin', 'editor', 'developer', 'hr', 'qa', 'intern', 'uiux']
+        && request.resource.data.role in ['admin', 'finance', 'editor', 'developer', 'hr', 'qa', 'intern', 'uiux']
         && request.auth.token.email != staffId;
       allow create, update: if isHr()
-        && (resource == null || resource.data.role != 'admin')
+        && (resource == null || !(resource.data.role in ['admin', 'finance']))
         && request.resource.data.role in ['editor', 'developer', 'hr', 'qa', 'intern', 'uiux']
         && request.auth.token.email != staffId;
-      allow update: if request.auth.token.email == staffId
+      allow update: if hasVerifiedEmail() && request.auth.token.email == staffId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
       allow delete: if isAdmin();
-      allow delete: if isHr() && resource.data.role != 'admin';
+      allow delete: if isHr() && !(resource.data.role in ['admin', 'finance']);
     }
 
     // Sensitive personal data (NIC, birthday, address, phones, NIC scans),
@@ -95,8 +109,8 @@ service cloud.firestore {
     // Auth uid of a customer portal login; that portal is gone, so an account
     // that can still sign in must not reach anything here.
     match /customers/{customerId} {
-      allow read, delete: if isAdmin();
-      allow create, update: if isAdmin()
+      allow read, delete: if keepsAccounts();
+      allow create, update: if keepsAccounts()
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0;
     }
@@ -112,18 +126,18 @@ service cloud.firestore {
     // The engagements feature was removed. Its records stay readable so the
     // admin panel can tell which old invoices belong to a deleted engagement.
     match /engagements/{engagementId} {
-      allow read: if isAdmin();
+      allow read: if keepsAccounts();
     }
 
     // The last number given out for `invoices` and `receipts`. It only ever
     // moves forward by one, so a number is never skipped or handed out twice.
     match /counters/{counterId} {
-      allow get: if isAdmin();
-      allow create: if isAdmin()
+      allow get: if keepsAccounts();
+      allow create: if keepsAccounts()
         && counterId in ['invoices', 'receipts']
         && request.resource.data.keys().hasOnly(['last'])
         && request.resource.data.last == 1;
-      allow update: if isAdmin()
+      allow update: if keepsAccounts()
         && request.resource.data.keys().hasOnly(['last'])
         && request.resource.data.last == resource.data.last + 1;
     }
@@ -155,9 +169,9 @@ service cloud.firestore {
         return resource.data.get('total', resource.data.get('amount', 0));
       }
 
-      allow read: if isAdmin();
+      allow read: if keepsAccounts();
 
-      allow create: if isAdmin()
+      allow create: if keepsAccounts()
         && takesNextNumber('invoices', 'INV', invoiceId)
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0
@@ -167,7 +181,7 @@ service cloud.firestore {
         && request.resource.data.amountPaid == 0
         && !('voidedAt' in request.resource.data);
 
-      allow update: if isAdmin()
+      allow update: if keepsAccounts()
         && resource.data.get('voidedAt', null) == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountPaid'])
         && request.resource.data.amountPaid is number
@@ -176,7 +190,7 @@ service cloud.firestore {
 
       // Nothing may still count as paid on a void invoice, so its receipts
       // have to be voided first.
-      allow update: if isAdmin()
+      allow update: if keepsAccounts()
         && voidsDocument()
         && request.resource.data.amountPaid == 0
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -188,12 +202,12 @@ service cloud.firestore {
         return /databases/$(database)/documents/invoices/$(invoiceId);
       }
 
-      allow read: if isAdmin();
+      allow read: if keepsAccounts();
 
       // Creating or voiding a receipt has to move the invoice's paid amount in
       // the same transaction, or the two would disagree. Direction only: the
       // exact sum is rounded to cents by the app and may differ in float maths.
-      allow create: if isAdmin()
+      allow create: if keepsAccounts()
         && takesNextNumber('receipts', 'RCT', receiptId)
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
@@ -202,7 +216,7 @@ service cloud.firestore {
         && getAfter(invoicePath(request.resource.data.invoiceId)).data.amountPaid
              > get(invoicePath(request.resource.data.invoiceId)).data.get('amountPaid', 0);
 
-      allow update: if isAdmin()
+      allow update: if keepsAccounts()
         && voidsDocument()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voidedAt', 'voidedBy', 'voidReason'])
         && getAfter(invoicePath(resource.data.invoiceId)).data.amountPaid
@@ -227,11 +241,11 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp;
       }
 
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin()
+      allow read, delete: if keepsAccounts();
+      allow create: if keepsAccounts()
         && isExpense()
         && request.resource.data.createdBy == request.auth.token.email;
-      allow update: if isAdmin()
+      allow update: if keepsAccounts()
         && isExpense()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt']);
     }

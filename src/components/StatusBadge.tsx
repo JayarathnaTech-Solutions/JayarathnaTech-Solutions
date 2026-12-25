@@ -6,6 +6,7 @@ const statusStyles: Record<string, string> = {
     pending: 'bg-amber-500/10 text-amber-600',
     approved: 'bg-emerald-500/10 text-emerald-600',
     admin: 'bg-blue-500/10 text-blue-600',
+    finance: 'bg-emerald-500/10 text-emerald-600',
     editor: 'bg-slate-200 text-slate-700',
     developer: 'bg-violet-500/10 text-violet-600',
     hr: 'bg-teal-500/10 text-teal-600',

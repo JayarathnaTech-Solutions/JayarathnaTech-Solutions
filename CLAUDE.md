@@ -10,7 +10,7 @@ route trees in `src/App.tsx`:
 - **Public site** (`/`): Home, About, Services, Projects + detail, Blog + post, Contact,
   tokenized testimonial submission (`/testimonial/:token`), 404. Floating Gemini chat
   widget on every public page.
-- **Admin dashboard** (`/admin/*`, Google sign-in, invite-only staff): Dashboard,
+- **Admin dashboard** (`/admin/*`, Google or password sign-in, invite-only staff): Dashboard,
   Projects, Companies, Testimonials, Accounts (Quotes with AI requirement refinement,
   optional 50/50 split and bank details on the PDF; Invoices; Receipts; Expenses; Reports),
   Customers (contact records, no login), Agreements, Staff, Settings (the one
@@ -78,6 +78,9 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
 - **Firebase** — Auth + Firestore only, **Spark (free) tier: no Cloud Functions, no
   Firebase Storage**. Project: `jayarathnatech-solutions`
   - Staff: Google sign-in, `staff` collection keyed by **email**
+  - AI agents are on the same list. Those that work in the panel have a password login, made in
+    the Firebase console and then marked email-verified; the rest have a doc id that is not an
+    email (`ashen-perera`), so nobody can sign in as them
   - Nobody else signs in; `customers` holds contact records
 - **Cloudinary** — unsigned client-side uploads (`src/lib/cloudinary.ts`), with
   separate presets for public images and staff NIC images
@@ -219,7 +222,7 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 
 ## Expenses
 
-- Saved in `expenses` (admin-only), written through `src/lib/expenses.ts`; the sums are pure
+- Saved in `expenses` (admin and finance), written through `src/lib/expenses.ts`; the sums are pure
   functions in `src/lib/expenseReport.ts`. They can be edited and deleted.
 - `project` is free text, compared without case or outer spaces. Receipts hold no project, so
   Received and Left are only shown for all projects together.
@@ -235,14 +238,16 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 
 ## Roles and access
 
-`StaffRole` = `admin | editor | developer | hr | qa | intern | uiux`.
+`StaffRole` = `admin | finance | editor | developer | hr | qa | intern | uiux`.
 
 - `admin` — everything, including Invoices, Receipts, Expenses, Reports, Staff, Customers, Settings
+- `finance` — Quotes, Invoices, Receipts, Expenses, Reports, Customers. Only an admin can give or
+  take this role
 - `editor` — Dashboard, Projects, Companies, Testimonials, Quotes, Agreements;
-  none of the admin-only pages above
+  none of the other pages above
 - `developer` / `qa` / `intern` / `uiux` — no pages; `AdminLayout` tells them so
 - `hr` — Staff page only, plus `staffRecords` (personal info/NIC images), never for
-  admin targets
+  admin or finance targets
 
 UI enforcement is `visibleTo` in `src/admin/adminNav.ts`; `src/admin/AdminLayout.tsx` sends
 a role away from pages it isn't listed for. **The real enforcement is `firestore.rules`**; when adding
@@ -256,8 +261,10 @@ a role or page, update both, plus the rules tests.
 - No backend besides Firestore rules and the stateless Gemini proxies, so
   `firestore.rules` is the only data-access safeguard. Treat rules changes as
   security-sensitive and cover them in `src/test/rules/`. Key invariants:
-  - Invoices, receipts, expenses, counters and customers are admin-only; old engagements are
-    admin-read, never written, and their chat is closed to everyone
+  - Staff access needs a **verified** email: anyone can register a password login with someone
+    else's address
+  - Invoices, receipts, expenses, counters and customers are for admin and finance; old
+    engagements are readable by both, never written, and their chat is closed to everyone
   - Counters only go up by one, and a new document must use the number just taken
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted
   - URL fields must be `https://`

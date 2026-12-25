@@ -5,6 +5,7 @@ import { auth } from '../../firebase/config'
 import { useAuthStatus } from '../useAuthStatus'
 import { Logo } from '../../components/Logo'
 import { Seo } from '../../components/Seo'
+import { PasswordSignIn } from '../components/PasswordSignIn'
 
 type SignInStatus = 'idle' | 'signing-in' | 'error'
 
@@ -75,9 +76,12 @@ export function Login() {
                             <p className="mt-4 text-sm text-red-600">Sign-in failed — please try again.</p>
                         )}
 
+                        <p className="my-5 text-xs text-slate-500">or with a password</p>
+                        <PasswordSignIn />
+
                         {authStatus.status === 'not-staff' && (
                             <div className="mt-4 space-y-2">
-                                <p className="text-sm text-red-600">This Google account isn&rsquo;t on the staff list.</p>
+                                <p className="text-sm text-red-600">This account isn&rsquo;t on the staff list.</p>
                                 <button
                                     type="button"
                                     onClick={() => signOut(auth)}

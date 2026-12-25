@@ -83,26 +83,26 @@ async function seedStaff() {
 beforeEach(seedStaff)
 
 function adminDb() {
-    return testEnv.authenticatedContext('admin-uid', { email: ADMIN_EMAIL }).firestore()
+    return testEnv.authenticatedContext('admin-uid', { email: ADMIN_EMAIL, email_verified: true }).firestore()
 }
 function editorDb() {
-    return testEnv.authenticatedContext('editor-uid', { email: EDITOR_EMAIL }).firestore()
+    return testEnv.authenticatedContext('editor-uid', { email: EDITOR_EMAIL, email_verified: true }).firestore()
 }
 function hrDb() {
-    return testEnv.authenticatedContext('hr-uid', { email: HR_EMAIL }).firestore()
+    return testEnv.authenticatedContext('hr-uid', { email: HR_EMAIL, email_verified: true }).firestore()
 }
 function qaDb() {
-    return testEnv.authenticatedContext('qa-uid', { email: QA_EMAIL }).firestore()
+    return testEnv.authenticatedContext('qa-uid', { email: QA_EMAIL, email_verified: true }).firestore()
 }
 function internDb() {
-    return testEnv.authenticatedContext('intern-uid', { email: INTERN_EMAIL }).firestore()
+    return testEnv.authenticatedContext('intern-uid', { email: INTERN_EMAIL, email_verified: true }).firestore()
 }
 function uiuxDb() {
-    return testEnv.authenticatedContext('uiux-uid', { email: UIUX_EMAIL }).firestore()
+    return testEnv.authenticatedContext('uiux-uid', { email: UIUX_EMAIL, email_verified: true }).firestore()
 }
 // Signed in with Google, but never invited — not present in `staff`.
 function outsiderDb() {
-    return testEnv.authenticatedContext('outsider-uid', { email: OUTSIDER_EMAIL }).firestore()
+    return testEnv.authenticatedContext('outsider-uid', { email: OUTSIDER_EMAIL, email_verified: true }).firestore()
 }
 function publicDb() {
     return testEnv.unauthenticatedContext().firestore()

@@ -18,6 +18,7 @@ import {
     formatCurrency,
     lineItemTotal,
 } from '../../lib/quote'
+import { ACCOUNT_ROLES } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { SlidePanel } from '../../components/SlidePanel'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -521,9 +522,9 @@ const QuoteInvoiceLink = ({ quote }: { quote: Quote }) => {
 }
 
 export function AdminQuotes() {
-    // Invoices are admin-only, and editors share this page.
+    // Editors share this page but can't open invoices.
     const { staff } = useAuth()
-    const canInvoice = staff.role === 'admin'
+    const canInvoice = ACCOUNT_ROLES.includes(staff.role)
     const [filter, setFilter] = useState<QuoteStatus | 'all'>('all')
     const { quotes, reload } = useQuotes(filter)
     const [panelOpen, setPanelOpen] = useState(false)

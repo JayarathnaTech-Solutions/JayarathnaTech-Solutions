@@ -42,10 +42,10 @@ beforeEach(async () => {
 })
 
 function adminDb() {
-    return testEnv.authenticatedContext('admin-uid', { email: ADMIN_EMAIL }).firestore()
+    return testEnv.authenticatedContext('admin-uid', { email: ADMIN_EMAIL, email_verified: true }).firestore()
 }
 function editorDb() {
-    return testEnv.authenticatedContext('editor-uid', { email: EDITOR_EMAIL }).firestore()
+    return testEnv.authenticatedContext('editor-uid', { email: EDITOR_EMAIL, email_verified: true }).firestore()
 }
 function customerDb() {
     return testEnv.authenticatedContext(CUSTOMER_UID, { email: CUSTOMER_EMAIL, email_verified: true }).firestore()

@@ -4,6 +4,7 @@ import { db } from '../../firebase/config'
 import { staffMemberFromDoc, staffPersonalInfoFromDoc } from '../../lib/firestore'
 import { useFirestoreCollection } from '../../lib/useFirestoreCollection'
 import { formatDate } from '../../lib/format'
+import { ACCOUNT_ROLES } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { SlidePanel } from '../../components/SlidePanel'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -28,13 +29,13 @@ function useStaff() {
 function InviteForm({
     editing,
     invitedBy,
-    showAdminOption,
+    isAdmin,
     onSaved,
     onCancel,
 }: {
     editing: StaffMember | null
     invitedBy: string
-    showAdminOption: boolean
+    isAdmin: boolean
     onSaved: () => void
     onCancel: () => void
 }) {
@@ -101,7 +102,8 @@ function InviteForm({
                     <option value="" disabled>
                         Select role
                     </option>
-                    {showAdminOption && <option value="admin">Admin</option>}
+                    {isAdmin && <option value="admin">Admin</option>}
+                    {isAdmin && <option value="finance">Finance</option>}
                     <option value="editor">Editor</option>
                     <option value="developer">Developer</option>
                     <option value="qa">QA</option>
@@ -336,8 +338,8 @@ export function AdminStaff() {
                         <tbody className="divide-y divide-slate-200">
                             {staff.map((member) => {
                                 // HR has full parity with admin except it can never touch an
-                                // admin account — matches the firestore.rules boundary exactly.
-                                const blockedForHr = currentStaff.role === 'hr' && member.role === 'admin'
+                                // admin or finance account — matches the firestore.rules boundary exactly.
+                                const blockedForHr = currentStaff.role === 'hr' && ACCOUNT_ROLES.includes(member.role)
                                 // Neither admin nor hr can change their own role — a self-demotion
                                 // could lock the account out with no one else around to undo it.
                                 const isSelf = member.id === currentStaff.id
@@ -397,7 +399,7 @@ export function AdminStaff() {
                 <InviteForm
                     editing={editing}
                     invitedBy={currentStaff.email}
-                    showAdminOption={currentStaff.role === 'admin'}
+                    isAdmin={currentStaff.role === 'admin'}
                     onSaved={handleSaved}
                     onCancel={() => setPanelOpen(false)}
                 />

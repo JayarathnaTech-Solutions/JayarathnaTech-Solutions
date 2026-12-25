@@ -44,7 +44,7 @@ beforeEach(async () => {
     })
 })
 
-const signedInAs = (who: string) => testEnv.authenticatedContext(who, { email: `${who}@example.com` }).firestore()
+const signedInAs = (who: string) => testEnv.authenticatedContext(who, { email: `${who}@example.com`, email_verified: true }).firestore()
 
 describe('expenses', () => {
     it('lets an admin list them', async () => {

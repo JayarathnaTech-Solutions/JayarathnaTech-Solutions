@@ -17,6 +17,9 @@ import type { IAdminNavGroup, IAdminNavItem, StaffRole } from '../types'
 
 const CONTENT_ROLES: StaffRole[] = ['admin', 'editor']
 
+/** The roles that keep the company's accounts. */
+export const ACCOUNT_ROLES: StaffRole[] = ['admin', 'finance']
+
 // Hiding a link is only for tidiness: AdminLayout's redirect and
 // firestore.rules are what keep a role out of a page.
 const navGroups: IAdminNavGroup[] = [
@@ -32,17 +35,17 @@ const navGroups: IAdminNavGroup[] = [
     {
         heading: 'Accounts',
         items: [
-            { to: '/admin/quotes', label: 'Quotes', visibleTo: CONTENT_ROLES, icon: FileText },
-            { to: '/admin/invoices', label: 'Invoices', visibleTo: ['admin'], icon: ReceiptText },
-            { to: '/admin/receipts', label: 'Receipts', visibleTo: ['admin'], icon: HandCoins },
-            { to: '/admin/expenses', label: 'Expenses', visibleTo: ['admin'], icon: Wallet },
-            { to: '/admin/reports', label: 'Reports', visibleTo: ['admin'], icon: ChartColumn },
+            { to: '/admin/quotes', label: 'Quotes', visibleTo: ['admin', 'editor', 'finance'], icon: FileText },
+            { to: '/admin/invoices', label: 'Invoices', visibleTo: ACCOUNT_ROLES, icon: ReceiptText },
+            { to: '/admin/receipts', label: 'Receipts', visibleTo: ACCOUNT_ROLES, icon: HandCoins },
+            { to: '/admin/expenses', label: 'Expenses', visibleTo: ACCOUNT_ROLES, icon: Wallet },
+            { to: '/admin/reports', label: 'Reports', visibleTo: ACCOUNT_ROLES, icon: ChartColumn },
         ],
     },
     {
         heading: 'Customers',
         items: [
-            { to: '/admin/customers', label: 'Customers', visibleTo: ['admin'], icon: Users },
+            { to: '/admin/customers', label: 'Customers', visibleTo: ACCOUNT_ROLES, icon: Users },
             { to: '/admin/agreements', label: 'Agreements', visibleTo: CONTENT_ROLES, icon: FileSignature },
         ],
     },
@@ -70,6 +73,7 @@ export const findNavItem = (pathname: string): IAdminNavItem | undefined =>
 
 export const roleLabels: Record<StaffRole, string> = {
     admin: 'Admin',
+    finance: 'Finance',
     editor: 'Editor',
     developer: 'Developer',
     hr: 'HR',

@@ -22,7 +22,7 @@ function NotStaff() {
         <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-slate-50 px-6 text-center text-slate-900">
             <h1 className="text-2xl font-bold">Access restricted</h1>
             <p className="max-w-sm text-sm text-slate-500">
-                Your Google account isn&rsquo;t on the staff list. Admin access is invite-only — contact an
+                Your account isn&rsquo;t on the staff list. Admin access is invite-only — contact an
                 administrator if you believe this is a mistake.
             </p>
             <button

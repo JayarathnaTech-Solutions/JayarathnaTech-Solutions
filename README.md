@@ -19,10 +19,10 @@ development agency. One React app, route-segmented into a public site and a guar
 - **Testimonials** — approve, reject, or re-approve submissions, and generate invite links
 - **Quotes** — build client quotes with line items, margin/profit buffers, and PDF export
 - **Invoices, Receipts, Reports** — issue numbered invoices, record full or part payments,
-  void mistakes, and export PDFs and a sales report (admin-only)
+  void mistakes, and export PDFs and a sales report (admin and finance)
 - **Expenses** — what the company spends, by project and category, against what it received
-  (admin-only)
-- **Customers** — contact details used to fill in invoices (admin-only)
+  (admin and finance)
+- **Customers** — contact details used to fill in invoices (admin and finance)
 - **Agreements** — service agreements, saved and downloadable as PDFs, with an optional 50/50 payment split
 - **Staff** — invite and manage teammates by role (admin-only)
 

@@ -470,3 +470,9 @@ Replaces engagements and the customer portal (section 18).
 - [x] New quotes start in LKR
 - [x] Warn before invoicing a quote whose customer already has an invoice for the same amount
 - [x] Deploy the rules that open `expenses` before the site that uses them
+
+## 24. Admin — Finance Role and Password Sign-in
+- [x] Finance role for the accounts pages and customers; only an admin can give it
+- [x] Password sign-in beside Google, for staff without a Google account
+- [x] Staff access needs a verified email
+- [x] Deploy the rules before the site that uses them

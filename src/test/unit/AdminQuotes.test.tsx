@@ -302,6 +302,15 @@ describe('AdminQuotes', () => {
         )
     })
 
+    it('offers it to finance too', async () => {
+        signInAs('finance')
+        listQuotes(storedQuote({ status: 'accepted' }))
+
+        renderQuotes()
+
+        expect(await screen.findByRole('link', { name: /convert/i })).toBeInTheDocument()
+    })
+
     it('links to the invoice once there is one', async () => {
         listQuotes(storedQuote({ status: 'accepted', invoiceNumber: 'INV-000007' }))
 
