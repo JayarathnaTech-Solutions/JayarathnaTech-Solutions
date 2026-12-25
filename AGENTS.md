@@ -12,7 +12,7 @@ route trees in `src/App.tsx`:
   widget on every public page.
 - **Admin dashboard** (`/admin/*`, Google sign-in, invite-only staff): Dashboard,
   Projects, Companies, Testimonials, Accounts (Quotes with AI requirement refinement,
-  optional 50/50 split and bank details on the PDF; Invoices; Receipts; Reports),
+  optional 50/50 split and bank details on the PDF; Invoices; Receipts; Expenses; Reports),
   Customers (contact records, no login), Agreements, Staff, Settings (the one
   company bank account).
 
@@ -205,6 +205,8 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - Invoices opens on unpaid ones; a paid invoice is found under Receipts or its own tab.
 - A quote's "Convert to invoice" opens `/admin/invoices?quote=<id>`. Issuing it sets the
   quote to accepted with its `invoiceNumber`, so it isn't offered again.
+- Quotes invoiced before they stored an `invoiceNumber` still offer "Convert";
+  `findSameInvoice` warns when the customer already has an invoice for that amount.
 - **Old engagement invoices** live in the same `invoices` collection with a different shape
   (`engagementId`, `status`, `amount`), two halves per project. The docs can't be rewritten,
   so `loadBilling` fixes them on read:
@@ -214,6 +216,13 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
     `verifiedAt`, the day staff confirmed). `hasDocument: false` means there is no doc to void
   - `dropAbandonedInvoices` leaves out every invoice of a deleted engagement, paid or not.
     That and the project title are why `engagements` is still readable
+
+## Expenses
+
+- Saved in `expenses` (admin-only), written through `src/lib/expenses.ts`; the sums are pure
+  functions in `src/lib/expenseReport.ts`. They can be edited and deleted.
+- `project` is free text, compared without case or outer spaces. Receipts hold no project, so
+  Received and Left are only shown for all projects together.
 
 ## Agreements
 
@@ -228,7 +237,7 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 
 `StaffRole` = `admin | editor | developer | hr | qa | intern | uiux`.
 
-- `admin` — everything, including Invoices, Receipts, Reports, Staff, Customers, Settings
+- `admin` — everything, including Invoices, Receipts, Expenses, Reports, Staff, Customers, Settings
 - `editor` — Dashboard, Projects, Companies, Testimonials, Quotes, Agreements;
   none of the admin-only pages above
 - `developer` / `qa` / `intern` / `uiux` — no pages; `AdminLayout` tells them so
@@ -247,7 +256,7 @@ a role or page, update both, plus the rules tests.
 - No backend besides Firestore rules and the stateless Gemini proxies, so
   `firestore.rules` is the only data-access safeguard. Treat rules changes as
   security-sensitive and cover them in `src/test/rules/`. Key invariants:
-  - Invoices, receipts, counters and customers are admin-only; old engagements are
+  - Invoices, receipts, expenses, counters and customers are admin-only; old engagements are
     admin-read, never written, and their chat is closed to everyone
   - Counters only go up by one, and a new document must use the number just taken
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted

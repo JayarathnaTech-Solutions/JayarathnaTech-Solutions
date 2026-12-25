@@ -8,6 +8,8 @@ interface TextInputProps {
     onChange: (value: string) => void
     type?: 'text' | 'email' | 'tel' | 'date' | 'number'
     placeholder?: string
+    /** A datalist to suggest values from. */
+    listId?: string
 }
 
 interface TextAreaProps {
@@ -51,13 +53,14 @@ const Labelled = ({ id, label, children }: { id: string; label: string; children
     </div>
 )
 
-export const TextInput = ({ id, label, value, onChange, type = 'text', placeholder }: TextInputProps) => (
+export const TextInput = ({ id, label, value, onChange, type = 'text', placeholder, listId }: TextInputProps) => (
     <Labelled id={id} label={label}>
         <input
             id={id}
             type={type}
             value={value}
             placeholder={placeholder}
+            list={listId}
             step={type === 'number' ? 'any' : undefined}
             min={type === 'number' ? 0 : undefined}
             onChange={(event) => onChange(event.target.value)}

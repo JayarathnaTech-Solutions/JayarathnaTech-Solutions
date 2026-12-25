@@ -1,4 +1,4 @@
-import type { BankDetails, Customer, IAgreement, IBillingContact, IInvoice, IReceipt, Project, Quote, StaffMember } from '../../types'
+import type { BankDetails, Customer, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, Project, Quote, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -95,6 +95,18 @@ export const buildAgreement = (overrides: Partial<IAgreement> = {}): IAgreement 
     splitPayment: true,
     signedOn: '2026-12-10',
     createdAt: '2026-12-10T06:00:00.000Z',
+    ...overrides,
+})
+
+export const buildExpense = (overrides: Partial<IExpense> = {}): IExpense => ({
+    id: 'expense1',
+    title: 'Domain renewal',
+    project: 'Ticketing Platform',
+    category: 'hosting',
+    amount: 4500,
+    currency: 'LKR',
+    spentOn: '2026-12-20',
+    createdAt: '2026-12-20T06:00:00.000Z',
     ...overrides,
 })
 

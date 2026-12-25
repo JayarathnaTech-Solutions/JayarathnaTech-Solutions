@@ -12,6 +12,7 @@ import type {
     Customer,
     IBillingContact,
     IAgreement,
+    IExpense,
     IInvoice,
     IReceipt,
     IVoidable,
@@ -139,6 +140,20 @@ export const agreementFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IAgr
         effectiveDate: data.effectiveDate,
         splitPayment: data.splitPayment,
         signedOn: data.signedOn,
+        createdAt: toIsoString(data.createdAt),
+    }
+}
+
+export const expenseFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IExpense => {
+    const data = doc.data()
+    return {
+        id: doc.id,
+        title: data.title,
+        project: data.project,
+        category: data.category,
+        amount: data.amount,
+        currency: data.currency,
+        spentOn: data.spentOn,
         createdAt: toIsoString(data.createdAt),
     }
 }

@@ -464,3 +464,9 @@ Replaces engagements and the customer portal (section 18).
 - [x] Admin accent changed from amber to the logo's blue
 - [x] Agreements saved in Firestore: list, edit, download again, delete; 50/50 split on or off
 - [x] Deploy the rules that open `agreements` before the site that uses them
+
+## 23. Admin — Expenses
+- [x] Expenses page: add, edit, delete; dates, currency and project filters; received, spent and left
+- [x] New quotes start in LKR
+- [x] Warn before invoicing a quote whose customer already has an invoice for the same amount
+- [x] Deploy the rules that open `expenses` before the site that uses them

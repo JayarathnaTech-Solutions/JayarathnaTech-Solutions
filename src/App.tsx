@@ -23,6 +23,7 @@ import { AdminTestimonials } from './admin/pages/Testimonials'
 import { AdminQuotes } from './admin/pages/Quotes'
 import { AdminInvoices } from './admin/pages/Invoices'
 import { AdminReceipts } from './admin/pages/Receipts'
+import { AdminExpenses } from './admin/pages/Expenses'
 import { AdminReports } from './admin/pages/Reports'
 import { AdminAgreements } from './admin/pages/Agreements'
 import { AdminStaff } from './admin/pages/Staff'
@@ -50,6 +51,7 @@ const adminRoutes = (
       <Route path="quotes" element={<AdminQuotes />} />
       <Route path="invoices" element={<AdminInvoices />} />
       <Route path="receipts" element={<AdminReceipts />} />
+      <Route path="expenses" element={<AdminExpenses />} />
       <Route path="reports" element={<AdminReports />} />
       <Route path="agreements" element={<AdminAgreements />} />
       <Route path="staff" element={<AdminStaff />} />

@@ -11,6 +11,7 @@ import {
     Star,
     UserCog,
     Users,
+    Wallet,
 } from 'lucide-react'
 import type { IAdminNavGroup, IAdminNavItem, StaffRole } from '../types'
 
@@ -34,6 +35,7 @@ const navGroups: IAdminNavGroup[] = [
             { to: '/admin/quotes', label: 'Quotes', visibleTo: CONTENT_ROLES, icon: FileText },
             { to: '/admin/invoices', label: 'Invoices', visibleTo: ['admin'], icon: ReceiptText },
             { to: '/admin/receipts', label: 'Receipts', visibleTo: ['admin'], icon: HandCoins },
+            { to: '/admin/expenses', label: 'Expenses', visibleTo: ['admin'], icon: Wallet },
             { to: '/admin/reports', label: 'Reports', visibleTo: ['admin'], icon: ChartColumn },
         ],
     },

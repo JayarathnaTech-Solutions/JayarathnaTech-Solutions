@@ -209,6 +209,33 @@ service cloud.firestore {
              < get(invoicePath(resource.data.invoiceId)).data.amountPaid;
     }
 
+    // The company's own spending. Unlike invoices and receipts nobody outside
+    // holds a copy, so a mistake may be corrected or deleted.
+    match /expenses/{expenseId} {
+      function isExpense() {
+        return request.resource.data.keys().hasOnly(['title', 'project', 'category', 'amount', 'currency',
+               'spentOn', 'createdBy', 'createdAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.project is string
+          && request.resource.data.category in ['hosting', 'software', 'wages', 'equipment', 'marketing', 'travel', 'other']
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.currency in ['LKR', 'USD']
+          && request.resource.data.spentOn is string
+          && request.resource.data.spentOn.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.createdAt is timestamp;
+      }
+
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin()
+        && isExpense()
+        && request.resource.data.createdBy == request.auth.token.email;
+      allow update: if isAdmin()
+        && isExpense()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt']);
+    }
+
     match /projects/{projectId} {
       allow read: if true;
       allow create, update, delete: if isStaff();

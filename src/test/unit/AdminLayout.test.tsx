@@ -57,6 +57,7 @@ describe('AdminLayout', () => {
             'Quotes',
             'Invoices',
             'Receipts',
+            'Expenses',
             'Reports',
             'Customers',
             'Agreements',
@@ -88,6 +89,7 @@ describe('AdminLayout', () => {
     it.each([
         ['hr', '/admin', 'Staff page'],
         ['editor', '/admin/invoices', 'Dashboard page'],
+        ['editor', '/admin/expenses', 'Dashboard page'],
     ] as const)('sends %s from %s to a page they can open', (role, route, expected) => {
         renderLayout(role, route)
 
