@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { issueInvoice } from '../../../lib/billing'
-import { addDays, calcInvoiceTotals, findInvoiceProblem, invoiceItemsFromQuote, toDay } from '../../../lib/invoices'
+import { addDays, calcInvoiceTotals, findInvoiceProblem, findSameInvoice, formatDay, invoiceItemsFromQuote, toDay } from '../../../lib/invoices'
 import { formatMoney } from '../../../lib/dashboardMetrics'
 import { adminIconButtonClass, adminLabelClass, inputClass } from '../../../lib/ui'
 import { useInvoiceSources } from '../../../lib/useInvoiceSources'
@@ -24,6 +24,8 @@ interface InvoiceFormProps {
     copyOf: IInvoice | null
     /** A quote to fill the form in from right away. */
     startQuoteId: string | null
+    /** Invoices already issued, to warn before billing for the same thing twice. */
+    invoices: IInvoice[]
     staffEmail: string
     onSaved: (number: string) => void
     onCancel: () => void
@@ -133,7 +135,7 @@ const ItemsEditor = ({ items, onChange }: ItemsEditorProps) => {
     )
 }
 
-const InvoiceFields = ({ sources, copyOf, startQuoteId, staffEmail, onSaved, onCancel }: InvoiceFieldsProps) => {
+const InvoiceFields = ({ sources, copyOf, startQuoteId, invoices, staffEmail, onSaved, onCancel }: InvoiceFieldsProps) => {
     const { customers, quotes } = sources
     const startQuote = quotes.find((quote) => quote.id === startQuoteId)
     const [invoice, setInvoice] = useState(() => startInvoice(copyOf, startQuote))
@@ -143,6 +145,7 @@ const InvoiceFields = ({ sources, copyOf, startQuoteId, staffEmail, onSaved, onC
 
     const change = (changes: Partial<INewInvoice>) => setInvoice((current) => ({ ...current, ...changes }))
     const totals = calcInvoiceTotals(invoice.items, invoice.taxPercent)
+    const sameInvoice = quoteId ? findSameInvoice(invoice, invoices) : undefined
 
     const fillFromCustomer = (id: string) => {
         setCustomerId(id)
@@ -268,6 +271,12 @@ const InvoiceFields = ({ sources, copyOf, startQuoteId, staffEmail, onSaved, onC
             <p className="text-xs text-admin-body">
                 An issued invoice can’t be edited. If something is wrong, void it and issue a copy.
             </p>
+            {sameInvoice && (
+                <p role="note" className="rounded-lg border border-admin-accent/40 bg-admin-accent/10 px-3 py-2.5 text-sm text-white">
+                    {sameInvoice.billTo.name} already has {sameInvoice.number} for {formatMoney(sameInvoice.total, sameInvoice.currency)}
+                    , dated {formatDay(sameInvoice.issueDate)}. Issue this one only if it is for something else.
+                </p>
+            )}
             <FormFooter problem={problem} saving={saving} submitLabel="Issue invoice" onCancel={onCancel} />
         </form>
     )

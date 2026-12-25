@@ -236,6 +236,7 @@ export const AdminInvoices = () => {
                     <InvoiceForm
                         copyOf={panel.copyOf}
                         startQuoteId={panel.quoteId}
+                        invoices={billing?.invoices ?? []}
                         staffEmail={staff.email}
                         onSaved={(number) => finish(`${number} is issued.`)}
                         onCancel={() => setPanel(null)}

@@ -4,6 +4,7 @@ import {
     dropAbandonedInvoices,
     findInvoiceProblem,
     findPaymentProblem,
+    findSameInvoice,
     formatDay,
     formatDocumentNumber,
     invoiceItemsFromQuote,
@@ -279,5 +280,36 @@ describe('findInvoiceProblem', () => {
         const problem = findInvoiceProblem({ ...draft, items: [item], ...overrides })
 
         expect(problem).toBe(expected)
+    })
+})
+
+describe('findSameInvoice', () => {
+    const newInvoice = {
+        billTo: buildBillingContact({ name: 'Amaya', email: 'amaya@example.com' }),
+        issueDate: TODAY,
+        dueDate: TODAY,
+        items: [{ name: 'Website', description: '', quantity: 1, unitPrice: 1000 }],
+        currency: 'LKR' as const,
+        taxPercent: 0,
+        notes: '',
+    }
+
+    it.each([
+        ['name, however it was typed', { name: ' AMAYA ', email: '' }],
+        ['email', { name: 'Amaya Perera', email: 'Amaya@example.com' }],
+    ])('finds one for the same amount by %s', (_by, contact) => {
+        const existing = buildInvoice({ billTo: buildBillingContact(contact) })
+
+        expect(findSameInvoice(newInvoice, [existing])).toBe(existing)
+    })
+
+    it.each([
+        ['another customer', { billTo: buildBillingContact({ name: 'Nimal', email: 'nimal@example.com' }) }],
+        ['two customers without an email', { billTo: buildBillingContact({ name: 'Nimal', email: '' }) }],
+        ['another amount', { billTo: newInvoice.billTo, total: 999 }],
+        ['another currency', { billTo: newInvoice.billTo, currency: 'USD' as const }],
+        ['a void invoice', { billTo: newInvoice.billTo, voidedAt: '2026-12-01T00:00:00.000Z' }],
+    ])('ignores %s', (_what, overrides) => {
+        expect(findSameInvoice(newInvoice, [buildInvoice(overrides)])).toBeUndefined()
     })
 })

@@ -121,6 +121,18 @@ describe('AdminInvoices', () => {
         expect(screen.getByLabelText('Unit price')).toHaveValue(1000)
     })
 
+    it('warns when the quote looks invoiced already', async () => {
+        const invoiced = buildInvoice({ billTo: buildBillingContact({ name: 'Test Client' }), issueDate: '2026-12-10' })
+        jest.mocked(loadBilling).mockResolvedValue({ invoices: [invoiced], receipts: [] })
+        jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [buildQuote()], isLoading: false })
+
+        renderInvoices('/admin/invoices?quote=quote1')
+
+        expect(await screen.findByRole('note')).toHaveTextContent(
+            'Test Client already has INV-000001 for Rs. 1,000, dated 10 Dec 2026.',
+        )
+    })
+
     it('waits for the quote before showing the form', () => {
         jest.mocked(useInvoiceSources).mockReturnValue({ customers: [], quotes: [], isLoading: true })
 

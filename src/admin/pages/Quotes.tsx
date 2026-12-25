@@ -130,7 +130,7 @@ function QuoteForm({ quote, onSaved, onClose }: { quote: Quote | null; onSaved: 
     const [clientName, setClientName] = useState(quote?.clientName ?? '')
     const [clientEmail, setClientEmail] = useState(quote?.clientEmail ?? '')
     const [status, setStatus] = useState<QuoteStatus>(quote?.status ?? 'draft')
-    const [currency, setCurrency] = useState<QuoteCurrency>(quote?.currency ?? 'USD')
+    const [currency, setCurrency] = useState<QuoteCurrency>(quote?.currency ?? 'LKR')
     const [bufferPercent, setBufferPercent] = useState(quote?.bufferPercent ?? 0)
     const [profitPercent, setProfitPercent] = useState(quote?.profitPercent ?? 0)
     const [splitPayment, setSplitPayment] = useState(quote?.splitPayment ?? defaultSplitPayment)

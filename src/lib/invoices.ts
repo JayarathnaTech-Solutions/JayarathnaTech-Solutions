@@ -197,3 +197,21 @@ export const findInvoiceProblem = (invoice: INewInvoice): string | null => {
     if (!(invoice.taxPercent >= 0)) return 'Tax can’t be below zero.'
     return calcInvoiceTotals(invoice.items, invoice.taxPercent).total > 0 ? null : 'The invoice total must be above zero.'
 }
+
+const sameText = (a: string, b: string) => a.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * An invoice this one may be repeating: same customer, same amount. Quotes
+ * invoiced before they were linked to their invoice still look uninvoiced.
+ */
+export const findSameInvoice = (invoice: INewInvoice, invoices: IInvoice[]): IInvoice | undefined => {
+    const { total } = calcInvoiceTotals(invoice.items, invoice.taxPercent)
+
+    return invoices.find(
+        (other) =>
+            !other.voidedAt &&
+            other.currency === invoice.currency &&
+            other.total === total &&
+            (sameText(other.billTo.name, invoice.billTo.name) || sameText(other.billTo.email, invoice.billTo.email)),
+    )
+}

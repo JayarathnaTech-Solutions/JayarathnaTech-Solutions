@@ -110,6 +110,25 @@ describe('AdminQuotes', () => {
         expect(screen.getByText(/single payment/i)).toBeInTheDocument()
     })
 
+    it('starts a new quote in rupees', async () => {
+        const user = userEvent.setup()
+        renderQuotes()
+
+        await user.click(screen.getByRole('button', { name: /new quote/i }))
+
+        expect(screen.getByLabelText(/currency/i)).toHaveValue('LKR')
+    })
+
+    it('keeps the currency a quote was saved in', async () => {
+        listQuotes(storedQuote({ currency: 'USD' }))
+        const user = userEvent.setup()
+        renderQuotes()
+
+        await openStoredQuote(user)
+
+        expect(screen.getByLabelText(/currency/i)).toHaveValue('USD')
+    })
+
     it('saves a new quote with the full-payment decision', async () => {
         const user = userEvent.setup()
         renderQuotes()
