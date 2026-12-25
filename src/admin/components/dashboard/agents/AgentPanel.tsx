@@ -2,9 +2,12 @@ import { useRef, useState } from 'react'
 import { SlidePanel } from '../../../../components/SlidePanel'
 import { isWorking } from '../../../../lib/agentMetrics'
 import { agentOf, firstName } from './agentName'
+import { AgentTabs } from './AgentTabs'
 import { formatDayAndTime, formatDuration, formatSoFar, formatTokens } from './format'
+import { SkillsView } from './SkillsView'
+import { useSkillSaves } from './useSkillSaves'
 import type { IAgentJob } from '../../../../types'
-import type { IAgentFiguresProps, IAgentPanelProps, IJobRowProps } from './props'
+import type { IAgentBodyProps, IAgentFiguresProps, IAgentPanelProps, IAgentView, IJobRowProps } from './props'
 
 const PAGE = 20
 
@@ -34,18 +37,14 @@ const JobRow = ({ job, now }: IJobRowProps) => (
     </li>
 )
 
-const Figures = ({ summary, now, sentBackUnknown }: IAgentFiguresProps) => {
-    const [shown, setShown] = useState(PAGE)
-    const panelRef = useRef<HTMLDivElement>(null)
+const Figures = ({ summary, now, sentBackUnknown, shown, onMore }: IAgentFiguresProps) => {
     const { jobs, jobsDone, averageTokens, averageSeconds, cacheTotal } = summary
-    const { role } = agentOf(summary.agent)
     const running = jobs.filter((job) => isWorking(job, now))
     const ordered = [...running, ...jobs.filter((job) => !running.includes(job))]
 
     const showMore = () => {
         // The button goes away with the last page, and focus would leave the panel with it.
-        if (ordered.length <= shown + PAGE) panelRef.current?.focus({ preventScroll: true })
-        setShown(shown + PAGE)
+        onMore(ordered.length <= shown + PAGE)
     }
 
     const figures = [
@@ -56,10 +55,7 @@ const Figures = ({ summary, now, sentBackUnknown }: IAgentFiguresProps) => {
     ]
 
     return (
-        <div ref={panelRef} className="ai-panel" tabIndex={0} role="region" aria-label="Figures and jobs">
-            <p className="ai-panel-role">
-                {role}, {summary.isWorking ? 'working now' : 'idle'}
-            </p>
+        <>
             <h3>Efficiency</h3>
             <dl className="ai-efficiency">
                 {figures.map(([label, value]) => (
@@ -90,16 +86,70 @@ const Figures = ({ summary, now, sentBackUnknown }: IAgentFiguresProps) => {
                     Show more
                 </button>
             )}
+        </>
+    )
+}
+
+const AgentBody = ({ summary, now, sentBackUnknown, saves }: IAgentBodyProps) => {
+    const [view, setView] = useState<IAgentView>('work')
+    // Kept here so a look at Skills does not fold the job list up again.
+    const [shown, setShown] = useState(PAGE)
+    const workRef = useRef<HTMLDivElement>(null)
+    const skillsRef = useRef<HTMLDivElement>(null)
+    const { role } = agentOf(summary.agent)
+
+    const showMore = (isLastPage: boolean) => {
+        // The button goes away with the last page, and focus would leave the panel with it.
+        if (isLastPage) workRef.current?.focus({ preventScroll: true })
+        setShown(shown + PAGE)
+    }
+
+    // Both stay in the page so each tab has something to control.
+    const viewProps = (key: IAgentView) => ({
+        id: `ai-view-${key}`,
+        role: 'tabpanel',
+        className: 'ai-view',
+        'aria-labelledby': `ai-tab-${key}`,
+        hidden: view !== key,
+        // The panel's focus trap counts anything with a tabindex but -1.
+        tabIndex: view === key ? 0 : -1,
+    })
+
+    return (
+        <div className="ai-panel">
+            <p className="ai-panel-role">
+                {role}, {summary.isWorking ? 'working now' : 'idle'}
+            </p>
+            <AgentTabs label={firstName(summary.agent)} selected={view} onSelect={setView} />
+            <div ref={workRef} {...viewProps('work')}>
+                <Figures
+                    summary={summary}
+                    now={now}
+                    sentBackUnknown={sentBackUnknown}
+                    shown={shown}
+                    onMore={showMore}
+                />
+            </div>
+            <div ref={skillsRef} {...viewProps('skills')}>
+                {view === 'skills' && <SkillsView agent={summary.agent} saves={saves} focusTarget={skillsRef} />}
+            </div>
         </div>
     )
 }
 
-export const AgentPanel = ({ summary, onClose, ...rest }: IAgentPanelProps) => (
-    <SlidePanel
-        open={summary !== null}
-        title={summary ? firstName(summary.agent) : ''}
-        onClose={onClose}
-    >
-        {summary && <Figures key={summary.agent} summary={summary} {...rest} />}
-    </SlidePanel>
-)
+export const AgentPanel = ({ summary, onClose, ...rest }: IAgentPanelProps) => {
+    const saves = useSkillSaves()
+    const isOpen = summary !== null
+    const [opening, setOpening] = useState({ isOpen, count: 0 })
+
+    // A panel still sliding out is reused if opened again, and must start on Work.
+    if (opening.isOpen !== isOpen) setOpening({ isOpen, count: opening.count + (isOpen ? 1 : 0) })
+
+    return (
+        <SlidePanel open={isOpen} title={summary ? firstName(summary.agent) : ''} onClose={onClose}>
+            {summary && (
+                <AgentBody key={`${summary.agent}-${opening.count}`} summary={summary} saves={saves} {...rest} />
+            )}
+        </SlidePanel>
+    )
+}

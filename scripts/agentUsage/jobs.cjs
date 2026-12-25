@@ -127,4 +127,4 @@ const findPastJobs = async (projects) => {
     return writes.sort((a, b) => a.data.startedAt - b.data.startedAt)
 }
 
-module.exports = { jobFromHook, findPastJobs }
+module.exports = { jobFromHook, findPastJobs, readMeta, subagentFiles }

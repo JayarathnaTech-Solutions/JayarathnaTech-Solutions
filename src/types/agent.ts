@@ -52,3 +52,13 @@ export interface IAgentTeamSummary {
     jobsWeek: number
     lastJob: IAgentJob | null
 }
+
+/** A skill the owner can switch on or off; a row of src/content/agentSkills.json. */
+export interface IAgentSkill {
+    id: string
+    agent: AgentKey
+    about: string
+    /** `owner/name` on GitHub; none means it is our own. */
+    repo?: string
+    stars?: number
+}

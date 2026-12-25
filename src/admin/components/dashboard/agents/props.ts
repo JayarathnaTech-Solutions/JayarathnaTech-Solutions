@@ -1,4 +1,5 @@
-import type { IAgentJob, IAgentLimits, IAgentSummary, IAgentTeamSummary } from '../../../../types'
+import type { RefObject } from 'react'
+import type { AgentKey, IAgentJob, IAgentLimits, IAgentSkill, IAgentSummary, IAgentTeamSummary } from '../../../../types'
 
 export interface IAgentCardProps {
     summary: IAgentSummary
@@ -42,10 +43,78 @@ export interface IAgentPanelProps {
     onClose: () => void
 }
 
+export interface IAgentBodyProps {
+    summary: IAgentSummary
+    now: Date
+    sentBackUnknown: boolean
+    saves: ISkillSaves
+}
+
 export interface IAgentFiguresProps {
     summary: IAgentSummary
     now: Date
     sentBackUnknown: boolean
+    /** How many jobs are listed. */
+    shown: number
+    onMore: (isLastPage: boolean) => void
+}
+
+export type IAgentView = 'work' | 'skills'
+
+export interface IAgentTabsProps {
+    /** The agent's name. */
+    label: string
+    selected: IAgentView
+    onSelect: (view: IAgentView) => void
+}
+
+export interface ISkillSave {
+    /** Which write this is. */
+    run: number
+    isOn: boolean
+    phase: 'saving' | 'slow' | 'failed'
+    /** Part of "Turn all on/off". */
+    isBulk: boolean
+}
+
+export interface ISkillSavesState {
+    /** By skill id. */
+    rows: Record<string, ISkillSave>
+    bulk: Partial<Record<AgentKey, ISkillSave>>
+}
+
+export interface ISkillWrite {
+    ids: string[]
+    isOn: boolean
+    setSkills: (ids: string[], isOn: boolean) => Promise<void>
+    /** Set for "Turn all on/off". */
+    bulkAgent?: AgentKey
+}
+
+export interface ISkillSaves extends ISkillSavesState {
+    save: (write: ISkillWrite) => void
+}
+
+export interface ISkillsViewProps {
+    agent: AgentKey
+    saves: ISkillSaves
+    /** Takes focus when a focused "Try again" goes away. */
+    focusTarget: RefObject<HTMLDivElement | null>
+}
+
+export interface ISkillRowProps {
+    skill: IAgentSkill
+    /** Null until the switches have loaded. */
+    isOn: boolean | null
+    phase?: ISkillSave['phase']
+    /** All are being saved. */
+    isLocked: boolean
+    onToggle: () => void
+}
+
+export interface IRetryButtonProps {
+    onRetry: () => void
+    focusTarget: RefObject<HTMLElement | null>
 }
 
 export interface IJobRowProps {

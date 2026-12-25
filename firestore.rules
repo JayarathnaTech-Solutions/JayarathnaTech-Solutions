@@ -134,11 +134,22 @@ service cloud.firestore {
     }
 
     // Single global doc (settings/bankDetails), printed on quotes, so only the
-    // roles that see quotes need it; only admin can change it.
+    // roles that see quotes need it; only admin can change it. agentSkills is
+    // left out here: rules add up, so this block would undo its limits below.
     match /settings/{settingId} {
-      allow get: if keepsAccounts() || isEditor() || isCeo();
+      allow get: if settingId != 'agentSkills' && (keepsAccounts() || isEditor() || isCeo());
       allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if settingId != 'agentSkills' && isAdmin();
+    }
+
+    // The ids of the AI agents' skills that are switched off. No delete.
+    match /settings/agentSkills {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['off', 'updatedAt'])
+        && request.resource.data.off is list
+        && request.resource.data.off.size() <= 200
+        && request.resource.data.updatedAt is timestamp;
     }
 
     // The engagements feature was removed. Its records stay readable so the

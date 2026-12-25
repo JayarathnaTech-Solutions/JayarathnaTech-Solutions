@@ -140,6 +140,7 @@ src/lib/          Cross-cutting logic: Firestore mappers (`firestore.ts`), data 
                   quote math (`quote.ts`), invoice rules (`invoices.ts`), invoice and
                   receipt writes (`billing.ts`), PDF generators, Cloudinary upload,
                   site constants (`siteInfo.ts`), blog loader
+src/content/agentSkills.json  The AI agents' skills, read by the site and a script
 src/content/blog/ Blog metadata (`posts.ts` + plain-data mirror `posts.json`) and
                   markdown bodies (`posts/*.md`, loaded via `import.meta.glob`)
 src/firebase/     `config.ts`, the one app
@@ -244,6 +245,11 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
   `scripts/agentUsage/store.cjs` refuses every other path. It must never block a session or save chat content.
 - `node scripts/agent-usage.mjs backfill` lists past jobs from the transcripts; `--save` writes them.
 - "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
+- An agent's panel has a Skills tab. The 116 skills are listed in `src/content/agentSkills.json`; only the ids
+  switched **off** are stored, in `settings/agentSkills` (admin only), so a missing document means all on.
+- `node scripts/agent-skills.mjs list <agent>` prints the ones that are on; each agent runs it before a job. It
+  can only read that one document (`scripts/agentSkills/reader.cjs`). The skill texts are on the owner's
+  computer, in `~/.claude/skills/jayarathnatechsolutions/library/`, never in this repo: they are other people's work.
 - `workItems.sentBack` goes up by one when a QA login fails a task or bug; the rules allow no other change to it.
 
 ## Several people on one browser

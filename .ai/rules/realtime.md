@@ -2,7 +2,7 @@
 
 Sources: <https://firebase.google.com/docs/firestore/query-data/listen> and <https://firebase.google.com/docs/rules> (normative), and the installed `firebase` source in `node_modules`.
 
-JayarathnaTech Solutions pushes changes to connected clients with **Firestore real-time listeners** (`onSnapshot`) when a screen needs them. `useAgentTeam` is the one that does; auth state (`onAuthStateChanged` in `useAuthStatus`) is the other subscription. There is no WebSocket server, no broadcast layer and no Cloud Functions. A listener shows data that has already been committed; every screen must still be correct after a plain reload.
+JayarathnaTech Solutions pushes changes to connected clients with **Firestore real-time listeners** (`onSnapshot`) when a screen needs them. `useAgentTeam` and `useAgentSkills` are the ones that do; auth state (`onAuthStateChanged` in `useAuthStatus`) is the other subscription. There is no WebSocket server, no broadcast layer and no Cloud Functions. A listener shows data that has already been committed; every screen must still be correct after a plain reload.
 
 ## Server Side — Rules for Listened Collections
 

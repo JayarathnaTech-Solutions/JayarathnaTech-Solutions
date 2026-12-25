@@ -200,7 +200,7 @@
 
 /* The panel is outside .ai-team, so it sets its own figures. */
 .ai-panel { color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
-.ai-panel-role { margin: -8px 0 20px; color: var(--color-admin-body); font-size: 13px; line-height: 18px; }
+.ai-panel-role { margin: -8px 0 12px; color: var(--color-admin-body); font-size: 13px; line-height: 18px; }
 .ai-panel h3 { font-size: 14px; line-height: 20px; font-weight: 600; }
 .ai-efficiency {
     display: grid;
@@ -225,6 +225,51 @@
 .ai-meta b { color: #fff; font-weight: 600; }
 .ai-meta .ai-now { color: var(--color-admin-accent-light); font-weight: 600; }
 .ai-more { width: 100%; }
+
+.ai-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px; border-bottom: 1px solid var(--color-admin-line-strong); }
+.ai-tabs button { height: 44px; color: var(--color-admin-body); font-weight: 500; cursor: pointer; }
+.ai-tabs button:hover, .ai-tabs button[aria-selected="true"] { color: #fff; }
+.ai-tabs button[aria-selected="true"] { font-weight: 600; }
+.ai-tabs i { position: absolute; bottom: -1px; left: 0; width: 50%; height: 2px; background: var(--color-admin-accent); }
+.ai-tabs.skills i { transform: translateX(100%); }
+
+.ai-skills-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.ai-button[aria-disabled="true"] { color: var(--color-admin-label); background: transparent; cursor: default; }
+.ai-skills-note { margin: 8px 0 16px; color: var(--color-admin-body); font-size: 13px; line-height: 18px; text-wrap: balance; }
+
+.ai-skill { border-top: 1px solid var(--color-admin-line-strong); }
+.ai-skill-switch { display: grid; grid-template-columns: minmax(0, 1fr) 44px; column-gap: 16px; align-items: start; align-content: start; width: 100%; min-height: 52px; padding-top: 12px; text-align: left; }
+button.ai-skill-switch { cursor: pointer; }
+.ai-skill-name { color: #fff; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.ai-skill-about { grid-column: 1; margin-top: 2px; color: var(--color-admin-body); font-size: 13px; line-height: 18px; }
+.ai-skill-switch[aria-checked="false"] .ai-skill-name { color: var(--color-admin-body); font-weight: 500; }
+.ai-switch { grid-area: 1 / 2 / 3 / 3; position: relative; width: 44px; height: 24px; border: 1px solid var(--color-admin-label); border-radius: 12px; background: var(--color-admin-line-strong); }
+.ai-switch::before { content: ""; position: absolute; inset: -1px; border-radius: 12px; background: var(--color-admin-accent-fill); opacity: 0; }
+.ai-switch::after { content: ""; position: absolute; top: 1px; left: 1px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+[aria-checked="true"] .ai-switch::before { opacity: 1; }
+[aria-checked="true"] .ai-switch::after { transform: translateX(20px); }
+button.ai-skill-switch:hover .ai-switch { border-color: #fff; }
+.ai-switch.blank { border-color: transparent; }
+.ai-switch.blank::before, .ai-switch.blank::after { display: none; }
+/* A long repository name and "Still saving" go on two lines on a phone. */
+.ai-skill-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; color: var(--color-admin-label); font-size: 12px; line-height: 16px; }
+.ai-skill-foot > * { padding: 4px 0 12px; }
+.ai-skill-source { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ai-skill-source span:not(.sr-only) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-skill-source svg { flex: none; }
+a.ai-skill-source:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.ai-skill-saving { flex: none; }
+@media (pointer: coarse) {
+    .ai-skill-foot > * { padding: 8px 0 20px; }
+}
+.ai-skill-error { padding-bottom: 12px; color: var(--color-admin-danger); font-size: 13px; line-height: 18px; }
+.ai-skills-head + .ai-skill-error { padding: 8px 0 0; }
+
+.ai-skills-failed { padding-top: 4px; }
+.ai-skills-failed p { margin: 4px 0 16px; color: var(--color-admin-body); font-size: 13px; line-height: 18px; }
+.ai-skills-stale { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.ai-skills-stale p { color: var(--color-admin-danger); font-size: 13px; line-height: 18px; }
+.ai-skills-stale .ai-button { flex: none; }
 
 /*
  * Motion. Only transform and opacity move, except the lines being drawn once.
@@ -278,6 +323,10 @@
 @media (prefers-reduced-motion: no-preference) {
     .ai-lit { transition: opacity 0.4s, stroke 0.2s; }
 
+    .ai-switch, .ai-switch::before, .ai-switch::after { transition: transform 0.16s ease-out, opacity 0.16s ease-out, border-color 0.16s; }
+    .ai-tabs i { transition: transform 0.2s ease-out; }
+    .ai-view { animation: ai-view-in 0.16s ease-out; }
+
     .ai-sweep { opacity: 0.55; }
     .ai-sweep i { animation: ai-turn 9s linear infinite; }
     .ai-orbit { animation: ai-turn 20s linear infinite; }
@@ -296,6 +345,7 @@
     .ai-intro .ai-cards li:nth-child(n + 5) { animation-name: ai-from-left; }
 }
 
+@keyframes ai-view-in { from { opacity: 0; } }
 @keyframes ai-turn { to { transform: rotate(1turn); } }
 @keyframes ai-fade { to { opacity: 0.55; } }
 @keyframes ai-appear { from { opacity: 0; } }

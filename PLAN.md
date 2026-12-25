@@ -490,3 +490,9 @@ Replaces engagements and the customer portal (section 18).
 - [x] Opening an agent: tokens and time per job, jobs done, sent back by QA, job list
 - [x] Usage script run by Claude Code hooks on the owner's computer; counts and names only
 - [x] Deploy the rules before the site that uses them
+
+## 27. Admin — AI Team Skills
+- [x] 116 skills chosen from GitHub, at least 13 per agent, text only, scanned before use
+- [x] Skills tab in the agent's panel: switch one, or all, on or off; owner only
+- [x] Agents load the skills that are on before each job
+- [x] Deploy the rules before the site that uses them

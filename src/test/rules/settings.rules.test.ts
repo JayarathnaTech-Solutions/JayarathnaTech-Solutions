@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from '@jest/globals'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc } from 'firebase/firestore'
+import {
+    arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc,
+} from 'firebase/firestore'
 
 const ADMIN_EMAIL = 'admin@example.com'
 const EDITOR_EMAIL = 'editor@example.com'
@@ -78,5 +80,130 @@ describe('settings/bankDetails', () => {
         await assertSucceeds(
             setDoc(doc(adminDb(), 'settings', 'bankDetails'), { bankName: 'Real Bank', accountName: 'JayarathnaTech', accountNumber: '9999', branchSwift: 'Colombo' }),
         )
+    })
+})
+
+const OTHER_ROLES = ['ceo', 'finance', 'editor', 'developer', 'hr', 'qa', 'intern', 'uiux'] as const
+const emailFor = (role: string) => `${role}@example.com`
+const signedIn = (email: string, isVerified = true) =>
+    testEnv.authenticatedContext(email, { email, email_verified: isVerified }).firestore()
+
+const OUTSIDERS = [
+    ...OTHER_ROLES.map((role) => ({ who: role as string, db: () => signedIn(emailFor(role)) })),
+    { who: 'an unverified admin', db: () => signedIn(ADMIN_EMAIL, false) },
+    { who: 'a visitor', db: () => publicDb() },
+    { who: 'someone never invited', db: () => signedIn('x@example.com') },
+]
+
+const seedRoles = async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore()
+        for (const role of OTHER_ROLES) {
+            await setDoc(doc(db, 'staff', emailFor(role)), { email: emailFor(role), name: role, role })
+        }
+    })
+}
+
+const skills = (db: ReturnType<typeof publicDb>) => doc(db, 'settings', 'agentSkills')
+const switches = (off: unknown = ['shadcn']) => ({ off, updatedAt: serverTimestamp() })
+const ids = (count: number) => Array.from({ length: count }, (_, index) => `skill-${index}`)
+
+describe('settings/agentSkills', () => {
+    beforeEach(seedRoles)
+
+    const seedSwitches = async () => {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), 'settings', 'agentSkills'), { off: ['vue'], updatedAt: new Date() })
+        })
+    }
+
+    it('lets admin read it before it exists', async () => {
+        await assertSucceeds(getDoc(skills(adminDb())))
+    })
+
+    it('lets admin read it', async () => {
+        await seedSwitches()
+
+        await assertSucceeds(getDoc(skills(adminDb())))
+    })
+
+    it.each(OUTSIDERS)('cannot be read by $who', async ({ db }) => {
+        await seedSwitches()
+
+        await assertFails(getDoc(skills(db())))
+    })
+
+    it.each(OUTSIDERS)('cannot be listed by $who', async ({ db }) => {
+        await seedSwitches()
+
+        await assertFails(getDocs(collection(db(), 'settings')))
+    })
+
+    it.each(OUTSIDERS)('cannot be created by $who', async ({ db }) => {
+        await assertFails(setDoc(skills(db()), switches()))
+    })
+
+    it.each(OUTSIDERS)('cannot be changed by $who', async ({ db }) => {
+        await seedSwitches()
+
+        await assertFails(updateDoc(skills(db()), switches()))
+    })
+
+    it.each([0, 1, 200])('lets admin create it with %i ids', async (count) => {
+        await assertSucceeds(setDoc(skills(adminDb()), switches(ids(count))))
+    })
+
+    it.each([
+        ['switch a skill off', arrayUnion('shadcn')],
+        ['switch a skill on', arrayRemove('shadcn')],
+    ])('lets admin %s before the document exists', async (_what, change) => {
+        await assertSucceeds(setDoc(skills(adminDb()), switches(change), { merge: true }))
+    })
+
+    it('lets admin change it', async () => {
+        await seedSwitches()
+
+        await assertSucceeds(setDoc(skills(adminDb()), switches(arrayUnion('shadcn')), { merge: true }))
+    })
+
+    it.each([
+        ['an extra key', { ...switches(), note: 'x' }],
+        ['text for off', switches('shadcn')],
+        ['a map for off', switches({ shadcn: true })],
+        ['a null off', switches(null)],
+        ['no off', { updatedAt: serverTimestamp() }],
+        ['no updatedAt', { off: [] }],
+        ['text for updatedAt', { off: [], updatedAt: 'today' }],
+        ['201 ids', switches(ids(201))],
+    ])('refuses %s from admin', async (_what, data) => {
+        await assertFails(setDoc(skills(adminDb()), data))
+    })
+
+    it('refuses an extra key merged into it', async () => {
+        await seedSwitches()
+
+        await assertFails(updateDoc(skills(adminDb()), { note: 'x' }))
+    })
+
+    it('cannot be deleted, even by admin', async () => {
+        await seedSwitches()
+
+        await assertFails(deleteDoc(skills(adminDb())))
+    })
+})
+
+describe('the other settings', () => {
+    beforeEach(seedRoles)
+
+    it.each(['ceo', 'finance', 'editor'])('still lets %s read the bank details', async (role) => {
+        await assertSucceeds(getDoc(doc(signedIn(emailFor(role)), 'settings', 'bankDetails')))
+    })
+
+    it.each(['developer', 'hr', 'qa', 'intern', 'uiux'])('still keeps the bank details from %s', async (role) => {
+        await assertFails(getDoc(doc(signedIn(emailFor(role)), 'settings', 'bankDetails')))
+    })
+
+    it('still lets admin delete the bank details', async () => {
+        await assertSucceeds(deleteDoc(doc(adminDb(), 'settings', 'bankDetails')))
     })
 })
