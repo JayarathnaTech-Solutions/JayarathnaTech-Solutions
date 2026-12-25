@@ -56,6 +56,7 @@ const item: IWorkItem = {
     createdBy: 'dev@example.com',
     createdByName: 'Dev',
     createdAt: '2026-12-01T00:00:00.000Z',
+    sentBack: 0,
 }
 
 const snapshotOf = (data: object) =>
@@ -80,6 +81,17 @@ describe('loadWork', () => {
         const items = await loadWork()
 
         expect(items).toEqual([item])
+    })
+
+    it('reads an item from before the count as never sent back', async () => {
+        const createdAt = Timestamp.fromDate(new Date(item.createdAt))
+        const old: Record<string, unknown> = { ...fieldsOf(item), createdAt }
+        delete old.sentBack
+        jest.mocked(getDocs).mockResolvedValue(snapshotOf(old))
+
+        const [loaded] = await loadWork()
+
+        expect(loaded.sentBack).toBe(0)
     })
 })
 
@@ -118,10 +130,37 @@ describe('updateWork', () => {
 describe('moveWork', () => {
     const update = jest.fn()
 
-    const storeStatus = (status: WorkStatus | null) =>
+    const storeStatus = (status: WorkStatus | null, saved: object = { kind: 'release' }) =>
         jest.mocked(runTransaction).mockImplementation(async (_db, run) =>
-            run({ get: async () => ({ exists: () => status !== null, data: () => ({ status }) }), update } as never),
+            run({ get: async () => ({ exists: () => status !== null, data: () => ({ ...saved, status }) }), update } as never),
         )
+
+    const qa: WorkActor = { email: 'qa@example.com', name: 'QA', role: 'qa' }
+    const fail = { to: 'todo', label: 'Fail', needsNote: true } as const
+
+    it.each([
+        ['task', {}, 1],
+        ['bug', { sentBack: 2 }, 3],
+    ])('counts QA failing a %s from the saved document', async (kind, savedCount, sentBack) => {
+        storeStatus('review', { kind, ...savedCount })
+
+        // The screen's copy is stale: it must not be what is counted from.
+        await moveWork({ ...item, status: 'review', sentBack: 9 }, fail, qa, 'Broken')
+
+        expect(update.mock.calls[0][1]).toEqual({ status: 'todo', note: 'Broken', decidedBy: 'qa@example.com', sentBack })
+    })
+
+    it.each<[string, WorkStatus, WorkActor]>([
+        ['a design', 'review', qa],
+        ['a task reopened', 'done', qa],
+        ['a task failed by someone else', 'review', { ...qa, role: 'admin' }],
+    ])('does not count %s', async (what, from, who) => {
+        storeStatus(from, { kind: what === 'a design' ? 'design' : 'task' })
+
+        await moveWork({ ...item, status: from }, fail, who, 'Broken')
+
+        expect(update.mock.calls[0][1]).not.toHaveProperty('sentBack')
+    })
     it.each<[WorkStatus, WorkStatus]>([
         ['todo', 'doing'],
         ['doing', 'todo'],

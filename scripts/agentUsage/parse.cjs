@@ -1,0 +1,122 @@
+// What a Claude Code transcript says about one job. Pure: no files, no network,
+// so Jest can read it. Only counts and times ever leave here, never content.
+
+const AGENT_BY_ROLE = {
+    designer: 'senuri',
+    frontend: 'kavindu',
+    backend: 'tharindu',
+    qa: 'nethmi',
+    devops: 'isuru',
+    finance: 'dilini',
+    hr: 'sachini',
+}
+const TYPE_PREFIX = 'jayarathnatechsolutions:'
+const NAME_PREFIX = /^(Ashen|Senuri|Kavindu|Tharindu|Nethmi|Isuru|Dilini|Sachini):\s*/
+const TEAM_COMMAND = /<command-name>\/(jayarathnatechsolutions:)?team<\/command-name>/
+
+/** Who did a subagent's job and what it was called, or null if it isn't ours. */
+const whoIs = (agentType, description = '') => {
+    const named = NAME_PREFIX.exec(description)
+    const role = agentType?.startsWith(TYPE_PREFIX) ? agentType.slice(TYPE_PREFIX.length) : ''
+    const agent = AGENT_BY_ROLE[role] ?? named?.[1].toLowerCase()
+    if (!agent) return null
+    return { agent, title: description.replace(NAME_PREFIX, '').slice(0, 200) }
+}
+
+const blocksOf = (content) => (Array.isArray(content) ? content : [])
+const textOf = (content) => (typeof content === 'string' ? content : (blocksOf(content)[0]?.text ?? ''))
+
+// Typed commands start the line; the same tags quoted inside a message don't count.
+const isTeamCommand = (line) => {
+    const text = textOf(line.message?.content)
+    return line.type === 'user' && /^<command-(message|name)>/.test(text) && TEAM_COMMAND.test(text)
+}
+
+const toDay = (date) =>
+    [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+
+/**
+ * Reads a transcript a line at a time, as some are 80 MB. A run starts at a
+ * prompt and ends at the last message before the next, so the waits between
+ * runs aren't counted. `isCeo` reads a main session from its team command on,
+ * without the subagents' lines.
+ */
+const createTranscript = ({ isCeo = false } = {}) => {
+    const runs = []
+    // By message id: one reply is written on several lines, and the last is right.
+    const replies = new Map()
+    let isCounting = !isCeo
+    let isFinished = false
+
+    const add = (raw) => {
+        if (!isCounting && !raw.includes('<command-name>')) return
+        let line
+        try {
+            line = JSON.parse(raw)
+        } catch {
+            return
+        }
+        if (line.type !== 'user' && line.type !== 'assistant') return
+        if (isCeo && line.isSidechain) return
+        if (!isCounting) {
+            if (!isTeamCommand(line)) return
+            isCounting = true
+        }
+
+        const time = new Date(line.timestamp)
+        if (Number.isNaN(time.getTime())) return
+        const { content, id, model, usage, stop_reason: stopReason } = line.message ?? {}
+
+        const isToolResult = blocksOf(content).some((block) => block.type === 'tool_result')
+        const isPrompt = line.type === 'user' && !isToolResult && !line.isCompactSummary && (!line.isMeta || isFinished)
+        if (isPrompt) {
+            runs.push({ start: time, end: time })
+            isFinished = false
+        }
+
+        // Anything before the first prompt was carried over from the parent.
+        const run = runs.at(-1)
+        if (!run) return
+        if (time > run.end) run.end = time
+
+        if (line.type !== 'assistant') return
+        isFinished = stopReason === 'end_turn' || blocksOf(content).some((block) => block.name === 'SubagentHandback')
+        if (usage && model !== '<synthetic>') replies.set(id, { usage, model, time })
+    }
+
+    const result = () => {
+        if (!runs.length) return null
+
+        const tokensByDay = {}
+        const cacheByDay = {}
+        let model = ''
+        for (const reply of replies.values()) {
+            const day = toDay(reply.time)
+            const { input_tokens = 0, cache_creation_input_tokens = 0, output_tokens = 0, cache_read_input_tokens = 0 } = reply.usage
+            tokensByDay[day] = (tokensByDay[day] ?? 0) + input_tokens + cache_creation_input_tokens + output_tokens
+            cacheByDay[day] = (cacheByDay[day] ?? 0) + cache_read_input_tokens
+            model = reply.model
+        }
+
+        return {
+            startedAt: runs[0].start.toISOString(),
+            endedAt: runs.at(-1).end.toISOString(),
+            activeSeconds: Math.round(runs.reduce((total, run) => total + (run.end - run.start), 0) / 1000),
+            tokensByDay,
+            cacheByDay,
+            model,
+            finished: isFinished,
+        }
+    }
+
+    return { add, result }
+}
+
+const isPercent = (value) => value >= 0 && value <= 100
+
+const parseLimits = (fiveHour, weekly) => {
+    const [fiveHourPercent, weeklyPercent] = [fiveHour, weekly].map((text) => (text?.trim() ? Number(text) : NaN))
+    return isPercent(fiveHourPercent) && isPercent(weeklyPercent) ? { fiveHourPercent, weeklyPercent } : null
+}
+
+module.exports = { whoIs, createTranscript, parseLimits }

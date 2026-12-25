@@ -1,6 +1,7 @@
 // Every shared interface and type, grouped one file per domain (see
 // .ai/rules/typescript.md). Import from this barrel: `from '../types'`.
 export type * from './admin'
+export type * from './agent'
 export type * from './staff'
 export type * from './project'
 export type * from './company'

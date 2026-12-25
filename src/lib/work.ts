@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDocs, orderBy, query, runTransaction, serverTimestamp, updateDoc, type DocumentData } from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { workItemFromDoc } from './firestore'
 import { toDay } from './invoices'
@@ -55,6 +55,14 @@ const changesFor = (item: IWorkItem, move: IWorkMove, staff: WorkActor, note: st
     return from === 'done' ? { ...decision, releasedOn: '' } : decision
 }
 
+// QA failing a task or bug is counted. Read from the saved item, since the count
+// on screen may be old and the rules allow exactly one more.
+const sendBackCount = (saved: DocumentData, move: IWorkMove, staff: WorkActor) => {
+    const isQaFail =
+        staff.role === 'qa' && saved.status === 'review' && move.to === 'todo' && ['task', 'bug'].includes(saved.kind)
+    return isQaFail ? { sentBack: (saved.sentBack ?? 0) + 1 } : {}
+}
+
 export const moveWork = async (item: IWorkItem, move: IWorkMove, staff: WorkActor, note: string): Promise<void> => {
     const itemRef = doc(db, COLLECTION, item.id)
     await runTransaction(db, async (transaction) => {
@@ -62,7 +70,10 @@ export const moveWork = async (item: IWorkItem, move: IWorkMove, staff: WorkActo
         // could then be a different step from the one that was pressed.
         const saved = await transaction.get(itemRef)
         if (!saved.exists() || saved.data().status !== item.status) throw new Error('The item has changed')
-        transaction.update(itemRef, changesFor(item, move, staff, note))
+        transaction.update(itemRef, {
+            ...changesFor(item, move, staff, note),
+            ...sendBackCount(saved.data(), move, staff),
+        })
     })
 }
 

@@ -1,6 +1,28 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEscapeKey } from '../lib/useEscapeKey'
+
+const FOCUSABLE = 'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])'
+
+// Tab would otherwise walk out into the page hidden behind the panel.
+const keepFocusInside = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Tab') return
+    const panel = event.currentTarget
+    const controls = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (control) => !control.matches(':disabled') && (control.checkVisibility?.() ?? true),
+    )
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    const active = document.activeElement
+
+    if (event.shiftKey && (active === first || active === panel)) {
+        event.preventDefault()
+        last?.focus()
+    } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first?.focus()
+    }
+}
 
 export function SlidePanel({
     open,
@@ -18,7 +40,12 @@ export function SlidePanel({
     useEscapeKey(open, onClose)
 
     useEffect(() => {
-        if (open) closeButtonRef.current?.focus()
+        if (!open) return
+        const opener = document.activeElement
+        closeButtonRef.current?.focus()
+        return () => {
+            if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+        }
     }, [open])
 
     return (
@@ -37,7 +64,10 @@ export function SlidePanel({
                         role="dialog"
                         aria-modal="true"
                         aria-label={title}
-                        className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl"
+                        // Focusable so a click on plain text leaves focus in the panel.
+                        tabIndex={-1}
+                        onKeyDown={keepFocusInside}
+                        className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl outline-none"
                         initial={{ x: '100%' }}
                         animate={{ x: 0 }}
                         exit={{ x: '100%' }}
@@ -50,7 +80,7 @@ export function SlidePanel({
                                 type="button"
                                 onClick={onClose}
                                 aria-label="Close"
-                                className="text-slate-500 hover:text-slate-900"
+                                className="-my-2 -mr-3 grid size-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:text-slate-900"
                             >
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />

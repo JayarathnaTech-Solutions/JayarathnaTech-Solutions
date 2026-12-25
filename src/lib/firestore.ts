@@ -180,6 +180,7 @@ export const workItemFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IWork
         createdBy: data.createdBy,
         createdByName: data.createdByName,
         createdAt: toIsoString(data.createdAt),
+        sentBack: data.sentBack ?? 0,
     }
 }
 

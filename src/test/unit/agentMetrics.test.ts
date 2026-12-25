@@ -1,0 +1,147 @@
+import { describe, expect, it } from '@jest/globals'
+import { AGENTS, isWorking, summariseTeam } from '../../lib/agentMetrics'
+import type { AgentKey, IAgentJob, IAgentSummary } from '../../types'
+import { buildWorkItem } from '../support/factories'
+
+// Local times, so the days are the same in any time zone.
+const local = (day: number, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString()
+const NOW = new Date(2026, 11, 26, 12, 0)
+
+const job = (overrides: Partial<IAgentJob> = {}): IAgentJob => ({
+    id: 'j1',
+    agent: 'nethmi',
+    title: 'Test the page',
+    status: 'done',
+    startedAt: local(26, 9),
+    endedAt: local(26, 10),
+    activeSeconds: 600,
+    tokensByDay: { '2026-12-26': 100 },
+    cacheByDay: { '2026-12-26': 1000 },
+    model: 'm',
+    ...overrides,
+})
+
+const summaryOf = (jobs: IAgentJob[], agent: AgentKey = 'nethmi', now = NOW): IAgentSummary =>
+    summariseTeam(jobs, [], now).agents.find((summary) => summary.agent === agent)!
+
+describe('AGENTS', () => {
+    it('lists the eight in ring order', () => {
+        expect(AGENTS.map(({ key }) => key)).toEqual(
+            ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'dilini', 'sachini'],
+        )
+    })
+
+    it('uses the design’s initials and roles', () => {
+        expect(AGENTS.map(({ initials, role }) => `${initials} ${role}`)).toEqual([
+            'AP Chief executive', 'SF UI/UX designer', 'KA Frontend developer', 'TH Backend developer',
+            'NE QA engineer', 'IS DevOps engineer', 'DI Finance officer', 'SA HR officer',
+        ])
+    })
+})
+
+describe('isWorking', () => {
+    const running = job({ status: 'working', endedAt: null, startedAt: local(26, 9) })
+
+    it.each([
+        ['just under 6 hours', new Date(2026, 11, 26, 14, 59), true],
+        ['6 hours', new Date(2026, 11, 26, 15, 0), false],
+    ])('is judged at %s after the start', (_what, now, expected) => {
+        expect(isWorking(running, now)).toBe(expected)
+    })
+
+    it('is false for a finished job', () => {
+        expect(isWorking(job(), NOW)).toBe(false)
+    })
+})
+
+describe('summariseTeam', () => {
+    it('has all eight with nothing when there are no jobs', () => {
+        const team = summariseTeam([], [], NOW)
+
+        expect(team).toMatchObject({ tokensToday: 0, cacheToday: 0, tokensWeek: 0, jobsWeek: 0, lastJob: null })
+        expect(team.agents).toHaveLength(8)
+        expect(team.agents[0]).toEqual({
+            agent: 'ashen', isWorking: false, tokensToday: 0, tokensWeek: 0, cacheToday: 0, latestJob: null,
+            jobs: [], jobsDone: 0, averageTokens: null, averageSeconds: null, cacheTotal: 0, sentBack: 0,
+        })
+    })
+
+    it('splits today from the week at local midnight', () => {
+        const overnight = job({ tokensByDay: { '2026-12-25': 70, '2026-12-26': 30 }, cacheByDay: { '2026-12-25': 7, '2026-12-26': 3 } })
+
+        const summary = summaryOf([overnight], 'nethmi', new Date(2026, 11, 26, 0, 1))
+
+        expect(summary).toMatchObject({ tokensToday: 30, tokensWeek: 100, cacheToday: 3, cacheTotal: 10, averageTokens: 100 })
+    })
+
+    it('counts today and the six days before it, not the seventh', () => {
+        const jobs = [
+            job({ id: 'in', startedAt: local(20, 0), endedAt: local(20, 1), tokensByDay: { '2026-12-20': 5 } }),
+            job({ id: 'out', startedAt: local(19, 23), endedAt: local(19, 23, 59), tokensByDay: { '2026-12-19': 900 } }),
+        ]
+
+        const team = summariseTeam(jobs, [], NOW)
+
+        expect(team).toMatchObject({ tokensToday: 0, tokensWeek: 5, jobsWeek: 1 })
+    })
+
+    it('averages finished jobs only, and is null before one finishes', () => {
+        const running = job({ status: 'working', endedAt: null, startedAt: local(26, 11) })
+
+        expect(summaryOf([running])).toMatchObject({ jobsDone: 0, averageTokens: null, averageSeconds: null, tokensToday: 100 })
+    })
+
+    it('rounds the averages', () => {
+        const jobs = [job(), job({ id: 'j2', activeSeconds: 601, tokensByDay: { '2026-12-26': 101 } })]
+
+        expect(summaryOf(jobs)).toMatchObject({ jobsDone: 2, averageTokens: 101, averageSeconds: 601 })
+    })
+
+    it('shows the running job as the agent’s latest, but the team’s last job is a finished one', () => {
+        const running = job({ id: 'run', status: 'working', endedAt: null, startedAt: local(26, 8) })
+        const done = job({ id: 'done', startedAt: local(26, 9) })
+
+        const team = summariseTeam([running, done], [], NOW)
+
+        expect(team.lastJob?.id).toBe('done')
+        expect(summaryOf([running, done])).toMatchObject({ isWorking: true, latestJob: { id: 'run' } })
+    })
+
+    it('takes a stale working job as neither working nor done', () => {
+        const stale = job({ id: 'stale', status: 'working', endedAt: null, startedAt: local(26, 1) })
+        const done = job({ id: 'done', startedAt: local(24, 9), endedAt: local(24, 10) })
+
+        const summary = summaryOf([done, stale])
+
+        expect(summary).toMatchObject({ isWorking: false, jobsDone: 1, latestJob: { id: 'done' } })
+        expect(summary.jobs.map(({ id }) => id)).toEqual(['stale', 'done'])
+    })
+
+    it('picks the last to finish as the team’s last job', () => {
+        const long = job({ id: 'long', agent: 'ashen', startedAt: local(26, 1), endedAt: local(26, 11) })
+        const short = job({ id: 'short', startedAt: local(26, 9), endedAt: local(26, 10) })
+
+        expect(summariseTeam([short, long], [], NOW).lastJob?.id).toBe('long')
+    })
+
+    it.each([
+        ['running', local(26, 11)],
+        ['stale', local(26, 1)],
+    ])('has no last job while the only one is %s', (_what, startedAt) => {
+        const unfinished = job({ status: 'working', endedAt: null, startedAt })
+
+        expect(summariseTeam([unfinished], [], NOW).lastJob).toBeNull()
+    })
+
+    it('adds up what was sent back to each agent', () => {
+        const items = [
+            buildWorkItem({ assignee: 'kavindu@jayarathnatechsolutions.com', sentBack: 2 }),
+            buildWorkItem({ id: 'w2', assignee: 'kavindu@jayarathnatechsolutions.com', sentBack: 1 }),
+            buildWorkItem({ id: 'w3', assignee: 'kavindu@example.com', sentBack: 9 }),
+        ]
+
+        const team = summariseTeam([], items, NOW)
+
+        expect(team.agents.map(({ sentBack }) => sentBack)).toEqual([0, 0, 3, 0, 0, 0, 0, 0])
+    })
+})

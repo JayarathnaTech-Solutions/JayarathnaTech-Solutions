@@ -1,0 +1,339 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { act, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { User } from 'firebase/auth'
+import { getCountFromServer, getDocs } from 'firebase/firestore'
+import { Dashboard } from '../../admin/pages/Dashboard'
+import { useAuth } from '../../admin/AuthContext'
+import { AGENTS } from '../../lib/agentMetrics'
+import { useAgentTeam } from '../../lib/useAgentTeam'
+import { buildStaffMember } from '../support/factories'
+import { renderAtRoute } from '../support/render'
+import { toDay } from '../../lib/invoices'
+import type { AgentKey, IAgentJob, IAgentLimits, StaffRole } from '../../types'
+
+jest.mock('../../admin/AuthContext', () => ({
+    ...jest.requireActual<typeof import('../../admin/AuthContext')>('../../admin/AuthContext'),
+    useAuth: jest.fn(),
+}))
+
+jest.mock('../../lib/useAgentTeam', () => ({ useAgentTeam: jest.fn() }))
+
+jest.mock('firebase/firestore', () => ({
+    ...jest.requireActual<typeof import('firebase/firestore')>('firebase/firestore'),
+    collection: jest.fn((_db: unknown, name: string) => name),
+    query: jest.fn((name: string) => name),
+    getDocs: jest.fn(),
+    getCountFromServer: jest.fn(),
+}))
+
+const NOW = new Date(2026, 11, 26, 15, 40)
+
+/** A local time `daysAgo` days before the fixed today. */
+const at = (hours: number, minutes: number, daysAgo = 0) => new Date(2026, 11, 26 - daysAgo, hours, minutes)
+
+const buildJob = (agent: AgentKey, ended: Date, tokens: number, overrides: Partial<IAgentJob> = {}): IAgentJob => ({
+    id: `${agent}-${ended.getTime()}`,
+    agent,
+    title: `Job of ${agent}`,
+    status: 'done',
+    startedAt: new Date(ended.getTime() - 41 * 60_000).toISOString(),
+    endedAt: ended.toISOString(),
+    activeSeconds: 41 * 60,
+    tokensByDay: { [toDay(ended)]: tokens },
+    cacheByDay: { [toDay(ended)]: 2_000_000 },
+    model: 'claude',
+    ...overrides,
+})
+
+const runningJob = (agent: AgentKey, started: Date, title = 'Build the ring') =>
+    buildJob(agent, started, 0, {
+        title,
+        status: 'working',
+        startedAt: started.toISOString(),
+        endedAt: null,
+        activeSeconds: 0,
+        tokensByDay: {},
+        cacheByDay: {},
+    })
+
+const dayOne = () => [
+    buildJob('kavindu', at(14, 18), 249_000, { title: 'Build the work page' }),
+    buildJob('tharindu', at(13, 20), 203_000),
+    buildJob('nethmi', at(15, 36), 174_000),
+]
+
+const retry = jest.fn()
+
+const teamIs = (jobs: IAgentJob[] | null, { limits = null as IAgentLimits | null, error = false } = {}) =>
+    jest.mocked(useAgentTeam).mockReturnValue({ jobs, limits, error, retry })
+
+const limitsSavedAt = (saved: Date): IAgentLimits => ({ fiveHourPercent: 84, weeklyPercent: 41, savedAt: saved.toISOString() })
+
+const signInAs = (role: StaffRole) =>
+    jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role }) })
+
+const storeAnswers = ({ workItems = [] as object[], refused = [] as string[] } = {}) => {
+    jest.mocked(getDocs).mockImplementation(async (request) => {
+        const name = request as unknown as string
+        if (refused.includes(name)) throw new Error('permission-denied')
+        const rows = name === 'workItems' ? workItems : []
+        return { docs: rows.map((data, index) => ({ id: `w${index}`, data: () => data })) } as never
+    })
+    jest.mocked(getCountFromServer).mockResolvedValue({ data: () => ({ count: 0 }) } as never)
+}
+
+const setup = () => userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+
+// Lets the Dashboard's and the work items' reads settle.
+const renderDashboard = async () => {
+    renderAtRoute(<Dashboard />, '/admin')
+    await act(async () => {})
+}
+
+const team = () => screen.getByRole('region', { name: 'AI team' })
+const card = (name: string) => within(team()).getByRole('button', { name: new RegExp(`^${name}`) })
+const figure = (label: string) => within(screen.getByRole('dialog')).getByText(label).parentElement
+
+describe('AI team on the Dashboard', () => {
+    beforeEach(() => {
+        jest.useFakeTimers({ now: NOW })
+        retry.mockReset()
+        signInAs('admin')
+        storeAnswers()
+    })
+
+    afterEach(() => {
+        jest.useRealTimers()
+    })
+
+    it('shows the day one figures, with the eight agents in ring order', async () => {
+        teamIs(dayOne())
+
+        await renderDashboard()
+
+        const agents = within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('button')
+        expect(agents.map((button) => button.textContent?.split(' ')[0])).toEqual(
+            ['Ashen', 'Senuri', 'Kavindu', 'Tharindu', 'Nethmi', 'Isuru', 'Dilini', 'Sachini'],
+        )
+        expect(team()).toHaveTextContent('626K tokens in the last 7 days, 3 jobs on your computer')
+        expect(within(team()).getByText('626K')).toBeInTheDocument()
+        expect(team()).toHaveTextContent('6.0M read from cache')
+        expect(card('Kavindu')).toHaveAccessibleName(/249K tokens today ?, 40% of the team.*249K tokens in 7 days.*2:18\sPM/)
+        expect(card('Ashen')).toHaveAccessibleName(/Idle.*No jobs yet/)
+        expect(within(team()).getByRole('status')).toHaveTextContent('Nobody is working now')
+        expect(team()).toHaveTextContent(/Last job: Nethmi, 3:36\sPM/)
+    })
+
+    it('shows who is working and counts the minutes up', async () => {
+        teamIs([runningJob('kavindu', at(15, 28))])
+        await renderDashboard()
+
+        await act(async () => jest.advanceTimersByTime(60_000))
+
+        expect(within(team()).getByRole('status')).toHaveTextContent('Kavindu is working')
+        expect(card('Kavindu')).toHaveAccessibleName(/Working.*Build the ring.*13 min so far/)
+    })
+
+    it('counts several agents at work', async () => {
+        teamIs([runningJob('kavindu', at(15, 0)), runningJob('nethmi', at(15, 0)), runningJob('isuru', at(15, 0))])
+
+        await renderDashboard()
+
+        expect(within(team()).getByRole('status')).toHaveTextContent('3 agents are working')
+    })
+
+    it('starts a new day at midnight without a reload', async () => {
+        jest.setSystemTime(at(23, 59))
+        teamIs(dayOne())
+        await renderDashboard()
+
+        await act(async () => jest.advanceTimersByTime(120_000))
+
+        expect(card('Kavindu')).toHaveAccessibleName(/0 tokens today.*249K tokens in 7 days.*Yesterday/)
+        expect(team()).not.toHaveTextContent('read from cache')
+        expect(team()).not.toHaveTextContent('Each tick is 5%')
+    })
+
+    it('says no jobs are recorded yet, and shows no limits when none are saved', async () => {
+        teamIs([])
+
+        await renderDashboard()
+
+        expect(within(team()).getByRole('status')).toHaveTextContent('No jobs recorded yet')
+        expect(team()).toHaveTextContent('Figures appear when a team job ends')
+        expect(team()).not.toHaveTextContent('limit')
+    })
+
+    it('shows that it is loading', async () => {
+        teamIs(null)
+
+        await renderDashboard()
+
+        expect(within(team()).getByRole('status')).toHaveTextContent('Loading the AI team')
+        expect(within(team()).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('reports a failed load without zeros and leaves the rest of the Dashboard working', async () => {
+        teamIs(null, { error: true })
+
+        await renderDashboard()
+
+        expect(within(team()).getByRole('alert')).toHaveTextContent('The AI team figures did not load')
+        expect(team()).not.toHaveTextContent('tokens')
+        expect(screen.getByRole('group', { name: 'New quotes' })).toBeInTheDocument()
+    })
+
+    it('loads again on Try again', async () => {
+        teamIs(null, { error: true })
+        const user = setup()
+        await renderDashboard()
+
+        await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+        expect(retry).toHaveBeenCalledTimes(1)
+    })
+
+    it('still shows the team when the rest of the Dashboard fails', async () => {
+        teamIs(dayOne())
+        storeAnswers({ refused: ['quotes'] })
+
+        await renderDashboard()
+
+        expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load dashboard data')
+        expect(card('Kavindu')).toBeInTheDocument()
+    })
+
+    it.each<StaffRole>(['editor', 'ceo'])('shows nothing to the %s and starts no listener', async (role) => {
+        signInAs(role)
+        teamIs(dayOne())
+
+        await renderDashboard()
+
+        expect(screen.queryByRole('region', { name: 'AI team' })).not.toBeInTheDocument()
+        expect(useAgentTeam).not.toHaveBeenCalled()
+    })
+
+    it('opens an agent by keyboard and shows the efficiency and jobs', async () => {
+        teamIs([...dayOne(), runningJob('kavindu', at(15, 28))])
+        storeAnswers({ workItems: [{ assignee: 'kavindu@jayarathnatechsolutions.com', sentBack: 2 }] })
+        const user = setup()
+        await renderDashboard()
+        card('Kavindu').focus()
+
+        await user.keyboard('{Enter}')
+
+        const panel = screen.getByRole('dialog', { name: 'Kavindu' })
+        expect(panel).toHaveTextContent(/Frontend developer, working now/i)
+        expect(figure('Average tokens per job')).toHaveTextContent('249K')
+        expect(figure('Average time per job')).toHaveTextContent('41 min')
+        expect(figure('Jobs done')).toHaveTextContent('1')
+        expect(figure('Sent back by QA')).toHaveTextContent('2')
+        expect(panel).toHaveTextContent('From 1 finished job. 2.0M more tokens were read from cache.')
+        const [running, finished] = within(panel).getAllByRole('listitem')
+        expect(running).toHaveTextContent('Working now')
+        expect(running).toHaveTextContent('12 min so far')
+        expect(running).not.toHaveTextContent('tokens')
+        expect(finished).toHaveTextContent(/Today, 2:18\sPM.*249K tokens.*41 min/)
+    })
+
+    it('gives focus back to the card when the panel closes with Escape', async () => {
+        teamIs(dayOne())
+        const user = setup()
+        await renderDashboard()
+        card('Tharindu').focus()
+        await user.keyboard(' ')
+
+        await user.keyboard('{Escape}')
+
+        expect(card('Tharindu')).toHaveFocus()
+    })
+
+    it('opens from the circle on the ring, and gives focus to the card after closing', async () => {
+        teamIs(dayOne())
+        const user = setup()
+        await renderDashboard()
+        await user.click(within(team()).getByText(AGENTS[4].initials))
+
+        await user.click(screen.getByRole('button', { name: 'Close' }))
+
+        expect(card('Nethmi')).toHaveFocus()
+    })
+
+    it('says an agent with no jobs has none', async () => {
+        teamIs(dayOne())
+        const user = setup()
+        await renderDashboard()
+
+        await user.click(card('Sachini'))
+
+        expect(screen.getByRole('dialog')).toHaveTextContent('No jobs yet')
+        expect(figure('Average tokens per job')).toHaveTextContent('None yet')
+        expect(figure('Jobs done')).toHaveTextContent('0')
+    })
+
+    it('shows Sent back by QA as unknown when the work items did not load', async () => {
+        teamIs(dayOne())
+        storeAnswers({ refused: ['workItems'] })
+        const user = setup()
+        await renderDashboard()
+
+        await user.click(card('Kavindu'))
+
+        expect(figure('Sent back by QA')).toHaveTextContent('Unknown')
+        expect(figure('Jobs done')).toHaveTextContent('1')
+    })
+
+    it('shows 20 jobs, then the others on Show more', async () => {
+        teamIs(Array.from({ length: 23 }, (_, index) => buildJob('kavindu', at(10, index), 1000)))
+        const user = setup()
+        await renderDashboard()
+        await user.click(card('Kavindu'))
+
+        await user.click(screen.getByRole('button', { name: 'Show more' }))
+
+        expect(within(screen.getByRole('dialog')).getAllByRole('listitem')).toHaveLength(23)
+        expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+    })
+
+    it('keeps focus in the panel when Show more goes away', async () => {
+        teamIs(Array.from({ length: 23 }, (_, index) => buildJob('kavindu', at(10, index), 1000)))
+        const user = setup()
+        await renderDashboard()
+        await user.click(card('Kavindu'))
+        screen.getByRole('button', { name: 'Show more' }).focus()
+
+        await user.keyboard('{Enter}')
+
+        expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    })
+
+    it('names a job that never recorded an end on the card', async () => {
+        teamIs([runningJob('isuru', at(8, 0), 'Check the build')])
+
+        await renderDashboard()
+
+        expect(card('Isuru')).toHaveTextContent('Check the build')
+        expect(card('Isuru')).toHaveTextContent('Idle')
+    })
+
+    it('shows the limits with the time they were read', async () => {
+        teamIs(dayOne(), { limits: limitsSavedAt(at(14, 31)) })
+
+        await renderDashboard()
+
+        expect(screen.getByRole('img', { name: '5-hour limit: 84% used' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: 'Weekly limit: 41% used' })).toBeInTheDocument()
+        expect(team()).toHaveTextContent(/as of 2:31\sPM/)
+    })
+
+    it('says the 5-hour limit may have reset once the reading is over 5 hours old', async () => {
+        teamIs(dayOne(), { limits: limitsSavedAt(at(23, 0, 1)) })
+
+        await renderDashboard()
+
+        expect(screen.getByRole('img', { name: '5-hour limit: May have reset' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: 'Weekly limit: 41% used' })).toBeInTheDocument()
+        expect(team()).toHaveTextContent(/as of Yesterday, 11:00\sPM/)
+    })
+})

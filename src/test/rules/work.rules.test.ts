@@ -332,6 +332,8 @@ const stepData = (step: IStep, who: Who) => {
             note: 'Because',
             decidedBy: emailOf(who),
             ...(step.from === 'done' ? { releasedOn: '' } : {}),
+            // QA's fail is counted.
+            ...(who === 'qa' && step.from === 'review' && step.to === 'todo' ? { sentBack: 1 } : {}),
         }
     }
     return { status: step.to, ...(step.from === 'approved' ? { releasedOn: '2026-12-26' } : {}) }
@@ -389,7 +391,7 @@ describe('what a move writes', () => {
     it.each(['review', 'done'])('needs a reason to send back from %s', async (status) => {
         await seed({ status })
 
-        await assertFails(change('qa', { status: 'todo', note: '   ', decidedBy: PEOPLE.qa }))
+        await assertFails(change('admin', { status: 'todo', note: '   ', decidedBy: PEOPLE.admin }))
     })
 
     it('lets a pass go without a note', async () => {
@@ -401,7 +403,7 @@ describe('what a move writes', () => {
     it('refuses a long note', async () => {
         await seed({ status: 'review' })
 
-        await assertFails(change('qa', { status: 'todo', note: 'a'.repeat(1001), decidedBy: PEOPLE.qa }))
+        await assertFails(change('qa', { status: 'todo', note: 'a'.repeat(1001), decidedBy: PEOPLE.qa, sentBack: 1 }))
     })
 
     it('refuses a decision in someone else’s name', async () => {
@@ -464,5 +466,104 @@ describe('deleting work', () => {
         await seed()
 
         await assertFails(deleteDoc(doc(as(who), 'workItems', 'w1')))
+    })
+})
+
+// How often QA has sent an item back: the AI team view's one quality figure.
+describe('counting what QA sends back', () => {
+    const fail = (who: Who, sentBack?: unknown) =>
+        change(who, {
+            status: 'todo',
+            note: 'Because',
+            decidedBy: emailOf(who),
+            ...(sentBack === undefined ? {} : { sentBack }),
+        })
+
+    it.each(checked)('starts at one on a %s without the field', async (kind) => {
+        await seed({ kind, status: 'review' })
+
+        await assertSucceeds(fail('qa', 1))
+    })
+
+    it('goes up by one from what is there', async () => {
+        await seed({ status: 'review', sentBack: 2 })
+
+        await assertSucceeds(fail('qa', 3))
+    })
+
+    it.each([
+        ['is left out', undefined],
+        ['stays', 2],
+        ['jumps by two', 4],
+        ['goes down', 1],
+        ['is text', '3'],
+    ])('refuses a QA fail where it %s', async (_what, sentBack) => {
+        await seed({ status: 'review', sentBack: 2 })
+
+        await assertFails(fail('qa', sentBack))
+    })
+
+    it.each(['admin', 'ceo'] as const)('is not counted when %s fails the item', async (who) => {
+        await seed({ status: 'review' })
+
+        await assertFails(fail(who, 1))
+    })
+
+    it.each(['admin', 'ceo'] as const)('lets %s fail a counted item without touching it', async (who) => {
+        await seed({ status: 'review', sentBack: 2 })
+
+        await assertSucceeds(fail(who))
+    })
+
+    it.each(['design', 'release'])('is refused when a %s is sent back', async (kind) => {
+        await seed({ kind, status: 'review' })
+
+        await assertFails(fail('admin', 1))
+    })
+
+    it('is refused when QA reopens', async () => {
+        await seed({ status: 'done' })
+
+        await assertFails(change('qa', { status: 'todo', note: 'Broke', decidedBy: PEOPLE.qa, sentBack: 1 }))
+    })
+
+    it('is refused when QA passes', async () => {
+        await seed({ status: 'review' })
+
+        await assertFails(change('qa', { status: 'done', note: '', decidedBy: PEOPLE.qa, sentBack: 1 }))
+    })
+
+    it('is refused on a step', async () => {
+        await seed()
+
+        await assertFails(change('developer', { status: 'doing', sentBack: 1 }))
+    })
+
+    it('is refused on an edit', async () => {
+        await seed()
+
+        await assertFails(change('admin', { title: 'New', sentBack: 1 }))
+    })
+
+    it('is refused as an edit of its own', async () => {
+        await seed({ sentBack: 2 })
+
+        await assertFails(change('admin', { sentBack: 0 }))
+    })
+
+    it.each([0, 1])('is refused on a new item as %s', async (sentBack) => {
+        await assertFails(create('admin', newItem('admin', { sentBack })))
+    })
+
+    it('stays on an item that is then edited', async () => {
+        await seed({ sentBack: 2 })
+
+        await assertSucceeds(change('developer', { title: 'New title' }))
+    })
+
+    it('stays on an item that then moves', async () => {
+        await seed({ sentBack: 2 })
+
+        await assertSucceeds(change('developer', { status: 'doing' }))
     })
 })

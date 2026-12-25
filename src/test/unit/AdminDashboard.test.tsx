@@ -15,6 +15,11 @@ jest.mock('../../admin/AuthContext', () => ({
     useAuth: jest.fn(),
 }))
 
+// The AI team section has its own tests (AdminAiTeam.test.tsx); here it stays loading.
+jest.mock('../../lib/useAgentTeam', () => ({
+    useAgentTeam: () => ({ jobs: null, limits: null, error: false, retry: () => {} }),
+}))
+
 // collection() and query() pass the collection name through, so the fakes
 // below can answer each read from the matching list.
 jest.mock('firebase/firestore', () => ({

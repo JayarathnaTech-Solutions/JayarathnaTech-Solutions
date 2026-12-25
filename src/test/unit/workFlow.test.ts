@@ -21,6 +21,7 @@ const buildItem = (overrides: Partial<IWorkItem> = {}): IWorkItem => ({
     createdBy: 'creator@example.com',
     createdByName: 'Creator',
     createdAt: '2026-12-01T00:00:00.000Z',
+    sentBack: 0,
     ...overrides,
 })
 

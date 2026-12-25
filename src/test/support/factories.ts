@@ -139,6 +139,7 @@ export const buildWorkItem = (overrides: Partial<IWorkItem> = {}): IWorkItem => 
     assigneeName: '',
     status: 'todo',
     note: '',
+    sentBack: 0,
     decidedBy: '',
     releasedOn: '',
     createdBy: 'admin@example.com',

@@ -39,6 +39,8 @@ export interface IWorkItem extends IWorkInput {
   createdBy: string
   createdByName: string
   createdAt: string
+  /** Times QA failed it. */
+  sentBack: number
 }
 
 /** Who is acting. */

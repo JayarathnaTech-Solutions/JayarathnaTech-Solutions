@@ -1,0 +1,55 @@
+// Geometry of the AI team ring, in the units of its 400px wide drawing. Each
+// agent owns a fixed eighth; angles are degrees clockwise from the top.
+
+interface IRingPoint {
+    x: number
+    y: number
+}
+
+interface IRingTick {
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+    lit: boolean
+}
+
+const CENTRE = { x: 200, y: 196 }
+const TICKS = 20
+
+const tenth = (value: number) => Math.round(value * 10) / 10
+
+export const ringPoint = (radius: number, degrees: number): IRingPoint => {
+    const radians = (degrees * Math.PI) / 180
+    return { x: tenth(CENTRE.x + radius * Math.sin(radians)), y: tenth(CENTRE.y - radius * Math.cos(radians)) }
+}
+
+export const agentAngle = (index: number) => 22.5 + 45 * index
+
+/** How many ticks show this share of today's tokens; any work at all shows one. */
+export const litTicks = (today: number, total: number) =>
+    today > 0 ? Math.max(1, Math.round((TICKS * today) / total)) : 0
+
+export const ringTicks = (index: number, today: number, total: number): IRingTick[] => {
+    const lit = litTicks(today, total)
+    const first = Math.floor((TICKS - lit) / 2)
+
+    return Array.from({ length: TICKS }, (_, tick) => {
+        const isLit = tick >= first && tick < first + lit
+        const degrees = agentAngle(index) + (tick - 9.5) * 2
+        const inner = ringPoint(isLit ? 146 : 156, degrees)
+        const outer = ringPoint(168, degrees)
+        return { x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y, lit: isLit }
+    })
+}
+
+export const nodePoint = (index: number) => ringPoint(118, agentAngle(index))
+
+/** Line to the agent's card: 0 to 3 go down the right column, 4 to 7 up the left. */
+export const linkPath = (index: number) => {
+    const right = index < 4
+    const row = right ? index : 7 - index
+    const y = 54.5 + 121 * row
+    const end = ringPoint(176, agentAngle(index))
+    return `M${right ? 400 : 0} ${y}H${right ? 380 : 20}L${end.x} ${end.y}`
+}

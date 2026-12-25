@@ -358,7 +358,7 @@ service cloud.firestore {
       function isWorkItem(data) {
         return data.keys().hasOnly(['kind', 'title', 'project', 'details', 'link', 'severity', 'version',
                'rollback', 'assignee', 'assigneeName', 'status', 'note', 'decidedBy', 'releasedOn',
-               'createdBy', 'createdByName', 'createdAt'])
+               'createdBy', 'createdByName', 'createdAt', 'sentBack'])
           && data.keys().hasAll(['kind', 'title', 'project', 'details', 'link', 'severity', 'version',
                'rollback', 'assignee', 'assigneeName', 'status', 'note', 'decidedBy', 'releasedOn',
                'createdBy', 'createdByName', 'createdAt'])
@@ -383,6 +383,7 @@ service cloud.firestore {
 
       function isNew() {
         return isWorkItem(request.resource.data)
+          && !('sentBack' in request.resource.data)
           && request.resource.data.status == 'todo'
           && request.resource.data.note == ''
           && request.resource.data.decidedBy == ''
@@ -446,10 +447,24 @@ service cloud.firestore {
           && judges();
       }
 
+      // QA failing a task or bug is counted on the item, by exactly one. No other
+      // write may touch the count. Items made before it have no field.
+      function isQaFail() {
+        return resource.data.status == 'review'
+          && resource.data.kind in ['task', 'bug']
+          && hasRole(['qa']);
+      }
+
+      function countsFail() {
+        return changed().hasOnly(['status', 'note', 'decidedBy', 'sentBack'])
+          && request.resource.data.sentBack is int
+          && request.resource.data.sentBack == resource.data.get('sentBack', 0) + 1;
+      }
+
       function sendsBack() {
         return resource.data.status in ['review', 'approved']
           && request.resource.data.status == 'todo'
-          && changed().hasOnly(['status', 'note', 'decidedBy'])
+          && (isQaFail() ? countsFail() : changed().hasOnly(['status', 'note', 'decidedBy']))
           && givesReason()
           && judges();
       }
@@ -489,6 +504,19 @@ service cloud.firestore {
       allow create: if takesPart() && isNew();
       allow update: if takesPart() && (isEdit() || isMove());
       allow delete: if isAdmin();
+    }
+
+    // What the AI agents did and what it cost, for the owner's Dashboard. Only
+    // scripts/agent-usage.mjs writes these, with the owner's Firebase sign-in,
+    // which rules don't apply to.
+    match /agentJobs/{jobId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /agentLimits/{limitId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /{document=**} {

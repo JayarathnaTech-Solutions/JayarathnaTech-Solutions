@@ -17,6 +17,7 @@ import { invoiceStatus, toDay } from '../../lib/invoices'
 import { useDashboardData } from '../../lib/useDashboardData'
 import { useAuth } from '../AuthContext'
 import { PendingTestimonials, TaskCounts } from '../components/dashboard/ActivityCards'
+import { AiTeam } from '../components/dashboard/agents/AiTeam'
 import { InsightBar } from '../components/dashboard/InsightBar'
 import { MetricCard } from '../components/dashboard/MetricCard'
 import { RevenueBreakdown } from '../components/dashboard/RevenueBreakdown'
@@ -221,6 +222,12 @@ export const Dashboard = () => {
                 {usesBothCurrencies && <CurrencySwitch currency={currency} onChange={setChosenCurrency} />}
             </div>
             {error && !dismissed && <ErrorBanner onDismiss={() => setDismissed(true)} />}
+            {/* Loads and fails on its own; the padding makes the gap below it 24px. */}
+            {staff.role === 'admin' && (
+                <div className="pb-2">
+                    <AiTeam />
+                </div>
+            )}
             {data === null ? <Loading /> : !error && <DashboardContent data={data} currency={currency} />}
         </div>
     )

@@ -127,7 +127,8 @@ Run a single unit test file: `npx jest src/test/unit/quote.test.ts`.
 api/              Vercel Edge Functions (chat, quoteAi). Each
                   `<name>.ts` is a thin Request/Response wrapper around a shared
                   `<name>Handler.ts`; own tsconfig (referenced from tsconfig.json)
-scripts/          Node build/content scripts (sitemap, blog generation, images)
+scripts/          Node build/content scripts (sitemap, blog generation, images) and
+                  the AI agents' usage script
 src/pages/        Public routes
 src/components/   Shared/public UI (Navbar, Footer, Seo, JsonLd, ChatWidget,
                   SlidePanel, ConfirmDialog, motion primitives, ...)
@@ -234,6 +235,17 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
   both together. Only an admin approves designs and releases, and content is locked from review on.
 - An update either edits or moves an item, never both. Sending back needs a reason.
 
+## AI team on the Dashboard
+
+- The admin's Dashboard opens with what the AI agents did (`src/admin/components/dashboard/agents/`), from
+  `agentJobs` and `agentLimits/latest`. Only an admin may read them and no client may write them.
+- `scripts/agent-usage.mjs` writes them from the owner's computer, run by Claude Code hooks in the owner's
+  `~/.claude/settings.json`. It uses the owner's firebase-tools sign-in, which rules don't apply to, so
+  `scripts/agentUsage/store.cjs` refuses every other path. It must never block a session or save chat content.
+- `node scripts/agent-usage.mjs backfill` lists past jobs from the transcripts; `--save` writes them.
+- "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
+- `workItems.sentBack` goes up by one when a QA login fails a task or bug; the rules allow no other change to it.
+
 ## Several people on one browser
 
 - Each person has their own named Firebase app (`src/lib/accountSlots.ts`, `src/firebase/config.ts`),
@@ -286,6 +298,7 @@ a role or page, update both, plus the rules tests.
   - The public site's content (projects, companies, testimonials) is changed by admin and editor only
   - HR opens `staffRecords` one at a time; a list would include the admin's
   - Counters only go up by one, and a new document must use the number just taken
+  - `agentJobs` and `agentLimits` are read by admin and written by no client
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted
   - URL fields must be `https://`
   - Catch-all `match /{document=**}` denies everything not listed
