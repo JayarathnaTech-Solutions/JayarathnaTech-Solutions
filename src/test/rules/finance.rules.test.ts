@@ -62,6 +62,10 @@ describe('the finance role', () => {
         await assertSucceeds(batch.commit())
     })
 
+    it('can save a quote', async () => {
+        await assertSucceeds(setDoc(doc(signedInAs(FINANCE_EMAIL), 'quotes', 'q1'), { clientName: 'Amaya', status: 'draft' }))
+    })
+
     it('can add a customer', async () => {
         await assertSucceeds(setDoc(doc(signedInAs(FINANCE_EMAIL), 'customers', 'c1'), { name: 'Amaya' }))
     })
@@ -132,7 +136,7 @@ describe('a login whose email was never verified', () => {
         ['admin', ADMIN_EMAIL, 'invoices'],
         ['finance', FINANCE_EMAIL, 'invoices'],
         ['hr', HR_EMAIL, 'staff'],
-        ['staff', QA_EMAIL, 'quotes'],
+        ['staff', QA_EMAIL, 'testimonialInvites'],
     ])('gets no %s access', async (_role, email, path) => {
         await assertFails(getDocs(collection(signedInAs(email, false), path)))
     })

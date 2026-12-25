@@ -377,18 +377,64 @@ describe('projects', () => {
     })
 })
 
+// They hold prices and customer details, so only the roles with the page get them.
 describe('quotes', () => {
-    it('is staff-only for read and write', async () => {
-        await assertFails(getDocs(collection(publicDb(), 'quotes')))
-        await assertFails(getDocs(collection(outsiderDb(), 'quotes')))
-        await assertSucceeds(getDocs(collection(editorDb(), 'quotes')))
+    const quote = {
+        clientName: 'x',
+        clientEmail: 'x',
+        lineItems: [],
+        status: 'draft',
+        currency: 'USD',
+        bufferPercent: 0,
+        profitPercent: 0,
+        createdAt: new Date(),
+    }
 
-        await assertFails(
-            setDoc(doc(publicDb(), 'quotes', 'q1'), { clientName: 'x', clientEmail: 'x', lineItems: [], status: 'draft', currency: 'USD', bufferPercent: 0, profitPercent: 0, createdAt: new Date() }),
-        )
-        await assertSucceeds(
-            setDoc(doc(editorDb(), 'quotes', 'q1'), { clientName: 'x', clientEmail: 'x', lineItems: [], status: 'draft', currency: 'USD', bufferPercent: 0, profitPercent: 0, createdAt: new Date() }),
-        )
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), 'quotes', 'saved'), quote)
+        })
+    })
+
+    const open = [
+        ['an admin', adminDb],
+        ['an editor', editorDb],
+    ] as const
+    const closed = [
+        ['hr', hrDb],
+        ['qa', qaDb],
+        ['an intern', internDb],
+        ['uiux', uiuxDb],
+        ['someone never invited', outsiderDb],
+        ['a visitor', publicDb],
+    ] as const
+
+    it.each(open)('can be listed by %s', async (_who, db) => {
+        await assertSucceeds(getDocs(collection(db(), 'quotes')))
+    })
+
+    it.each(open)('can be saved by %s', async (_who, db) => {
+        await assertSucceeds(setDoc(doc(db(), 'quotes', 'q1'), quote))
+    })
+
+    it.each(closed)('cannot be listed by %s', async (_who, db) => {
+        await assertFails(getDocs(collection(db(), 'quotes')))
+    })
+
+    it.each(closed)('cannot be opened by %s', async (_who, db) => {
+        await assertFails(getDoc(doc(db(), 'quotes', 'saved')))
+    })
+
+    it.each(closed)('cannot be added by %s', async (_who, db) => {
+        await assertFails(setDoc(doc(db(), 'quotes', 'q1'), quote))
+    })
+
+    it.each(closed)('cannot be changed by %s', async (_who, db) => {
+        await assertFails(updateDoc(doc(db(), 'quotes', 'saved'), { status: 'accepted' }))
+    })
+
+    it.each(closed)('cannot be deleted by %s', async (_who, db) => {
+        await assertFails(deleteDoc(doc(db(), 'quotes', 'saved')))
     })
 })
 

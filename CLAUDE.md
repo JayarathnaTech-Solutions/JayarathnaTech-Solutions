@@ -265,6 +265,7 @@ a role or page, update both, plus the rules tests.
     else's address
   - Invoices, receipts, expenses, counters and customers are for admin and finance; old
     engagements are readable by both, never written, and their chat is closed to everyone
+  - Quotes are for admin, finance and editor
   - Counters only go up by one, and a new document must use the number just taken
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted
   - URL fields must be `https://`

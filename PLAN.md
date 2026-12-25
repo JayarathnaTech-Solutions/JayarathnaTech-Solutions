@@ -476,3 +476,4 @@ Replaces engagements and the customer portal (section 18).
 - [x] Password sign-in beside Google, for staff without a Google account
 - [x] Staff access needs a verified email
 - [x] Deploy the rules before the site that uses them
+- [x] Quotes closed in the rules to roles without the page

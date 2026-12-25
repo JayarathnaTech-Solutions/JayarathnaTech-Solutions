@@ -261,8 +261,10 @@ service cloud.firestore {
       allow create, update, delete: if isStaff();
     }
 
+    // The roles that have the Quotes page (adminNav.ts). Quotes hold prices and
+    // customer details, so the rest of the staff can't reach them here either.
     match /quotes/{quoteId} {
-      allow read, create, update, delete: if isStaff();
+      allow read, create, update, delete: if keepsAccounts() || isEditor();
     }
 
     // Client addresses and NIC numbers, so only the two roles that have the page.
