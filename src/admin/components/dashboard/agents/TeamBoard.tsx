@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { AgentCard } from './AgentCard'
 import { TeamRing } from './TeamRing'
 import type { ITeamBoardProps } from './props'
 
-export const TeamBoard = ({ team, hasJobs, now, openIndex, onOpen }: ITeamBoardProps) => {
+export const TeamBoard = ({ team, hasJobs, now, intro, openIndex, onOpen }: ITeamBoardProps) => {
     const [pointed, setPointed] = useState<number | null>(null)
     const [focused, setFocused] = useState<number | null>(null)
     const cards = useRef<(HTMLButtonElement | null)[]>([])
@@ -16,11 +16,12 @@ export const TeamBoard = ({ team, hasJobs, now, openIndex, onOpen }: ITeamBoardP
     }
 
     return (
-        <div className="ai-board">
+        <div className={`ai-board${intro ? ' ai-intro' : ''}`}>
             <TeamRing
                 team={team}
                 hasJobs={hasJobs}
                 now={now}
+                intro={intro}
                 hotIndex={pointed ?? focused}
                 openIndex={openIndex}
                 onOpen={open}
@@ -28,7 +29,7 @@ export const TeamBoard = ({ team, hasJobs, now, openIndex, onOpen }: ITeamBoardP
             />
             <ul className="ai-cards" role="list" aria-label="Agents">
                 {team.agents.map((summary, index) => (
-                    <li key={summary.agent}>
+                    <li key={summary.agent} style={{ '--index': index } as CSSProperties}>
                         <AgentCard
                             summary={summary}
                             total={team.tokensToday}

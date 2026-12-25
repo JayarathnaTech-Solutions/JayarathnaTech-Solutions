@@ -7,6 +7,7 @@ import { formatTokens } from './format'
 import { PlanLimits } from './PlanLimits'
 import { TeamBoard } from './TeamBoard'
 import { TeamFailed, TeamLoading } from './TeamStates'
+import { useIntro } from './useIntro'
 import { useNow } from './useNow'
 import type { IAgentTeamSummary } from '../../../../types'
 import './agents.css'
@@ -25,6 +26,7 @@ export const AiTeam = () => {
 
     const team = jobs && !error ? summariseTeam(jobs, work.items ?? [], now) : null
     const hasJobs = Boolean(jobs?.length)
+    const intro = useIntro(team !== null)
 
     const tryAgain = () => {
         retry()
@@ -46,7 +48,14 @@ export const AiTeam = () => {
                 {error && <TeamFailed onRetry={tryAgain} />}
                 {!error && !team && <TeamLoading />}
                 {team && (
-                    <TeamBoard team={team} hasJobs={hasJobs} now={now} openIndex={openIndex} onOpen={setOpenIndex} />
+                    <TeamBoard
+                        team={team}
+                        hasJobs={hasJobs}
+                        now={now}
+                        intro={intro}
+                        openIndex={openIndex}
+                        onOpen={setOpenIndex}
+                    />
                 )}
             </section>
             <AgentPanel

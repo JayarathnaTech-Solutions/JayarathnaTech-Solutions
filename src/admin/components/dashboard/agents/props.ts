@@ -16,6 +16,8 @@ export interface ITeamRingProps {
     team: IAgentTeamSummary
     hasJobs: boolean
     now: Date
+    /** First time on screen. */
+    intro: boolean
     hotIndex: number | null
     openIndex: number | null
     onOpen: (index: number) => void
@@ -26,6 +28,7 @@ export interface ITeamBoardProps {
     team: IAgentTeamSummary
     hasJobs: boolean
     now: Date
+    intro: boolean
     openIndex: number | null
     onOpen: (index: number) => void
 }

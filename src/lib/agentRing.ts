@@ -30,26 +30,38 @@ export const agentAngle = (index: number) => 22.5 + 45 * index
 export const litTicks = (today: number, total: number) =>
     today > 0 ? Math.max(1, Math.round((TICKS * today) / total)) : 0
 
+/** One tick from the rim inwards; a lit one reaches further in. */
+export const tickLine = (index: number, tick: number, lit: boolean) => {
+    const degrees = agentAngle(index) + (tick - 9.5) * 2
+    const inner = ringPoint(lit ? 146 : 156, degrees)
+    const outer = ringPoint(168, degrees)
+    return { x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y }
+}
+
 export const ringTicks = (index: number, today: number, total: number): IRingTick[] => {
     const lit = litTicks(today, total)
     const first = Math.floor((TICKS - lit) / 2)
 
     return Array.from({ length: TICKS }, (_, tick) => {
         const isLit = tick >= first && tick < first + lit
-        const degrees = agentAngle(index) + (tick - 9.5) * 2
-        const inner = ringPoint(isLit ? 146 : 156, degrees)
-        const outer = ringPoint(168, degrees)
-        return { x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y, lit: isLit }
+        return { ...tickLine(index, tick, isLit), lit: isLit }
     })
 }
 
 export const nodePoint = (index: number) => ringPoint(118, agentAngle(index))
 
-/** Line to the agent's card: 0 to 3 go down the right column, 4 to 7 up the left. */
-export const linkPath = (index: number) => {
+/**
+ * Where the line to an agent's card starts, bends and ends: 0 to 3 go down the
+ * right column, 4 to 7 up the left.
+ */
+export const linkPoints = (index: number): [IRingPoint, IRingPoint, IRingPoint] => {
     const right = index < 4
     const row = right ? index : 7 - index
     const y = 54.5 + 121 * row
-    const end = ringPoint(176, agentAngle(index))
-    return `M${right ? 400 : 0} ${y}H${right ? 380 : 20}L${end.x} ${end.y}`
+    return [{ x: right ? 400 : 0, y }, { x: right ? 380 : 20, y }, ringPoint(176, agentAngle(index))]
+}
+
+export const linkPath = (index: number) => {
+    const [card, bend, ring] = linkPoints(index)
+    return `M${card.x} ${card.y}H${bend.x}L${ring.x} ${ring.y}`
 }

@@ -7,6 +7,7 @@ import { Dashboard } from '../../admin/pages/Dashboard'
 import { useAuth } from '../../admin/AuthContext'
 import { AGENTS } from '../../lib/agentMetrics'
 import { useAgentTeam } from '../../lib/useAgentTeam'
+import { mockReducedMotion } from '../support/browserFakes'
 import { buildStaffMember } from '../support/factories'
 import { renderAtRoute } from '../support/render'
 import { toDay } from '../../lib/invoices'
@@ -105,6 +106,78 @@ describe('AI team on the Dashboard', () => {
 
     afterEach(() => {
         jest.useRealTimers()
+        mockReducedMotion(false)
+    })
+
+    // The number on screen; screen readers get the real one beside it.
+    const shownTotal = () => within(team()).getByTestId('ai-total-shown')
+    const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms))
+
+    it('gives screen readers the real total while the shown one is still counting up', async () => {
+        teamIs(dayOne())
+
+        await renderDashboard()
+
+        expect(within(team()).getByText('626K')).not.toHaveAttribute('aria-hidden')
+        expect(shownTotal()).toHaveAttribute('aria-hidden', 'true')
+        expect(shownTotal()).not.toHaveTextContent('626K')
+    })
+
+    it('counts up to the total on first show', async () => {
+        teamIs(dayOne())
+        await renderDashboard()
+
+        await wait(1500)
+
+        expect(shownTotal()).toHaveTextContent('626K')
+    })
+
+    it('shows the final total at once with reduced motion', async () => {
+        mockReducedMotion(true)
+        teamIs(dayOne())
+
+        await renderDashboard()
+
+        expect(shownTotal()).toHaveTextContent('626K')
+    })
+
+    it('moves on from the old total when new figures arrive, without starting over', async () => {
+        teamIs(dayOne())
+        await renderDashboard()
+        await wait(1500)
+        teamIs([...dayOne(), buildJob('isuru', at(15, 0), 374_000)])
+
+        // The next minute tick renders the new figures; one frame later the count has only begun.
+        await wait(8_516)
+
+        const shown = Number(shownTotal().textContent?.replace('K', ''))
+        expect(shown).toBeGreaterThanOrEqual(626)
+        expect(shown).toBeLessThan(1000)
+    })
+
+    it('ends on the new total', async () => {
+        teamIs(dayOne())
+        await renderDashboard()
+        await wait(1500)
+        teamIs([...dayOne(), buildJob('isuru', at(15, 0), 374_000)])
+        await wait(10_000)
+
+        await wait(2_000)
+
+        expect(shownTotal()).toHaveTextContent('1.0M')
+    })
+
+    it('does not count up again after the connection comes back', async () => {
+        teamIs(dayOne())
+        await renderDashboard()
+        await wait(1500)
+        teamIs(dayOne(), { error: true })
+        await wait(10_000)
+        teamIs(dayOne())
+
+        await wait(10_000)
+
+        expect(shownTotal()).toHaveTextContent('626K')
     })
 
     it('shows the day one figures, with the eight agents in ring order', async () => {

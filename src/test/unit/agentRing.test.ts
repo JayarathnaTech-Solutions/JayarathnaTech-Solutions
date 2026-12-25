@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { agentAngle, linkPath, litTicks, nodePoint, ringPoint, ringTicks } from '../../lib/agentRing'
+import { agentAngle, linkPath, linkPoints, litTicks, nodePoint, ringPoint, ringTicks } from '../../lib/agentRing'
 
 const litOnes = (index: number, today: number, total: number) =>
     ringTicks(index, today, total).flatMap((tick, position) => (tick.lit ? [position] : []))
@@ -58,5 +58,9 @@ describe('agentRing', () => {
         const end = ringPoint(176, 202.5)
 
         expect(linkPath(4)).toBe(`M0 417.5H20L${end.x} ${end.y}`)
+    })
+
+    it('gives the corners of a line from the card to the ring, for the dot that travels it', () => {
+        expect(linkPoints(0)).toEqual([{ x: 400, y: 54.5 }, { x: 380, y: 54.5 }, ringPoint(176, 22.5)])
     })
 })
