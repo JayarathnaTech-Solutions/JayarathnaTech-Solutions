@@ -504,5 +504,5 @@ Replaces engagements and the customer portal (section 18).
 - [x] Plan limits saved whenever they move, and back to 0% when a window resets
 - [x] The agents' jobs on the Work page: open while they run, done when they end; owner only
 - [x] Reviews with comments and approval posted on pull requests by a workflow
-- [ ] Deploy the rules (600 skill ids) before the site that uses them
+- [x] Deploy the rules (600 skill ids) before the site that uses them
 - [ ] First real pull request reviewed on GitHub

@@ -189,6 +189,24 @@ describe('skills only for Laravel projects', () => {
         expect(context.split('\n').filter((line) => line === NOTE)).toHaveLength(1)
     })
 
+    it('are given at the root of a repository that keeps Laravel in a folder', async () => {
+        mkdirSync(path.join(project, 'backend'))
+        composer(path.join(project, 'backend'), laravel)
+
+        const text = await listed(project)
+
+        expect(text).toContain('- eloquent:')
+    })
+
+    it.each(['vendor', 'node_modules', '.cache'])('are left out when only %s holds Laravel', async (name) => {
+        mkdirSync(path.join(project, name))
+        composer(path.join(project, name), laravel)
+
+        const text = await listed(project)
+
+        expect(text).toContain(NOTE)
+    })
+
     it('are not looked for above the git root', async () => {
         composer(folder, laravel)
 

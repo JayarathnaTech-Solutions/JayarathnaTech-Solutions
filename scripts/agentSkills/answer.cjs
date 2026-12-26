@@ -1,6 +1,6 @@
 // What scripts/agent-skills.mjs prints. The sign-in and the folders are passed
 // in, so Jest can run it without either.
-const { existsSync, readFileSync } = require('node:fs')
+const { existsSync, readdirSync, readFileSync } = require('node:fs')
 const { readFile, rename, writeFile } = require('node:fs/promises')
 const path = require('node:path')
 const { readMeta, subagentFiles } = require('../agentUsage/jobs.cjs')
@@ -8,6 +8,7 @@ const { whoIs } = require('../agentUsage/parse.cjs')
 const { foldersToGitRoot } = require('./folders.cjs')
 
 const TIMEOUT_MS = 6000
+const PACKAGES = ['vendor', 'node_modules']
 const SAFE_ID = /^[A-Za-z0-9_-]{1,100}$/
 
 const RULES = `First step, before any other: pick the one to three skills above that fit the task best, read the SKILL.md of each and follow it.
@@ -65,7 +66,17 @@ const requiresLaravel = (folder) => {
     }
 }
 
-const isLaravelProject = (cwd) => foldersToGitRoot(cwd).folders.some(requiresLaravel)
+// A repository may keep Laravel in a folder such as `backend/`. Packages are
+// not the project's own code, so their folders don't count.
+const foldersIn = (root) =>
+    readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !PACKAGES.includes(entry.name))
+        .map(({ name }) => path.join(root, name))
+
+const isLaravelProject = (cwd) => {
+    const { folders, root } = foldersToGitRoot(cwd)
+    return folders.some(requiresLaravel) || (root !== null && foldersIn(root).some(requiresLaravel))
+}
 
 const textFor = async (agent, cwd, deps) => {
     const { catalogue, folder } = deps

@@ -62,8 +62,9 @@ const checkReview = (review, files) => {
 
     const patches = new Map(files.map((file) => [file.filename, file.patch]))
     problems.push(...comments.flatMap((comment) => commentProblems(comment, patches)))
-    if (event === 'APPROVE' && comments.some((comment) => SERIOUS.test(comment?.body))) {
-        problems.push('APPROVE is not allowed with a Blocker or Major comment.')
+    // What lies outside the diff can't be a comment, so it is told in the body.
+    if (event === 'APPROVE' && [body, ...comments.map((comment) => comment?.body)].some((text) => SERIOUS.test(text))) {
+        problems.push('APPROVE is not allowed with a Blocker or Major finding.')
     }
     const sent = JSON.stringify(toSend(review))
     if (sent.length >= MOST_CHARACTERS || Buffer.byteLength(sent) > MOST_BYTES) problems.push('The review is too long.')
@@ -86,6 +87,15 @@ const hasFailed = async (run, repo, runId) => {
     return status === 'completed' && conclusion !== 'success'
 }
 
+/** The answer once there is one; null while the review is still on its way. */
+const lookForReview = async ({ repo, runId, where, findPosted }, run) => {
+    // Asked first: a run that has just finished has its review by the next read.
+    const isFailed = await hasFailed(run, repo, runId)
+    const posted = await findPosted()
+    if (posted) return { ok: true, message: posted.html_url }
+    return isFailed ? { ok: false, message: `The workflow run failed:${where}` } : null
+}
+
 const startAndWait = async ({ repo, pr, review }, { run, wait, now }) => {
     const reviews = `repos/${repo}/pulls/${pr}/reviews`
     const before = new Set((await allPages(run, reviews)).map(({ id }) => id))
@@ -96,19 +106,26 @@ const startAndWait = async ({ repo, pr, review }, { run, wait, now }) => {
     const runId = /\/actions\/runs\/(\d+)/.exec(started)?.[1]
     const where = runId ? ` https://github.com/${repo}/actions/runs/${runId}` : ''
 
-    const deadline = now() + WAIT_MS
-    while (now() < deadline) {
-        await wait(EVERY_MS)
-        // Asked first: a run that has just finished has its review by the next read.
-        const isFailed = await hasFailed(run, repo, runId)
-        const posted = (await allPages(run, reviews)).find(
+    const findPosted = async () =>
+        (await allPages(run, reviews)).find(
             (item) =>
                 !before.has(item.id) && isOurReview(item) && item.commit_id === review.commit && sameText(item.body, review.body),
         )
-        if (posted) return { ok: true, message: posted.html_url }
-        if (isFailed) return { ok: false, message: `The workflow run failed:${where}` }
+
+    const deadline = now() + WAIT_MS
+    let lastError = ''
+    while (now() < deadline) {
+        await wait(EVERY_MS)
+        try {
+            const result = await lookForReview({ repo, runId, where, findPosted }, run)
+            if (result) return result
+            lastError = ''
+        } catch (error) {
+            // The workflow is already running, so giving up here would invite a second post.
+            lastError = ` GitHub last said: ${error.message}`
+        }
     }
-    return { ok: false, message: `The review is not on GitHub after 90 s. See the workflow run:${where}` }
+    return { ok: false, message: `The review is not on GitHub after 90 s. See the workflow run:${where}${lastError}` }
 }
 
 const failure = (message) => ({ ok: false, message })

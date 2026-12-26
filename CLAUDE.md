@@ -259,7 +259,8 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - `node scripts/agent-skills.mjs list <agent>` prints the ones that are on; each agent runs it before a job. It
   can only read that one document (`scripts/agentSkills/reader.cjs`). The skill texts are on the owner's
   computer, in `~/.claude/skills/jayarathnatechsolutions/library/`, never in this repo: they are other people's work.
-  Rows with `"only": "laravel"` are left out unless the project's `composer.json` requires Laravel.
+  Rows with `"only": "laravel"` are left out unless a `composer.json` in the project, or in a folder at its root,
+  requires Laravel.
 - `workItems.sentBack` goes up by one when a QA login fails a task or bug; the rules allow no other change to it.
 
 ## Pull requests and the code reviewer
