@@ -413,6 +413,149 @@ describe('the watcher', () => {
     })
 })
 
+describe('work that was cut off', () => {
+    const update = async () => {}
+    const saveFinished = jest.fn<(write: IWrite) => Promise<void>>()
+    const interrupted = (seconds: number, text = '[Request interrupted by user]') => ({
+        type: 'user',
+        timestamp: at(seconds),
+        message: { content: [{ type: 'text', text }] },
+    })
+    const ceoWorks = (since = START) => session().setCeo({ isWorking: true, isSaved: true, since })
+
+    beforeEach(() => {
+        saveFinished.mockReset().mockResolvedValue(undefined)
+        writeFileSync(main, jsonl([teamCommand(0), reply(10, 'c1', 9)]))
+    })
+
+    const run = async (steps: Array<() => unknown>) => {
+        let passes = 0
+        await watch({
+            state: session(),
+            sessionId: SESSION,
+            transcript: main,
+            now: () => clock,
+            wait: async (ms: number) => {
+                clock += ms
+                await steps[passes++]?.()
+                if (passes > 3000) throw new Error('never ended')
+            },
+            update,
+            saveFinished,
+        })
+        return passes
+    }
+
+    it.each(['[Request interrupted by user]', '[Request interrupted by user for tool use]'])(
+        'sets Ashen done within a pass of "%s"',
+        async (text) => {
+            ceoWorks()
+
+            const passes = await run([() => appendFileSync(main, jsonl([interrupted(12, text)]))])
+
+            expect(passes).toBeLessThanOrEqual(2)
+            expect(saveFinished).toHaveBeenCalledTimes(1)
+            expect(saveFinished.mock.calls[0][0]).toMatchObject({
+                path: CEO,
+                data: { status: 'done', title: 'Ran the team', endedAt: new Date(at(12)) },
+            })
+            expect(session().ceo()?.isWorking).toBe(false)
+        },
+    )
+
+    it('sets Ashen done when stopped before the first reply', async () => {
+        writeFileSync(main, jsonl([teamCommand(0), interrupted(2)]))
+        ceoWorks()
+
+        await run([])
+
+        expect(saveFinished.mock.calls.map(([{ data }]) => data)).toEqual([expect.objectContaining({ status: 'done', tokensByDay: {} })])
+    })
+
+    it('sets an interrupted agent done, and leaves Ashen working', async () => {
+        ceoWorks()
+        meta()
+        writeFileSync(agentFile, jsonl([prompt(0), reply(10, 'm1', 5), interrupted(11)]))
+        session().startAgent('a1', { agentType: QA, since: START })
+
+        await run([() => {}, () => session().setCeo({ isWorking: false })])
+
+        expect(saveFinished.mock.calls.map(([write]) => write.path)).toEqual([AGENT])
+        expect(saveFinished.mock.calls[0][0].data).toMatchObject({ status: 'done', title: 'test the page' })
+    })
+
+    it('ignores a stop from before the newest prompt, which may not be on disk yet', async () => {
+        appendFileSync(main, jsonl([interrupted(12)]))
+        ceoWorks(START + 13_000)
+
+        await run([() => {}, () => session().setCeo({ isWorking: false })])
+
+        expect(saveFinished).not.toHaveBeenCalled()
+    })
+
+    it('does not set Ashen done when a new prompt came while it was saving', async () => {
+        appendFileSync(main, jsonl([interrupted(12)]))
+        ceoWorks()
+        saveFinished.mockImplementationOnce(async () => ceoWorks(START + 20_000))
+
+        await run([() => {}, () => session().setCeo({ isWorking: false })])
+
+        expect(saveFinished).toHaveBeenCalledTimes(1)
+    })
+
+    it('tries again when saving the finish failed', async () => {
+        appendFileSync(main, jsonl([interrupted(12)]))
+        ceoWorks()
+        saveFinished.mockRejectedValueOnce(new Error('offline'))
+
+        await run([])
+
+        expect(saveFinished).toHaveBeenCalledTimes(2)
+        expect(session().ceo()?.isWorking).toBe(false)
+    })
+
+    it('sets everything done after 30 minutes without a change, dated by its last message', async () => {
+        ceoWorks()
+        meta()
+        writeFileSync(agentFile, jsonl([prompt(0), reply(20, 'm1', 5)]))
+        session().startAgent('a1', { agentType: QA, since: START })
+
+        await run([])
+
+        expect(saveFinished.mock.calls.map(([{ path: target, data }]) => [target, data.status, data.endedAt])).toEqual([
+            [AGENT, 'done', new Date(at(20))],
+            [CEO, 'done', new Date(at(10))],
+        ])
+    })
+
+    it('counts a stop as the end of its run and not as a new prompt', async () => {
+        writeFileSync(main, jsonl([teamCommand(0), reply(10, 'c1', 9), interrupted(12)]))
+
+        const { figures } = await createFollower(main, { isCeo: true }).read()
+
+        expect(figures).toMatchObject({ resumedAt: at(0), endedAt: at(12), activeSeconds: 12, finished: true, interruptedAt: at(12) })
+    })
+
+    it('forgets a stop once there is a new prompt', async () => {
+        writeFileSync(main, jsonl([teamCommand(0), interrupted(12), prompt(20)]))
+
+        const { figures } = await createFollower(main, { isCeo: true }).read()
+
+        expect(figures).toMatchObject({ resumedAt: at(20), finished: false, interruptedAt: null })
+    })
+
+    it('remembers when a prompt and an agent started', async () => {
+        writeFileSync(main, jsonl([teamCommand(0), launch(5)]))
+        meta()
+        await hook('UserPromptSubmit', { prompt: 'x' })
+
+        await hook('SubagentStart', agentInput)
+
+        expect(session().ceo()).toEqual({ isWorking: true, isSaved: true, since: START })
+        expect(session().agent('a1')).toMatchObject({ since: START })
+    })
+})
+
 describe('the watcher’s packets', () => {
     const update = async () => {}
     const savePackets = jest.fn<(path: string, data: Record<string, unknown>) => Promise<void>>()

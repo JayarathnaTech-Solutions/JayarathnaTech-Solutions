@@ -2,6 +2,8 @@
 export interface ICeoState {
     isWorking?: boolean
     isSaved?: boolean
+    /** When the newest prompt came, in milliseconds. */
+    since?: number
 }
 export interface ISessionState {
     startAgent: (id: string, info: object) => void

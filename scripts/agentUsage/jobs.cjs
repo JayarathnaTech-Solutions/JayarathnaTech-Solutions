@@ -67,8 +67,7 @@ const ceoPath = (sessionId) => `agentJobs/ashen-${sessionId.slice(0, 8)}`
 
 const ceoWrite = async (sessionId, file) => {
     const figures = await readTranscript(file, { isCeo: true })
-    if (!figures || !Object.keys(figures.tokensByDay).length) return null
-    return jobWrite(ceoPath(sessionId).split('/')[1], { agent: 'ashen', title: CEO_TITLE }, figures, 'done')
+    return figures && jobWrite(ceoPath(sessionId).split('/')[1], { agent: 'ashen', title: CEO_TITLE }, figures, 'done')
 }
 
 /**
@@ -162,7 +161,8 @@ const findPastJobs = async (projects) => {
                 writes.push(...(await pastAgentJobs(path.join(folder, entry.name))))
             } else if (entry.name.endsWith('.jsonl')) {
                 const write = await ceoWrite(entry.name.slice(0, -'.jsonl'.length), path.join(folder, entry.name))
-                if (write) writes.push(write)
+                // Stopped before its first reply: nothing to list.
+                if (write && Object.keys(write.data.tokensByDay).length) writes.push(write)
             }
         }
     }

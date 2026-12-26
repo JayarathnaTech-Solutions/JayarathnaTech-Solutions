@@ -1,12 +1,15 @@
 // Saves what the AI agents did, for the owner's Dashboard. Run by Claude Code
 // hooks on the owner's computer, so it must never block or break a session:
 // it prints nothing, always exits 0 and stops by itself. A hook that starts
-// work stays on as the session's watcher, so those hooks must be async.
+// work leaves the session's watcher running, a process of its own, as closing
+// the session ends the hook's.
 //
 //   node scripts/agent-usage.mjs hook                     (hook JSON on stdin)
+//   node scripts/agent-usage.mjs watch <session> <transcript>   (started by the hook)
 //   node scripts/agent-usage.mjs limits <5h%> <weekly%> [5h reset ISO] [weekly reset ISO]
 //   node scripts/agent-usage.mjs backfill [--save]        (run by hand; lists past jobs)
 //   --dry-run on any of them prints what would be written and sends nothing.
+import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -69,7 +72,14 @@ const savePackets = SAVES_PACKETS ? (write) => save([write]) : undefined
 // A dry run keeps its own state, so it never disturbs a real watcher.
 const STATE = path.join(tmpdir(), `jayarathnatech-agent-usage${isDryRun ? '-dry-run' : ''}`)
 
-const follow = async (state, { session_id: sessionId, transcript_path: transcript }) => {
+const startWatcher = ({ session_id: sessionId, transcript_path: transcript }) =>
+    spawn(process.execPath, [fileURLToPath(import.meta.url), 'watch', sessionId, transcript], {
+        cwd: ROOT,
+        detached: true,
+        stdio: 'ignore',
+    }).unref()
+
+const follow = async (state, sessionId, transcript) => {
     clearTimeout(giveUp)
     // The watcher ends itself after 3 hours; this is in case a pass hangs.
     setTimeout(() => process.exit(0), 3 * 60 * 60_000 + 5 * 60_000).unref()
@@ -81,7 +91,15 @@ const follow = async (state, { session_id: sessionId, transcript_path: transcrip
         database ??= await connect()
         await database.write(target, data)
     }
-    await watcher.watch({ state, sessionId, transcript, wait, update, savePackets: SAVES_PACKETS ? replace : undefined })
+    await watcher.watch({
+        state,
+        sessionId,
+        transcript,
+        wait,
+        update,
+        saveFinished: live.createJobSaver({ save, savePackets }),
+        savePackets: SAVES_PACKETS ? replace : undefined,
+    })
 }
 
 const sum = (byDay) => Object.values(byDay).reduce((total, value) => total + value, 0)
@@ -91,7 +109,12 @@ const commands = {
         const input = JSON.parse(await text(process.stdin))
         const state = sessionState.openSession(STATE, input.session_id)
         const shouldWatch = await live.handleHook(input, { state, wait, save, savePackets })
-        if (shouldWatch && !isDryRun) await follow(state, input)
+        if (shouldWatch && !isDryRun) startWatcher(input)
+    },
+    watch: async () => {
+        const [sessionId, transcript] = rest
+        const state = sessionState.openSession(STATE, sessionId)
+        if (state && transcript && !isDryRun) await follow(state, sessionId, transcript)
     },
     limits: async () => {
         const limits = parse.parseLimits(...rest)

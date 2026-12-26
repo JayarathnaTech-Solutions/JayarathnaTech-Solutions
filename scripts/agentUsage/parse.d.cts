@@ -9,6 +9,7 @@ export interface ITranscriptFigures {
     cacheByDay: Record<string, number>
     model: string
     finished: boolean
+    interruptedAt: string | null
 }
 export function whoIs(agentType: string, description?: string): { agent: string; title: string } | null
 export function createTranscript(options?: { isCeo?: boolean; names?: INames }): {

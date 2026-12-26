@@ -1,8 +1,9 @@
-// Keeps a session's figures and packets moving while the team works. To a job it
-// only writes figures and a missing name, never the status or end, so it can't
-// undo a finish. The packets document is its own, written whole.
+// Keeps a session's figures and packets moving while the team works. To a running
+// job it only writes figures and a missing name, never the status or end, so it
+// can't undo a finish. A job that was cut off gets no hook, so its finish is
+// saved from here. The packets document is its own, written whole.
 const { createFollower } = require('./follow.cjs')
-const { readMeta, subagentFiles, ceoPath, packetsWrite } = require('./jobs.cjs')
+const { jobFromHook, readMeta, subagentFiles, ceoPath, packetsWrite } = require('./jobs.cjs')
 const { whoIs } = require('./parse.cjs')
 
 const EVERY_MS = 5000
@@ -15,7 +16,7 @@ const QUIET_MS = 30 * 60_000
 const LIMIT_MS = 3 * 60 * 60_000
 const FIGURES = ['tokensByDay', 'cacheByDay', 'activeSeconds']
 
-const watch = async ({ state, sessionId, transcript, now = Date.now, wait, update, savePackets }) => {
+const watch = async ({ state, sessionId, transcript, now = Date.now, wait, update, saveFinished, savePackets }) => {
     const followers = new Map()
     // What each job was last sent. A new job's figures are all empty.
     const sent = new Map()
@@ -50,6 +51,16 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
         }
     }
 
+    /** Saves a cut-off job as the hook it never got would have. */
+    const finish = async ({ hook, stop, isStillWorking }) => {
+        const input = { ...hook, session_id: sessionId, transcript_path: transcript }
+        const write = await jobFromHook(input, { now: new Date(now()), wait: async () => {} })
+        if (!isStillWorking()) return
+        if (write) await saveFinished?.(write)
+        // Only now, so a finish that couldn't be saved is tried again.
+        if (isStillWorking()) stop()
+    }
+
     /** True if the transcript grew. */
     const send = async (job) => {
         const { path, file, options, isStillWorking, title } = job
@@ -57,6 +68,13 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
         // Not on disk yet.
         const read = await followers.get(path).read().catch(() => null)
         if (!read?.figures) return false
+
+        // A stop from before the job's newest prompt is over: that prompt may not be on disk yet.
+        if (saveFinished && Date.parse(read.figures.interruptedAt) > (job.since ?? 0)) {
+            // Offline: the next pass tries again.
+            await finish(job).catch(() => {})
+            return read.isChanged
+        }
 
         const last = sent.get(path) ?? { tokensByDay: '{}', cacheByDay: '{}', activeSeconds: '0' }
         const next = Object.fromEntries(FIGURES.map((field) => [field, read.figures[field]]))
@@ -77,13 +95,16 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
         return read.isChanged
     }
 
-    const pass = async () => {
+    const runningJobs = () => {
         const jobs = state.runningAgents().map(([id, info]) => ({
             path: `agentJobs/${id}`,
             agent: info.agent ?? whoIs(info.agentType)?.agent,
             file: subagentFiles(session, id).transcript,
-            isStillWorking: () => Boolean(state.agent(id)),
+            since: info.since,
+            isStillWorking: () => Boolean(state.agent(id)) && state.agent(id).since === info.since,
             title: info.isUntitled ? () => titleOf(id, info) : undefined,
+            hook: { hook_event_name: 'SubagentStop', agent_id: id, agent_type: info.agentType },
+            stop: () => state.stopAgent(id),
         }))
         const ceo = state.ceo()
         if (ceo?.isWorking && ceo.isSaved) {
@@ -92,12 +113,18 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
                 agent: 'ashen',
                 file: transcript,
                 options: { isCeo: true },
-                isStillWorking: () => Boolean(state.ceo()?.isWorking),
+                since: ceo.since,
+                isStillWorking: () => Boolean(state.ceo()?.isWorking) && state.ceo().since === ceo.since,
+                hook: { hook_event_name: 'Stop' },
+                stop: () => state.setCeo({ ...state.ceo(), isWorking: false }),
             })
         }
+        return jobs
+    }
 
+    const pass = async () => {
         let isChanged = false
-        for (const job of jobs) {
+        for (const job of runningJobs()) {
             // A slow pass must not go on once another watcher has taken over.
             if (!state.beat()) break
             isChanged = (await send(job)) || isChanged
@@ -121,6 +148,7 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
 
         if (isQuiet) {
             // Whatever is still marked as running was cut off.
+            for (const job of runningJobs()) await finish(job).catch(() => {})
             for (const [id] of state.runningAgents()) state.stopAgent(id)
             state.setCeo({ ...state.ceo(), isWorking: false })
         }
