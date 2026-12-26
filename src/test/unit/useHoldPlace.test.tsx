@@ -9,22 +9,29 @@ interface IPanelProps {
     /** The height of the section above the list. */
     height: number
     content: string
+    /** The same for a second section, under the first. */
+    second?: { height: number; content: string }
+    /** How far the panel is scrolled. */
+    scrolled?: number
     isOpen?: boolean
     /** Where the row is before the section grows. */
     rowTop?: number
 }
 
 // jsdom has no layout, so each element says where it is through data attributes.
-const Panel = ({ height, content, isOpen = false, rowTop = 300 }: IPanelProps) => {
+const Panel = ({ height, content, second = { height: 0, content: '' }, scrolled = 0, isOpen = false, rowTop = 300 }: IPanelProps) => {
     const body = useRef<HTMLDivElement>(null)
-    const section = useRef<HTMLDivElement>(null)
-    useHoldPlace(section, body, content)
+    const sections = useRef<HTMLDivElement>(null)
+    useHoldPlace(sections, body, [content, second.content])
 
     return (
         <div ref={body} data-testid="body" data-top={0} data-height={BODY_HEIGHT}>
-            <div ref={section} data-top={0} data-height={height} />
+            <div ref={sections}>
+                <div data-top={-scrolled} data-height={height} />
+                <div data-top={height - scrolled} data-height={second.height} />
+            </div>
             <ul className="ai-packets">
-                <li data-top={rowTop + height} data-height={80}>
+                <li data-top={rowTop + height + second.height - scrolled} data-height={80}>
                     <button type="button" aria-expanded={isOpen}>
                         Row
                     </button>
@@ -67,6 +74,22 @@ describe('useHoldPlace', () => {
         const moved = growFrom({ height: 0, content: '', isOpen: true }, { height: 246, content: 'a' })
 
         expect(moved).toBe(246)
+    })
+
+    it('holds an open row low in view when two sections grow at once', () => {
+        const before = { height: 100, content: 'a', second: { height: 0, content: '' }, isOpen: true, rowTop: 450 }
+
+        const moved = growFrom(before, { height: 156, content: 'a,b', second: { height: 246, content: 'c' } })
+
+        expect(moved).toBe(302)
+    })
+
+    it('holds what is read in the second section when the first one, out of view, grows', () => {
+        const before = { height: 100, content: 'a', second: { height: 200, content: 'c' }, scrolled: 150 }
+
+        const moved = growFrom(before, { height: 156, content: 'a,b' })
+
+        expect(moved).toBe(56)
     })
 
     it('holds the place of a row with focus', () => {

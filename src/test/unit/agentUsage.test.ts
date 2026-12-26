@@ -487,6 +487,9 @@ describe('packets from a transcript', () => {
         ['a loop after cd', `cd ${LIBRARY} && for s in api-design-principles codebase-design; do sed -n 1,80p "$s/SKILL.md"; done`],
         ['a folder in a variable', `L=${LIBRARY}; head -c 4000 $L/api-design-principles/SKILL.md; cat $L/codebase-design/SKILL.md`],
         ['braces', `cat ${LIBRARY}/{api-design-principles,codebase-design}/SKILL.md`],
+        ['a loop on lines of its own', `for s in api-design-principles \\\n  codebase-design\ndo\n  cat "${LIBRARY}/${'$'}{s}/SKILL.md"\ndone`],
+        ['a search for another skill’s word after it', `cat ${LIBRARY}/{api-design-principles,codebase-design}/SKILL.md; grep -rn refactor src`],
+        ['a loop over other things beside it', `cat ${LIBRARY}/api-design-principles/SKILL.md ${LIBRARY}/codebase-design/SKILL.md; for d in refactor; do ls $d; done`],
         ['more commands before it', `git status; cat a.txt; cat ${LIBRARY}/api-design-principles/SKILL.md ${LIBRARY}/codebase-design/SKILL.md`],
     ])('finds the skills read by %s', (_what, command) => {
         const { packets, totals } = read([ask('b'), says('m1', [toolUse('t1', 'Bash', { command })]), back('t1', 'text')])

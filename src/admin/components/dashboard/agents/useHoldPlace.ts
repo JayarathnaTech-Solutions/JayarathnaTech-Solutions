@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+
 /** Whether an open row was in view before what is above it grew. */
 const hasOpenRowInView = (list: Element, body: HTMLElement, grown: number) => {
     const view = body.getBoundingClientRect()
@@ -16,29 +18,43 @@ const isReadingBelow = (body: HTMLElement, grown: number) =>
             list.matches(':hover') || list.contains(document.activeElement) || hasOpenRowInView(list, body, grown),
     )
 
+interface ISection {
+    height: number
+    content: string
+}
+
 /**
- * Keeps the reader's line where it is when new content makes `section` grow:
- * when it is out of view above, or a list below it is being read. Growth from
- * the reader's own presses, with the same `content`, is left to show. `section`
- * must be there while it is still empty, or its first growth isn't seen.
+ * Keeps the reader's line where it is when new content makes a child of
+ * `sections` grow: when that child is out of view above, or a list below is
+ * being read. Growth from the reader's own presses, with the same content, is
+ * left to show. `contents` has one entry per child, and a child must be there
+ * while it is still empty, or its first growth isn't seen.
  */
 export const useHoldPlace = (
-    section: RefObject<HTMLElement | null>,
+    sections: RefObject<HTMLElement | null>,
     bodyRef: RefObject<HTMLElement | null>,
-    content: string,
+    contents: string[],
 ) => {
-    const before = useRef<{ height: number; content: string } | null>(null)
+    const before = useRef<ISection[] | null>(null)
 
+    // One pass for all of them: they can grow at once, and each moves what is under it.
     useLayoutEffect(() => {
-        const element = section.current
         const body = bodyRef.current
-        if (!element || !body) return
-        const height = element.offsetHeight
-        const grown = before.current ? height - before.current.height : 0
-        if (grown > 0 && before.current?.content !== content) {
-            const isAbove = element.getBoundingClientRect().bottom - grown < body.getBoundingClientRect().top
-            if (isAbove || isReadingBelow(body, grown)) body.scrollTop += grown
-        }
-        before.current = { height, content }
+        if (!sections.current || !body) return
+        const children = [...sections.current.children] as HTMLElement[]
+        const now = children.map((child, index) => ({ height: child.offsetHeight, content: contents[index] }))
+        const last = before.current
+        before.current = now
+        if (!last) return
+
+        const top = body.getBoundingClientRect().top
+        const growth = now.map(({ height }, index) => height - last[index].height)
+        const isReading = isReadingBelow(body, sum(growth))
+        const held = growth.filter((grown, index) => {
+            if (grown <= 0 || now[index].content === last[index].content) return false
+            const bottomBefore = children[index].getBoundingClientRect().bottom - sum(growth.slice(0, index + 1))
+            return isReading || bottomBefore < top
+        })
+        if (held.length) body.scrollTop += sum(held)
     })
 }
