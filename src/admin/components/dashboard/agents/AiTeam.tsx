@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { summariseTeam } from '../../../../lib/agentMetrics'
+import { dataJobs, summariseTeam } from '../../../../lib/agentMetrics'
+import { useAgentPackets, useLostSince } from '../../../../lib/useAgentPackets'
 import { useAgentTeam } from '../../../../lib/useAgentTeam'
+import { useFollowedJobs } from '../../../../lib/useFollowedJobs'
 import { useWork } from '../../../../lib/useWork'
 import { AgentPanel } from './AgentPanel'
 import { formatTokens } from './format'
@@ -9,6 +10,7 @@ import { TeamBoard } from './TeamBoard'
 import { TeamFailed, TeamLoading } from './TeamStates'
 import { useIntro } from './useIntro'
 import { useNow } from './useNow'
+import { usePanelStack } from './usePanelStack'
 import type { IAgentTeamSummary } from '../../../../types'
 import './agents.css'
 
@@ -22,11 +24,22 @@ export const AiTeam = () => {
     const { jobs, limits, error, retry } = useAgentTeam()
     const work = useWork()
     const now = useNow()
-    const [openIndex, setOpenIndex] = useState<number | null>(null)
+    const panel = usePanelStack()
 
     const team = jobs && !error ? summariseTeam(jobs, work.items ?? [], now) : null
     const hasJobs = Boolean(jobs?.length)
     const intro = useIntro(team !== null)
+
+    // Jobs running or just finished, for the dots, and the jobs the panel is showing.
+    const followed = useFollowedJobs(jobs, now)
+    const open = panel.stack.flatMap((view) => {
+        if (view.type === 'job') return [view.jobId]
+        if (view.type !== 'agent' || view.tab !== 'data' || !team) return []
+        return dataJobs(team.agents[view.index], now).map((job) => job.id)
+    })
+    const store = useAgentPackets(error ? [] : [...followed.ids, ...open], followed.startedHere)
+    const lostSince = useLostSince(store)
+    const first = panel.stack[0]
 
     const tryAgain = () => {
         retry()
@@ -53,16 +66,25 @@ export const AiTeam = () => {
                         hasJobs={hasJobs}
                         now={now}
                         intro={intro}
-                        openIndex={openIndex}
-                        onOpen={setOpenIndex}
+                        openIndex={first?.type === 'agent' ? first.index : null}
+                        lostSince={lostSince}
+                        store={store}
+                        onOpen={(index, tab) => panel.open({ type: 'agent', index, tab })}
+                        onOpenToday={() => panel.open({ type: 'today' })}
                     />
                 )}
             </section>
             <AgentPanel
-                summary={team && openIndex !== null ? team.agents[openIndex] : null}
+                team={team}
+                stack={panel.stack}
                 now={now}
                 sentBackUnknown={work.items === null}
-                onClose={() => setOpenIndex(null)}
+                store={store}
+                lostSince={lostSince}
+                onPush={panel.push}
+                onBack={panel.back}
+                onTab={panel.setTab}
+                onClose={panel.close}
             />
         </div>
     )

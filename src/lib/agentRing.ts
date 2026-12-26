@@ -77,3 +77,46 @@ export const linkPath = (index: number) => {
     if (card.x === ring.x) return `M${card.x} ${card.y}V${ring.y}`
     return `M${card.x} ${card.y}H${bend.x}L${ring.x} ${ring.y}`
 }
+
+const at = ({ x, y }: IRingPoint) => `${x} ${y}`
+
+/** An agent's whole slice of the ring, for the pointer. */
+export const wedgePath = (index: number) => {
+    const from = agentAngle(index) - SHARE / 2
+    const to = from + SHARE
+    return (
+        `M${at(ringPoint(92, from))}L${at(ringPoint(180, from))}A180 180 0 0 1 ${at(ringPoint(180, to))}` +
+        `L${at(ringPoint(92, to))}A92 92 0 0 0 ${at(ringPoint(92, from))}Z`
+    )
+}
+
+/** Across the ticks, where a line comes in: all there is of it on a narrow screen. */
+export const stubPath = (index: number) =>
+    `M${at(ringPoint(180, agentAngle(index)))}L${at(ringPoint(142, agentAngle(index)))}`
+
+/**
+ * The way one packet's dot goes: received towards the agent's circle, sent away
+ * from it. Without lines (`isNarrow`) it only crosses the ticks.
+ */
+export const dotRoute = (index: number, isNarrow: boolean, direction: 'in' | 'out') => {
+    const degrees = agentAngle(index)
+    const way = isNarrow
+        ? [ringPoint(178, degrees), ringPoint(144, degrees)]
+        : [...linkPoints(index), ringPoint(144, degrees)]
+    // The first card's bend is the card itself, so it has no length of its own.
+    const points = direction === 'in' ? way : [...way].reverse()
+    const distances = [0]
+    points.slice(1).forEach((point, step) => {
+        distances.push(distances[step] + Math.hypot(point.x - points[step].x, point.y - points[step].y))
+    })
+    const length = distances[distances.length - 1]
+
+    return {
+        points,
+        offsets: distances.map((distance) => distance / length),
+        duration: Math.round(Math.min(1600, 600 + 5 * length)),
+    }
+}
+
+/** Where the mark stands instead of travelling, with reduced motion. */
+export const restPoint = (index: number, isNarrow: boolean) => ringPoint(isNarrow ? 178 : 184, agentAngle(index))

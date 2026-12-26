@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
 import { AgentPanel } from '../../admin/components/dashboard/agents/AgentPanel'
+import { usePanelStack } from '../../admin/components/dashboard/agents/usePanelStack'
 import { skillName } from '../../admin/components/dashboard/agents/skillName'
 import { summariseTeam } from '../../lib/agentMetrics'
 import { skillsOf } from '../../lib/agentSkills'
+import { createPacketStore } from '../../lib/useAgentPackets'
 import { useAgentSkills } from '../../lib/useAgentSkills'
 import type { AgentKey } from '../../types'
 
@@ -30,9 +33,35 @@ interface IDeferred {
 /** One unanswered write per call, in order. */
 let writes: IDeferred[]
 
-const panel = (key: AgentKey | null) => (
-    <AgentPanel summary={key && summaryOf(key)} now={NOW} sentBackUnknown={false} onClose={() => {}} />
-)
+const store = createPacketStore()
+
+/** Opens and closes the panel as the team view does, on the agent it is given. */
+const Harness = ({ agent }: { agent: AgentKey | null }) => {
+    const { stack, open, push, back, close, setTab } = usePanelStack()
+
+    useEffect(() => {
+        if (agent) open({ type: 'agent', index: team.agents.indexOf(summaryOf(agent)), tab: 'work' })
+        else close()
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only another agent opens anew.
+    }, [agent])
+
+    return (
+        <AgentPanel
+            team={team}
+            stack={stack}
+            now={NOW}
+            sentBackUnknown={false}
+            store={store}
+            lostSince={null}
+            onPush={push}
+            onBack={back}
+            onTab={setTab}
+            onClose={close}
+        />
+    )
+}
+
+const panel = (key: AgentKey | null) => <Harness agent={key} />
 
 const setup = () => userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
 
@@ -90,10 +119,11 @@ describe('Skills in the agent panel', () => {
     )
 
     it.each([
-        ['{ArrowRight}', 'Skills'],
+        ['{ArrowRight}', 'Data'],
         ['{ArrowLeft}', 'Skills'],
         ['{End}', 'Skills'],
-        ['{ArrowRight}{ArrowRight}', 'Work'],
+        ['{ArrowRight}{ArrowRight}', 'Skills'],
+        ['{ArrowRight}{ArrowRight}{ArrowRight}', 'Work'],
         ['{End}{Home}', 'Work'],
     ])('moves and selects with %s', async (keys, name) => {
         render(panel('dilini'))

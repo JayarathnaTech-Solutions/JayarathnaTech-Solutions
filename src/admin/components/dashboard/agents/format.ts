@@ -43,3 +43,7 @@ export const formatDayAndTime = (iso: string, now: Date) => {
 /** The time, with the day in front when it isn't today. */
 export const formatReadingTime = (iso: string, now: Date) =>
     isSameDay(new Date(iso), now) ? clock(new Date(iso)) : formatDayAndTime(iso, now)
+
+/** With the seconds: `2:44:05 PM`. */
+export const formatClock = (date: Date) =>
+    date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })

@@ -1,3 +1,6 @@
+import type { IAgentPackets } from '../../src/types'
+import type { INames } from './names.cjs'
+export type ICollected = Pick<IAgentPackets, 'packets' | 'totals'>
 export interface ITranscriptFigures {
     startedAt: string
     endedAt: string
@@ -8,9 +11,10 @@ export interface ITranscriptFigures {
     finished: boolean
 }
 export function whoIs(agentType: string, description?: string): { agent: string; title: string } | null
-export function createTranscript(options?: { isCeo?: boolean }): {
+export function createTranscript(options?: { isCeo?: boolean; names?: INames }): {
     add: (line: string) => void
     result: () => ITranscriptFigures | null
+    packets: () => ICollected
 }
 export function parseLimits(
     fiveHour?: string,

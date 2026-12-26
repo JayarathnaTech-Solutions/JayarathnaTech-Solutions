@@ -20,6 +20,49 @@ export interface IAgentJob {
     model: string
 }
 
+export type PacketKind =
+    | 'brief' | 'message' | 'report' | 'file' | 'change' | 'command' | 'web' | 'browser' | 'search' | 'skill' | 'other'
+
+/** One thing an agent received or sent. Only its kind, name and size are kept, never what was in it. */
+export interface IAgentPacket {
+    id: string
+    at: string
+    direction: 'in' | 'out'
+    kind: PacketKind
+    /** Empty when nothing was safe to keep. */
+    name: string
+    /** Who is at the other end of a brief, message or report. */
+    with?: AgentKey | 'owner'
+    /** Bytes. */
+    size: number
+    /** An estimate, on received ones only. */
+    tokens?: number
+}
+
+export interface IPacketTotal {
+    count: number
+    size: number
+}
+
+/** What one job received and sent; `id` is the job's. */
+export interface IAgentPackets {
+    id: string
+    agent: AgentKey
+    /** Written at least once a minute while the job runs, so an old one means the script has stopped. */
+    updatedAt: string
+    /** The newest 150, oldest first. */
+    packets: IAgentPacket[]
+    /** For the whole job, also what is no longer in `packets`. */
+    totals: {
+        in: IPacketTotal
+        out: IPacketTotal
+        kinds: Partial<Record<PacketKind, number>>
+        filesRead: number
+        filesChanged: number
+        skills: string[]
+    }
+}
+
 /** Claude's plan limits as they stood when a figure last moved. */
 export interface IAgentLimits {
     fiveHourPercent: number

@@ -26,6 +26,9 @@ jest.mock('firebase/firestore', () => ({
     query: jest.fn((name: string) => name),
     getDocs: jest.fn(),
     getCountFromServer: jest.fn(),
+    doc: jest.fn((_db: unknown, path: string, id: string) => `${path}/${id}`),
+    // The packet listeners have their own tests, in AdminAiTeamData.test.tsx.
+    onSnapshot: jest.fn(() => () => {}),
 }))
 
 const NOW = new Date(2026, 11, 26, 15, 40)

@@ -525,6 +525,12 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // What each job received and sent, as names and sizes, written the same way.
+    match /agentPackets/{jobId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
     match /agentLimits/{limitId} {
       allow get, list: if isAdmin();
       allow create, update, delete: if false;

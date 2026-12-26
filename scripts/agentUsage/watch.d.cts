@@ -7,4 +7,5 @@ export function watch(options: {
     now?: () => number
     wait: (milliseconds: number) => Promise<unknown>
     update: (path: string, data: Record<string, unknown>) => Promise<unknown>
+    savePackets?: (path: string, data: Record<string, unknown>) => Promise<unknown>
 }): Promise<void>

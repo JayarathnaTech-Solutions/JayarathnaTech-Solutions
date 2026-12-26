@@ -506,3 +506,9 @@ Replaces engagements and the customer portal (section 18).
 - [x] Reviews with comments and approval posted on pull requests by a workflow
 - [x] Deploy the rules (600 skill ids) before the site that uses them
 - [x] First real pull request reviewed on GitHub
+
+## 29. Admin — What Each AI Agent Received and Sent
+- [x] Script records each thing an agent received and sent: kind, safe name, size, time; never its text
+- [x] Figures and data every 5 s while agents work, with a sign when the script stops
+- [x] Click an agent, line, moving dot, job or the middle of the ring to see the data behind it
+- [ ] Deploy the rules, switch the saving on and add the data of older jobs

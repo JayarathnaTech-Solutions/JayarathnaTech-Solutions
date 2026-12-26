@@ -1,28 +1,9 @@
-// What a Claude Code transcript says about one job. Pure: no files, no network,
-// so Jest can read it. Only counts and times ever leave here, never content.
+// What a Claude Code transcript says about one job. No network, and files only to name paths,
+// so Jest can read it. Only counts, times and safe names ever leave here.
+const { createCollector } = require('./packets.cjs')
+const { whoIs } = require('./who.cjs')
 
-const AGENT_BY_ROLE = {
-    designer: 'senuri',
-    frontend: 'kavindu',
-    backend: 'tharindu',
-    qa: 'nethmi',
-    devops: 'isuru',
-    finance: 'dilini',
-    hr: 'sachini',
-    reviewer: 'ruwan',
-}
-const TYPE_PREFIX = 'jayarathnatechsolutions:'
-const NAME_PREFIX = /^(Ashen|Senuri|Kavindu|Tharindu|Nethmi|Isuru|Dilini|Sachini|Ruwan):\s*/
 const TEAM_COMMAND = /<command-name>\/(jayarathnatechsolutions:)?team<\/command-name>/
-
-/** Who did a subagent's job and what it was called, or null if it isn't ours. */
-const whoIs = (agentType, description = '') => {
-    const named = NAME_PREFIX.exec(description)
-    const role = agentType?.startsWith(TYPE_PREFIX) ? agentType.slice(TYPE_PREFIX.length) : ''
-    const agent = AGENT_BY_ROLE[role] ?? named?.[1].toLowerCase()
-    if (!agent) return null
-    return { agent, title: description.replace(NAME_PREFIX, '').slice(0, 200) }
-}
 
 const blocksOf = (content) => (Array.isArray(content) ? content : [])
 const textOf = (content) => (typeof content === 'string' ? content : (blocksOf(content)[0]?.text ?? ''))
@@ -52,7 +33,16 @@ const toDay = (date) =>
  * runs aren't counted. `isCeo` reads a main session without the subagents'
  * lines, from the run where the team was first called or used.
  */
-const createTranscript = ({ isCeo = false } = {}) => {
+const createTranscript = ({ isCeo = false, names } = {}) => {
+    const collector = createCollector({ isCeo, names })
+    // A line of a shape not met before must cost a packet, not the job's figures.
+    const collect = (line) => {
+        try {
+            collector.see(line)
+        } catch {
+            // Left out.
+        }
+    }
     const runs = []
     // By message id: one reply is written on several lines, and the last is right.
     const replies = new Map()
@@ -66,10 +56,12 @@ const createTranscript = ({ isCeo = false } = {}) => {
         } catch {
             return
         }
-        if (line.type !== 'user' && line.type !== 'assistant') return
-        if (isCeo && line.isSidechain) return
-        const time = new Date(line.timestamp)
+        if (isCeo && line?.isSidechain) return
+        const time = new Date(line?.timestamp)
         if (Number.isNaN(time.getTime())) return
+        // Messages that arrive mid-run, which don't move the job's figures.
+        if (line.type === 'attachment' && runs.length) collect(line)
+        if (line.type !== 'user' && line.type !== 'assistant') return
         const { content, id, model, usage, stop_reason: stopReason } = line.message ?? {}
 
         const isToolResult = blocksOf(content).some((block) => block.type === 'tool_result')
@@ -79,6 +71,7 @@ const createTranscript = ({ isCeo = false } = {}) => {
             if (!isCounting) {
                 runs.length = 0
                 replies.clear()
+                collector.reset()
             }
             runs.push({ start: time, end: time })
             isFinished = false
@@ -89,6 +82,7 @@ const createTranscript = ({ isCeo = false } = {}) => {
         if (!run) return
         if (time > run.end) run.end = time
         if (!isCounting) isCounting = isTeamCommand(line) || isTeamLaunch(line)
+        collect(line)
 
         if (line.type !== 'assistant') return
         isFinished = stopReason === 'end_turn' || blocksOf(content).some((block) => block.name === 'SubagentHandback')
@@ -121,7 +115,7 @@ const createTranscript = ({ isCeo = false } = {}) => {
         }
     }
 
-    return { add, result }
+    return { add, result, packets: collector.snapshot }
 }
 
 const isPercent = (value) => value >= 0 && value <= 100

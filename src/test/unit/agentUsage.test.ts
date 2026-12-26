@@ -1,11 +1,12 @@
 // The script runs in Node, so its test reads and writes real files.
 /// <reference types="node" />
 import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { findPastJobs, jobFromHook } from '../../../scripts/agentUsage/jobs.cjs'
 import { createTranscript, parseLimits, whoIs } from '../../../scripts/agentUsage/parse.cjs'
+import { createNames } from '../../../scripts/agentUsage/names.cjs'
 import { createStore } from '../../../scripts/agentUsage/store.cjs'
 
 // Local times, so the days are the same in any time zone.
@@ -300,5 +301,366 @@ describe('jobs on this computer', () => {
         const write = await hook(event, extra).catch(() => null)
 
         expect(write).toBeNull()
+    })
+})
+
+describe('names that are safe to keep', () => {
+    let root: string
+    let project: string
+    const names = createNames()
+
+    beforeAll(() => {
+        root = mkdtempSync(path.join(tmpdir(), 'agent-names-'))
+        project = path.join(root, 'project')
+        mkdirSync(path.join(project, '.git'), { recursive: true })
+        mkdirSync(path.join(project, 'src'))
+        mkdirSync(path.join(root, 'private'))
+        writeFileSync(path.join(root, 'private', 'secret.txt'), 'x')
+        symlinkSync(path.join(root, 'private'), path.join(project, 'link'))
+    })
+
+    afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+    it('names a file inside the project by its relative path', () => {
+        expect(names.path(path.join(project, 'src', 'App.tsx'), project)).toBe('src/App.tsx')
+    })
+
+    it.each([
+        '../private/secret.txt',
+        'src/../../private/secret.txt',
+        '/etc/passwd',
+        'link/secret.txt',
+        'link/new-file',
+        '~/.ssh/id_rsa',
+        '$HOME/.env',
+    ])('keeps no path for %s', (file) => {
+        expect(names.path(file, project)).toBe('Outside the project')
+    })
+
+    it('knows no project outside a repository', () => {
+        expect(names.rootOf(path.join(root, 'private'))).toBeNull()
+    })
+
+    it('finds the project from a folder inside it', () => {
+        expect(names.rootOf(path.join(project, 'src'))).toBe(project)
+    })
+
+    it.each([`src/a\nSECRET`, `src/${'a'.repeat(300)}`, 42, undefined])('keeps no name for the odd path %j', (file) => {
+        expect(names.path(file, project)).toBe('')
+    })
+
+    it.each([
+        ['git diff --stat HEAD', 'git diff'],
+        ['npx jest src/test/unit/a.test.ts', 'npx jest'],
+        ['npm run build', 'npm run'],
+        ['ls -la /home/x/SECRET', 'ls'],
+        ['cd /a/SECRET && npm test -- SECRET', 'npm test'],
+        ['cd "/a b/SECRET"; git log', 'git log'],
+        ['FOO=SECRET npm test', 'npm test'],
+        ['FOO="SECRET value" BAR=\'SECRET\' node SECRET.js', 'node'],
+        ['curl -H "Authorization: Bearer SECRET" https://SECRET@x.test', 'curl'],
+        ['bash -c "echo SECRET"', 'bash'],
+        ['cat > /tmp/SECRET <<EOF\nSECRET\nEOF', 'cat'],
+        ['# SECRET note\ngit status', 'git status'],
+        ['timeout 60 npx tsc -b', 'npx tsc'],
+        ['git SECRET', 'git'],
+        ['S=/tmp/SECRET; git status', 'git status'],
+        ['set -euo pipefail\nD="/a/SECRET"\nls $D', 'ls'],
+        ['FOO=$(cat SECRET) npm test', ''],
+        ['FOO=SECRET\\ npm git diff', ''],
+        ['SECRET --flag', ''],
+        ['/home/SECRET/bin/tool run', ''],
+        ['$SECRET', ''],
+        ['constructor toString', ''],
+        ['git constructor', 'git'],
+        ['', ''],
+    ])('names the command %j as %j', (command, name) => {
+        expect(names.command(command)).toBe(name)
+    })
+
+    it.each([
+        ['https://user:SECRET@docs.example.com:8443/SECRET?q=SECRET#SECRET', 'docs.example.com'],
+        ['example.com/SECRET', 'example.com'],
+        ['http://localhost:5173/admin', 'localhost'],
+        ['file:///home/SECRET', ''],
+        ['data:text/plain,SECRET', ''],
+        ['back', ''],
+        ['SECRET words here', ''],
+        [undefined, ''],
+    ])('names the address %j as %j', (url, name) => {
+        expect(names.host(url)).toBe(name)
+    })
+
+    it.each([
+        ['api-design-principles', 'api-design-principles'],
+        ['jayarathnatechsolutions:api-design-principles', 'api-design-principles'],
+        ['SECRET', ''],
+        [undefined, ''],
+    ])('names the skill %j as %j', (skill, name) => {
+        expect(names.skill(skill)).toBe(name)
+    })
+})
+
+describe('packets from a transcript', () => {
+    const CWD = '/work/project'
+    const names = createNames({ isRepository: (folder: string) => folder === CWD, real: (file: string) => file })
+    let count = 0
+    const line = (type: string, content: unknown, extra: object = {}) => ({
+        type,
+        timestamp: at(26, 1, 0, count),
+        uuid: `u${count++}`,
+        cwd: CWD,
+        message: { content },
+        ...extra,
+    })
+    const ask = (content: string, extra: object = {}) => line('user', content, extra)
+    const toolUse = (id: string, name: string, input: object) => ({ type: 'tool_use', id, name, input })
+    const says = (id: string, blocks: object[], usage: object = { input_tokens: 0, output_tokens: 1 }) =>
+        line('assistant', blocks, { message: { id, model: 'claude', content: blocks, usage } })
+    const back = (id: string, content = 'SECRET output', extra: object = {}, block: object = {}) =>
+        line('user', [{ type: 'tool_result', tool_use_id: id, content, ...block }], extra)
+    const read = (lines: object[], options: { isCeo?: boolean } = {}) => {
+        const transcript = createTranscript({ ...options, names })
+        lines.forEach((entry) => transcript.add(JSON.stringify(entry)))
+        return transcript.packets()
+    }
+    /** One call and its result, after the brief. */
+    const call = (name: string, input: object, extra: object = {}, block: object = {}) =>
+        read([ask('SECRET brief'), says('m1', [toolUse('t1', name, input)]), back('t1', 'SECRET output', extra, block)])
+    const second = (name: string, input: object) => call(name, input).packets[1]
+
+    it('takes the first prompt as the brief from Ashen, and keeps none of it', () => {
+        const { packets } = read([ask('SECRET brief')])
+
+        expect(packets).toEqual([{ id: expect.any(String), at: expect.any(String), direction: 'in', kind: 'brief', name: '', with: 'ashen', size: 12 }])
+    })
+
+    it.each([
+        ['Read', { file_path: `${CWD}/src/App.tsx` }, 'in', 'file', 'src/App.tsx'],
+        ['Read', { file_path: '/home/x/.env' }, 'in', 'file', 'Outside the project'],
+        ['Edit', { file_path: `${CWD}/a.ts`, new_string: 'SECRET' }, 'out', 'change', 'a.ts'],
+        ['Write', { file_path: `${CWD}/b.ts`, content: 'SECRET' }, 'out', 'change', 'b.ts'],
+        ['Bash', { command: 'TOKEN=SECRET git diff SECRET' }, 'in', 'command', 'git diff'],
+        ['Grep', { pattern: 'SECRET' }, 'in', 'search', ''],
+        ['WebFetch', { url: 'https://example.com/SECRET' }, 'in', 'web', 'example.com'],
+        ['WebSearch', { query: 'SECRET' }, 'in', 'web', ''],
+        ['mcp__claude-in-chrome__navigate', { url: 'https://example.com/SECRET' }, 'in', 'browser', 'example.com'],
+        ['mcp__claude-in-chrome__browser_batch', { actions: [{ name: 'navigate', input: { url: 'https://a.test/SECRET' } }] }, 'in', 'browser', 'a.test'],
+        ['Skill', { skill: 'api-design-principles', args: 'SECRET' }, 'in', 'skill', 'api-design-principles'],
+        ['Read', { file_path: '/h/.claude/skills/jayarathnatechsolutions/library/tharindu/api-design-principles/SKILL.md' }, 'in', 'skill', 'api-design-principles'],
+        ['mcp__SECRET__send', { body: 'SECRET' }, 'in', 'other', ''],
+    ])('makes a packet of %s %j', (name, input, direction, kind, safeName) => {
+        const packet = second(name, input)
+
+        expect(packet).toMatchObject({ direction, kind, name: safeName })
+        expect(JSON.stringify(call(name, input))).not.toContain('SECRET')
+    })
+
+    it('sizes what came back by its bytes, and a change by what was written', () => {
+        const sizes = [second('Read', { file_path: `${CWD}/a` }).size, second('Write', { file_path: `${CWD}/a`, content: 'ආ' }).size]
+
+        expect(sizes).toEqual([13, 3])
+    })
+
+    it.each([
+        ['a failed read', 'Read', {}, { is_error: true }],
+        ['a failed edit', 'Edit', {}, { is_error: true }],
+        ['a refused write', 'Write', { toolDenialKind: 'user' }, { is_error: true }],
+    ])('counts no file for %s, and names none', (_what, name, extra, block) => {
+        const { packets, totals } = call(name, { file_path: `${CWD}/SECRET` }, extra, block)
+
+        expect(packets[1]).toMatchObject({ kind: 'other', name: '' })
+        expect([totals.filesRead, totals.filesChanged]).toEqual([0, 0])
+    })
+
+    it('keeps a command that failed, as its output still came back', () => {
+        const { packets } = call('Bash', { command: 'npx jest' }, {}, { is_error: true })
+
+        expect(packets[1]).toMatchObject({ kind: 'command', name: 'npx jest' })
+    })
+
+    it('knows a skill read through the shell, by its id only', () => {
+        const file = (id: string) => `/h/.claude/skills/jayarathnatechsolutions/library/tharindu/${id}/SKILL.md`
+        const command = `cat ${file('api-design-principles')} ${file('codebase-design')} ${file('SECRET')}`
+
+        const { packets, totals } = call('Bash', { command })
+
+        expect(packets[1]).toMatchObject({ kind: 'skill', name: 'api-design-principles' })
+        expect(totals.skills).toEqual(['api-design-principles', 'codebase-design'])
+    })
+
+    it('drops a report that was not run', () => {
+        const { packets, totals } = call('SubagentHandback', { message: 'SECRET' }, { toolDenialKind: 'x' }, { is_error: true })
+
+        expect(packets.filter(({ kind }) => kind === 'report')).toEqual([])
+        expect(totals.out).toEqual({ count: 0, size: 0 })
+    })
+
+    it('sends a subagent’s report and message to Ashen', () => {
+        const { packets } = read([
+            ask('brief'),
+            says('m1', [toolUse('t1', 'SendMessage', { to: 'main', message: 'SECRET' }), toolUse('t2', 'SubagentHandback', { message: 'SECRET' })]),
+        ])
+
+        expect(packets.slice(1)).toEqual([
+            expect.objectContaining({ direction: 'out', kind: 'message', with: 'ashen', size: 6 }),
+            expect.objectContaining({ direction: 'out', kind: 'report', with: 'ashen', size: 6 }),
+        ])
+    })
+
+    it('takes the coordinator’s message while working, but not other background', () => {
+        const queued = (kind: string) =>
+            line('attachment', undefined, { attachment: { type: 'queued_command', prompt: 'SECRET', origin: { kind } } })
+
+        const { packets } = read([ask('brief'), queued('coordinator'), queued('unclassified'), ask('<system-reminder>x', { isMeta: true })])
+
+        expect(packets.map(({ kind }) => kind)).toEqual(['brief', 'message'])
+    })
+
+    it('shares a reply’s new tokens between what it took in, by size', () => {
+        const usage = { input_tokens: 10, cache_creation_input_tokens: 90, output_tokens: 999, cache_read_input_tokens: 5000 }
+
+        const { packets } = read([
+            ask('b'),
+            says('m1', [toolUse('t1', 'Read', { file_path: `${CWD}/a` })]),
+            back('t1', 'x'.repeat(300)),
+            says('m1', [toolUse('t2', 'Read', { file_path: `${CWD}/b` })]),
+            back('t2', 'x'.repeat(100)),
+            says('m2', [], usage),
+            says('m2', [], usage),
+        ])
+
+        expect(packets.map(({ tokens }) => tokens)).toEqual([undefined, 75, 25])
+    })
+
+    it('never gives a packet more than one token per 3 bytes, as the first reply holds the system prompt', () => {
+        const { packets } = read([ask('x'.repeat(10)), says('m1', [], { cache_creation_input_tokens: 40_000 })])
+
+        expect(packets[0].tokens).toBe(4)
+    })
+
+    it('keeps that limit when the cache is written again in the middle of a job', () => {
+        const { packets } = read([
+            ask('b'),
+            says('m1', [toolUse('t1', 'Read', { file_path: `${CWD}/a` })]),
+            back('t1', 'x'.repeat(300)),
+            says('m2', [], { cache_creation_input_tokens: 200_000 }),
+        ])
+
+        expect(packets[1].tokens).toBe(100)
+    })
+
+    it('keeps a picture’s share when that is the lower figure', () => {
+        const picture = [{ type: 'image', source: { data: 'x'.repeat(400_000) } }]
+
+        const { packets } = read([ask(picture as never), says('m1', [], { input_tokens: 1500 })])
+
+        expect(packets[0].tokens).toBe(1500)
+    })
+
+    it('never gives a picture more than a picture costs, however large its file', () => {
+        const picture = [{ type: 'image', source: { data: 'x'.repeat(4_000_000) } }]
+
+        const { packets } = read([
+            ask('b'),
+            says('m1', [toolUse('t1', 'Read', { file_path: `${CWD}/a.png` })]),
+            back('t1', picture as never),
+            says('m2', [], { cache_creation_input_tokens: 200_000 }),
+        ])
+
+        expect(packets[1]).toMatchObject({ size: 3_000_000, tokens: 5000 })
+    })
+
+    it('does not let a picture’s file size take the share of the text beside it', () => {
+        const picture = [{ type: 'image', source: { data: 'x'.repeat(4_000_000) } }]
+
+        const { packets } = read([
+            ask('b'),
+            says('m1', [toolUse('t1', 'Read', { file_path: `${CWD}/a.png` }), toolUse('t2', 'Read', { file_path: `${CWD}/b` })]),
+            back('t1', picture as never),
+            back('t2', 'x'.repeat(15_000)),
+            says('m2', [], { input_tokens: 6000 }),
+        ])
+
+        expect(packets.slice(1).map(({ tokens }) => tokens)).toEqual([3000, 3000])
+    })
+
+    it('keeps the newest 150, with totals for all of them and different files', () => {
+        const calls = Array.from({ length: 200 }, (_value, index) => [
+            says(`m${index}`, [toolUse(`t${index}`, 'Read', { file_path: `${CWD}/f${index % 120}` })]),
+            back(`t${index}`, 'xx'),
+        ]).flat()
+
+        const { packets, totals } = read([ask('b'), ...calls])
+
+        expect(packets).toHaveLength(150)
+        expect(packets.at(-1)!.name).toBe('f79')
+        expect(new Set(packets.map(({ id }) => id)).size).toBe(150)
+        expect(totals).toMatchObject({ in: { count: 201, size: 401 }, kinds: { brief: 1, file: 200 }, filesRead: 120, filesChanged: 0 })
+    })
+
+    it('gives a packet the same id on every reading', () => {
+        const lines = [ask('b'), says('m1', [toolUse('t1', 'Read', { file_path: `${CWD}/a` })]), back('t1')]
+
+        expect(read(lines).packets.map(({ id }) => id)).toEqual(read(lines).packets.map(({ id }) => id))
+    })
+
+    it('counts a line written twice once', () => {
+        const brief = ask('b')
+
+        expect(read([brief, brief]).packets).toHaveLength(1)
+    })
+
+    describe('for Ashen', () => {
+        const human = (content: string) => ask(content, { origin: { kind: 'human' } })
+        const launch = says('m1', [toolUse('t1', 'Agent', { subagent_type: 'jayarathnatechsolutions:qa', description: 'Nethmi: SECRET', prompt: 'SECRET' })])
+        const launched = back('t1', 'SECRET', { toolUseResult: { status: 'async_launched', agentId: 'a1' } })
+        const handback = ask('Another Claude session sent a message: SECRET', {
+            isMeta: true,
+            origin: { kind: 'peer', from: 'a1', handback: true, handbackReportText: 'SECRET' },
+        })
+
+        it('has the owner’s message, the brief to an agent and its report', () => {
+            const { packets } = read([human('SECRET'), launch, launched, handback], { isCeo: true })
+
+            expect(packets.map(({ direction, kind, with: other }) => [direction, kind, other])).toEqual([
+                ['in', 'message', 'owner'],
+                ['out', 'brief', 'nethmi'],
+                ['in', 'report', 'nethmi'],
+            ])
+            expect(JSON.stringify(packets)).not.toContain('SECRET')
+        })
+
+        it('leaves out what came before the team, and the agents’ own lines', () => {
+            const side = { ...says('s1', [toolUse('s', 'Bash', { command: 'ls' })]), isSidechain: true }
+
+            const { packets } = read([human('old'), says('m0', []), human('new'), launch, side, back('s')], { isCeo: true })
+
+            expect(packets.map(({ kind, size }) => [kind, size])).toEqual([['message', 3], ['brief', 6]])
+        })
+    })
+})
+
+describe('saving packets', () => {
+    const patch = jest.fn<(path: string, body: unknown) => Promise<unknown>>(async () => ({}))
+    const store = createStore({ patch }, 'demo')
+
+    it('writes the whole document, with its lists', async () => {
+        await store.write('agentPackets/a1', { packets: [{ name: 'a', size: 1 }], totals: { skills: [] } })
+
+        expect(patch).toHaveBeenLastCalledWith('/projects/demo/databases/(default)/documents/agentPackets/a1', {
+            fields: {
+                packets: { arrayValue: { values: [{ mapValue: { fields: { name: { stringValue: 'a' }, size: { integerValue: '1' } } } }] } },
+                totals: { mapValue: { fields: { skills: { arrayValue: { values: [] } } } } },
+            },
+        })
+    })
+
+    it.each(['agentPackets', 'agentPackets/../staff', 'agentPackets/a1/b'])('refuses to write %s', async (target) => {
+        await expect(store.write(target, {})).rejects.toThrow('Refused')
+    })
+
+    it('never updates part of one', async () => {
+        await expect(store.update('agentPackets/a1', { title: 'x' })).rejects.toThrow('Refused')
     })
 })

@@ -2,6 +2,7 @@
 export interface IJobWrite {
     path: string
     data: Record<string, unknown>
+    packets?: IJobWrite
 }
 export function jobFromHook(
     input: Record<string, unknown>,

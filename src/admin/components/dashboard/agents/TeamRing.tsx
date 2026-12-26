@@ -1,39 +1,24 @@
 import type { CSSProperties } from 'react'
-import { linkPath, linkPoints, nodePoint, ringTicks, tickLine } from '../../../../lib/agentRing'
+import { linkPath, nodePoint, ringTicks, tickLine } from '../../../../lib/agentRing'
 import { AGENTS } from '../../../../lib/agentMetrics'
+import { ChevronRight } from 'lucide-react'
 import { firstName } from './agentName'
-import { formatTokens, formatWhen } from './format'
-import type { IAgentTeamSummary } from '../../../../types'
+import { formatTokens } from './format'
+import { PacketDots } from './PacketDots'
+import { RingTargets } from './RingTargets'
+import { RingUnder } from './RingUnder'
 import { tickMask } from './tickMask'
 import { useCountUp } from './useCountUp'
 import type { ITeamRingProps } from './props'
-
-const headline = (team: IAgentTeamSummary, hasJobs: boolean) => {
-    if (!hasJobs) return 'No jobs recorded yet'
-    const working = team.agents.filter((summary) => summary.isWorking)
-    if (working.length === 0) return 'Nobody is working now'
-    return working.length === 1 ? `${firstName(working[0].agent)} is working` : `${working.length} agents are working`
-}
 
 // Where each tick falls, clockwise, and so when it lights in the intro.
 const order = (index: number, tick: number) =>
     ({ '--index': index, '--order': index * 20 + tick }) as CSSProperties
 
-/** The three points of an agent's line, for the dot's keyframes. */
-const route = (index: number) => {
-    const [card, bend, ring] = linkPoints(index)
-    return {
-        '--card-x': `${card.x}px`,
-        '--card-y': `${card.y}px`,
-        '--bend-x': `${bend.x}px`,
-        '--ring-x': `${ring.x}px`,
-        '--ring-y': `${ring.y}px`,
-        '--index': index,
-    } as CSSProperties
-}
-
-export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpen, onPoint }: ITeamRingProps) => {
-    const { lastJob, tokensToday, cacheToday } = team
+export const TeamRing = (props: ITeamRingProps) => {
+    const { team, hasJobs, now, intro, hotIndex, openIndex, line, isMiddleHot, lostSince, store } = props
+    const { onOpen, onPoint, onPickLine, onOpenLine, onPointMiddle, onOpenToday } = props
+    const { tokensToday, cacheToday } = team
     const shownTokens = useCountUp(tokensToday, intro)
 
     return (
@@ -57,7 +42,7 @@ export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpe
                                     </g>
                                 ))}
                                 <path
-                                    className={`ai-link${summary.isWorking ? ' on' : ''}${hot}`}
+                                    className={`ai-link${summary.isWorking ? ' on' : ''}${hot}${line?.index === index ? ' pick' : ''}`}
                                     style={order(index, 0)}
                                     d={linkPath(index)}
                                     // Lets the intro draw any line with one dash of length 1.
@@ -66,7 +51,7 @@ export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpe
                             </g>
                         )
                     })}
-                    <circle className="ai-inner" cx="200" cy="220" r="86" />
+                    <circle className={`ai-inner${isMiddleHot ? ' hot' : ''}`} cx="200" cy="220" r="86" />
                 </svg>
                 <div className="ai-sweep" style={{ maskImage: tickMask }} aria-hidden="true">
                     <i />
@@ -74,18 +59,6 @@ export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpe
                 <svg className="ai-orbit" width="188" height="188" aria-hidden="true">
                     <circle cx="94" cy="94" r="92" />
                 </svg>
-                {/* A dot from each agent who has worked today, on its way to the ring. */}
-                {team.agents.map(
-                    (summary, index) =>
-                        (summary.isWorking || summary.tokensToday > 0) && (
-                            <span
-                                key={summary.agent}
-                                className={`ai-dot${summary.isWorking ? ' on' : ''}`}
-                                style={route(index)}
-                                aria-hidden="true"
-                            />
-                        ),
-                )}
                 {/* The cards say the same, so the circles are for the pointer only. */}
                 <div aria-hidden="true">
                     {team.agents.map((summary, index) => {
@@ -96,6 +69,7 @@ export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpe
                             summary.isWorking && 'working',
                             openIndex === index && 'open',
                             hotIndex === index && 'hot',
+                            line?.index === index && line.byKey && 'pick',
                         ]
                         return (
                             <span
@@ -111,26 +85,41 @@ export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpe
                         )
                     })}
                 </div>
-                <div className="ai-mid">
+                <RingTargets onOpen={onOpen} onPoint={onPoint} onPickLine={onPickLine} onOpenLine={onOpenLine} />
+                <button
+                    type="button"
+                    className="ai-mid"
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                        // Some browsers don't focus a clicked button, and the panel returns focus.
+                        event.currentTarget.focus()
+                        onOpenToday()
+                    }}
+                    onPointerEnter={() => onPointMiddle(true)}
+                    onPointerLeave={() => onPointMiddle(false)}
+                    onFocus={() => onPointMiddle(true)}
+                    onBlur={() => onPointMiddle(false)}
+                >
                     <strong>
                         <span className="sr-only">{formatTokens(tokensToday)}</span>
                         <span aria-hidden="true" data-testid="ai-total-shown">
                             {formatTokens(shownTokens)}
                         </span>
-                    </strong>
-                    <span>tokens today</span>
+                    </strong>{' '}
+                    <span className="ai-mid-label">
+                        tokens today
+                        <ChevronRight size={14} aria-hidden="true" />
+                    </span>{' '}
                     {cacheToday > 0 && <small>{formatTokens(cacheToday)} read from cache</small>}
-                </div>
-                <div className="ai-under">
-                    <h3 role="status">{headline(team, hasJobs)}</h3>
-                    {!hasJobs && <p>Figures appear when a team job ends</p>}
-                    {hasJobs && lastJob && (
-                        <p>
-                            Last job: {firstName(lastJob.agent)}, {formatWhen(lastJob.endedAt ?? lastJob.startedAt, now)}
-                        </p>
-                    )}
-                    {tokensToday > 0 && <small>Each tick is 5% of today&rsquo;s tokens</small>}
-                </div>
+                </button>
+                <RingUnder
+                    team={team}
+                    hasJobs={hasJobs}
+                    now={now}
+                    lostSince={lostSince}
+                    hint={line ? `See ${firstName(team.agents[line.index].agent)}’s data` : isMiddleHot ? 'See today by agent' : null}
+                />
+                <PacketDots store={store} />
             </div>
         </div>
     )

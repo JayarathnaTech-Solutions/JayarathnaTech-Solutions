@@ -23,14 +23,15 @@
 .ai-head h2 { color: #fff; font-size: 20px; line-height: 28px; font-weight: 600; }
 .ai-head p { color: var(--color-admin-body); font-size: 13px; line-height: 18px; }
 
-.ai-limits { display: grid; grid-template-columns: 148px 148px auto; gap: 6px 24px; align-items: end; }
+/* 164px holds a limit's name and the longest words for its figure on one line, 8px apart. */
+.ai-limits { display: grid; grid-template-columns: 164px 164px auto; gap: 6px 24px; align-items: end; }
 .ai-limit { color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
-.ai-limit div:first-child { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.ai-limit div:first-child { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; white-space: nowrap; }
 .ai-limit b { color: #fff; font-weight: 600; }
 .ai-bar { height: 4px; border-radius: 2px; background: var(--color-admin-line-strong); overflow: hidden; }
 .ai-bar i { display: block; height: 100%; background: var(--color-admin-accent); }
 .ai-bar.high i { background: var(--color-admin-warning); }
-.ai-as-of { min-height: 16px; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-as-of { min-height: 16px; white-space: nowrap; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
 
 /*
  * The card columns take the spare width and the ring column stays fixed, so the
@@ -84,9 +85,13 @@
     .ai-limits { grid-column: 3; grid-template-columns: 1fr 1fr; padding-top: 6px; }
     .ai-as-of { grid-column: 1 / -1; }
 }
-@container (min-width: 1300px) {
-    .ai-limits { grid-template-columns: 148px 148px auto; justify-self: end; }
-    .ai-as-of { grid-column: auto; }
+/* The column is too narrow for two side by side: one under the other, in the same height. */
+@container (min-width: 960px) and (max-width: 1099px) {
+    .ai-limits { grid-template-columns: 1fr; gap: 4px; padding-top: 0; }
+}
+@container (min-width: 1600px) {
+    /* Fixed, with the time under them: beside them it would push the bars along as it changes. */
+    .ai-limits { grid-template-columns: 164px 164px; justify-self: end; }
 }
 
 .ai-card {
@@ -246,12 +251,14 @@
 .ai-meta .ai-now { color: var(--color-admin-accent-light); font-weight: 600; }
 .ai-more { width: 100%; }
 
-.ai-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 20px; border-bottom: 1px solid var(--color-admin-line-strong); }
+.ai-tabs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 20px; border-bottom: 1px solid var(--color-admin-line-strong); }
 .ai-tabs button { height: 44px; color: var(--color-admin-body); font-weight: 500; cursor: pointer; }
 .ai-tabs button:hover, .ai-tabs button[aria-selected="true"] { color: #fff; }
 .ai-tabs button[aria-selected="true"] { font-weight: 600; }
-.ai-tabs i { position: absolute; bottom: -1px; left: 0; width: 50%; height: 2px; background: var(--color-admin-accent); }
-.ai-tabs.skills i { transform: translateX(100%); }
+.ai-tabs i { position: absolute; bottom: -1px; left: 0; width: calc(100% / 3); height: 2px; background: var(--color-admin-accent); }
+.ai-tabs.data i { transform: translateX(100%); }
+.ai-tabs.skills i { transform: translateX(200%); }
+.ai-tabs button:focus-visible { outline-offset: -2px; }
 
 .ai-skills-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
 .ai-button[aria-disabled="true"] { color: var(--color-admin-label); background: transparent; cursor: default; }
@@ -296,9 +303,9 @@ a.ai-skill-source:hover { color: #fff; text-decoration: underline; text-underlin
 /*
  * Motion. Only transform and opacity move, except the lines being drawn once.
  * Without the media query below everything is at its final state: the sweep and
- * the dots are invisible and the rest stands still.
+ * the rest stands still.
  */
-.ai-sweep, .ai-orbit, .ai-dot { pointer-events: none; }
+.ai-sweep, .ai-orbit { pointer-events: none; }
 
 .ai-sweep {
     position: absolute;
@@ -329,19 +336,6 @@ a.ai-skill-source:hover { color: #fff; text-decoration: underline; text-underlin
     opacity: 0.45;
 }
 
-.ai-dot {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 4px;
-    margin: -2px;
-    border-radius: 50%;
-    background: var(--color-admin-accent);
-    opacity: 0;
-}
-.ai-dot.on { width: 6px; height: 6px; margin: -3px; background: var(--color-admin-accent-light); }
-
 @media (prefers-reduced-motion: no-preference) {
     .ai-lit { transition: opacity 0.4s, stroke 0.2s; }
 
@@ -352,11 +346,8 @@ a.ai-skill-source:hover { color: #fff; text-decoration: underline; text-underlin
     .ai-sweep { opacity: 0.55; }
     .ai-sweep i { animation: ai-turn 9s linear infinite; }
     .ai-orbit { animation: ai-turn 20s linear infinite; }
-    /* The dots set off once the intro has drawn their lines. */
-    .ai-dot { animation: ai-travel 6.3s linear calc(1.2s + var(--index) * 0.7s) infinite; }
-    /* A working agent's arc and dot are quicker and brighter than all the rest. */
+    /* A working agent's arc is quicker and brighter than all the rest. */
     .ai-node.working::before { animation: ai-turn 1.6s linear infinite; }
-    .ai-dot.on { animation: ai-travel-on 1.2s linear 1.2s infinite; }
     .ai-blank { animation: ai-fade 1.6s ease-in-out infinite alternate; }
 
     /* The first show, once, 1.2s in all. */
@@ -379,26 +370,12 @@ a.ai-skill-source:hover { color: #fff; text-decoration: underline; text-underlin
 @keyframes ai-from-right { from { opacity: 0; transform: translateX(16px); } }
 @keyframes ai-from-left { from { opacity: 0; transform: translateX(-16px); } }
 @keyframes ai-from-below { from { opacity: 0; transform: translateY(12px); } }
-/* The quiet dot rests for most of its turn. */
-@keyframes ai-travel {
-    0% { opacity: 0; transform: translate(var(--card-x), var(--card-y)); }
-    8% { opacity: 0.7; transform: translate(var(--bend-x), var(--card-y)); }
-    40% { opacity: 0.7; transform: translate(var(--ring-x), var(--ring-y)); }
-    46%, 100% { opacity: 0; transform: translate(var(--ring-x), var(--ring-y)); }
-}
-@keyframes ai-travel-on {
-    0% { opacity: 0; transform: translate(var(--card-x), var(--card-y)); }
-    20% { opacity: 1; transform: translate(var(--bend-x), var(--card-y)); }
-    90% { opacity: 1; transform: translate(var(--ring-x), var(--ring-y)); }
-    100% { opacity: 0; transform: translate(var(--ring-x), var(--ring-y)); }
-}
-
 @container (max-width: 959px) {
     /* On a row of their own, or they would drop to one when the time of the reading arrives. */
     .ai-limits { flex-basis: 100%; }
     .ai-board { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; gap: 12px; }
     .ai-ring { grid-column: 1 / -1; grid-row: auto; height: 484px; margin-top: -44px; }
-    .ai-link, .ai-dot { display: none; }
+    .ai-link, .ai-hit-line .wide { display: none; }
     /* Sideways would overflow a narrow screen for as long as it lasts. */
     .ai-intro .ai-cards li:nth-child(n) { animation-name: ai-from-below; }
     .ai-cards li:nth-child(n) { grid-area: auto; justify-self: stretch; width: auto; height: auto; margin-top: 0; }
@@ -414,8 +391,144 @@ a.ai-skill-source:hover { color: #fff; text-decoration: underline; text-underlin
     .ai-as-of { grid-column: 1 / -1; }
 }
 
+/* Two of 164px and the gap between them no longer fit. */
+@container (max-width: 351px) {
+    .ai-limits { grid-template-columns: 1fr; }
+}
+
 @container (max-width: 335px) {
     /* width / 336, written so that it comes out as a plain number. */
     .ai-ring { height: calc(484px * tan(atan2(100cqw, 336px))); }
     .ai-ring-in { transform: scale(tan(atan2(100cqw, 336px))); }
 }
+
+/* The data view (company/ai-team/design/data.html). */
+/* One mark per direction, the same on the ring, in the totals and in the list: a filled dot is received, a hollow diamond is sent. */
+.ai-mark { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-admin-accent-light); }
+.ai-mark.sent { border: 2px solid #fff; border-radius: 1px; background: transparent; transform: rotate(45deg); }
+
+/* Ring */
+.ai-hits { pointer-events: none; }
+.ai-hit { fill: transparent; stroke: none; pointer-events: all; cursor: pointer; }
+.ai-hit-line { outline: none; cursor: pointer; }
+.ai-hit-line path { fill: none; stroke: transparent; stroke-width: 44; pointer-events: stroke; }
+.ai-link.pick { stroke: var(--color-admin-accent-light); stroke-width: 3; stroke-dasharray: none; }
+.ai-node.pick { outline: 2px solid var(--color-admin-accent); outline-offset: 3px; }
+.ai-packet { position: absolute; top: 0; left: 0; z-index: 2; width: 0; height: 0; pointer-events: none; }
+.ai-packet .ai-mark { position: absolute; top: -5px; left: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--color-admin-bg); }
+.ai-packet .ai-mark.sent { background: var(--color-admin-bg); }
+/* The ring round a circle when a packet lands or leaves: 5px outside its 44px. */
+.ai-glow { position: absolute; width: 54px; height: 54px; margin: -27px; border: 2px solid var(--color-admin-accent-light); border-radius: 50%; opacity: 0; pointer-events: none; }
+.ai-glow.on { opacity: 1; }
+button.ai-mid { width: 172px; height: 172px; border-radius: 50%; cursor: pointer; }
+button.ai-mid:active strong { transform: scale(0.97); }
+.ai-mid-label { display: flex !important; align-items: center; justify-content: center; gap: 2px; }
+.ai-ring .ai-mid-label svg { position: static; margin-right: -14px; }
+.ai-inner.hot { stroke: var(--color-admin-accent-light); stroke-width: 2; }
+.ai-key { display: flex; justify-content: center; gap: 20px; margin-top: 8px; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-key span { display: inline-flex; align-items: center; gap: 8px; }
+.ai-under p.ai-hint { color: var(--color-admin-accent-light); }
+.ai-under p.ai-lost, .ai-lost { color: var(--color-admin-warning); }
+
+/* A row that opens something: a job, an agent of today, the job behind the data */
+.ai-open { display: grid; grid-template-columns: minmax(0, 1fr) 20px; align-items: center; column-gap: 12px; width: 100%; min-height: 44px; text-align: left; cursor: pointer; }
+.ai-open > svg { color: var(--color-admin-label); }
+.ai-open:hover > svg { color: #fff; }
+.ai-open:hover .ai-title, .ai-open:hover .ai-day-name { text-decoration: underline; text-underline-offset: 3px; }
+.ai-jobs li:has(> .ai-open) { padding: 0; }
+.ai-jobs .ai-open { padding: 12px 0; }
+
+/* Data */
+.ai-live { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; min-height: 16px; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-live b { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.ai-live b.on { color: var(--color-admin-accent-light); }
+.ai-live b.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ai-source { margin: 8px 0 16px; }
+.ai-source .ai-meta { margin-top: 0; }
+.ai-totals { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--color-admin-line-strong); border-radius: 12px; }
+.ai-totals div { padding: 12px 16px; }
+.ai-totals div + div { border-left: 1px solid var(--color-admin-line-strong); }
+.ai-totals dt { display: flex; align-items: center; gap: 8px; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-totals dd { margin-top: 2px; font-size: 20px; line-height: 28px; font-weight: 600; }
+.ai-totals dd + dd { margin: 0; color: var(--color-admin-body); font-size: 12px; line-height: 16px; font-weight: 400; }
+.ai-totals + .ai-note { margin: 8px 0 16px; }
+/* -24px cancels the scroll area's padding, or rows would show above the bar. */
+.ai-listbar { position: sticky; top: -24px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; margin: 0 -24px; padding: 4px 24px; border-bottom: 1px solid var(--color-admin-line-strong); background: var(--color-admin-surface); }
+.ai-filter { display: flex; margin-left: -12px; }
+.ai-filter button { position: relative; height: 44px; padding: 0 12px; color: var(--color-admin-body); font-weight: 500; cursor: pointer; }
+.ai-filter button:hover { color: #fff; }
+.ai-filter button[aria-pressed="true"] { color: #fff; font-weight: 600; }
+.ai-filter button[aria-pressed="true"]::after { content: ""; position: absolute; right: 12px; bottom: 8px; left: 12px; height: 2px; background: var(--color-admin-accent); }
+/* Room for the bold word, so choosing one does not move the next. */
+.ai-filter button::before { content: attr(data-word); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.ai-new { flex: none; height: 44px; padding: 0 14px; border-radius: 8px; background: var(--color-admin-accent-fill); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ai-new:hover { background: #005fc7; }
+
+.ai-packets > li { border-bottom: 1px solid var(--color-admin-line-strong); }
+.ai-line { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; width: calc(100% + 24px); min-height: 60px; margin: 0 -12px; padding: 10px 12px; border-radius: 8px; text-align: left; cursor: pointer; }
+.ai-line:hover { background: var(--color-admin-raised); }
+.ai-line:focus-visible { outline-offset: -2px; }
+.ai-line-name { display: flex; gap: 8px; min-width: 0; line-height: 20px; }
+.ai-line-name b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+/* The folder gives way before the file name does. */
+.ai-line-name span { flex: 1 99999 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-admin-label); font-size: 12px; }
+.ai-line-size { text-align: right; line-height: 20px; }
+.ai-line-kind, .ai-line-time { color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-line-kind { grid-column: 2; }
+.ai-line-time { text-align: right; }
+.ai-line-kind em { margin-left: 8px; color: var(--color-admin-accent-light); font-style: normal; font-weight: 600; }
+.ai-line.new { background: color-mix(in srgb, var(--color-admin-accent) 10%, transparent); }
+.ai-line[aria-expanded="true"] .ai-line-name span { visibility: hidden; }
+.ai-details { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 6px 12px; margin: 0 -12px 12px; padding: 12px 12px 12px 32px; border-radius: 8px; background: var(--color-admin-raised); font-size: 13px; line-height: 18px; }
+.ai-details dt { color: var(--color-admin-label); }
+.ai-details dd { overflow-wrap: anywhere; }
+.ai-details button { min-height: 44px; margin: -6px 0 -8px; color: var(--color-admin-accent-light); text-align: left; cursor: pointer; }
+.ai-details button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ai-end { padding: 12px 0; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-empty { padding: 20px 0; }
+.ai-empty p { margin: 4px 0 16px; color: var(--color-admin-body); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.ai-block { height: 14px; border-radius: 4px; background: var(--color-admin-line-strong); }
+.ai-totals .ai-block { width: 72px; margin: 7px 0 23px; }
+.ai-wait { display: grid; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--color-admin-line-strong); }
+
+/* One job */
+.ai-job-head h3 { font-size: 16px; line-height: 22px; overflow-wrap: anywhere; }
+.ai-job-head .ai-meta { margin: 4px 0 16px; }
+.ai-top { margin: 4px 0 20px; }
+.ai-top li { padding: 8px 0; }
+.ai-top p { display: flex; justify-content: space-between; gap: 16px; line-height: 20px; }
+.ai-top p span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-top p span + span { flex: none; color: var(--color-admin-body); font-size: 12px; }
+.ai-top .ai-bar, .ai-day .ai-bar { margin-top: 6px; }
+.ai-top small, .ai-top-note { display: block; color: var(--color-admin-label); font-size: 12px; line-height: 16px; }
+
+/* Today, from the middle of the ring */
+.ai-day-cols, .ai-day-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 72px; column-gap: 12px; align-items: baseline; }
+.ai-day-cols { padding: 0 32px 8px 0; border-bottom: 1px solid var(--color-admin-line-strong); color: var(--color-admin-label); font-size: 12px; line-height: 16px; }
+.ai-day-cols > :nth-child(n + 2), .ai-day-row > :nth-child(n + 2) { text-align: right; }
+.ai-day li { border-bottom: 1px solid var(--color-admin-line-strong); }
+.ai-day .ai-open { min-height: 60px; padding: 10px 0; }
+.ai-day-name { font-weight: 600; line-height: 20px; }
+.ai-day-name small { margin-left: 8px; color: var(--color-admin-accent-light); font-size: 12px; font-weight: 600; }
+.ai-day-row b { font-weight: 600; }
+.ai-day-row span:last-child { color: var(--color-admin-body); }
+.ai-day-row .zero { color: var(--color-admin-label); font-weight: 500; }
+.ai-day-sum { padding: 12px 32px 12px 0; font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ai-glow { transition: opacity 0.35s ease-out; }
+    .ai-glow.on { transition-duration: 0s; }
+    .ai-link, .ai-inner { transition: stroke 0.16s; }
+    .ai-mid strong { transition: transform 0.16s ease-out; }
+    .ai-line { transition: background-color 0.6s ease-out; }
+    .ai-line:hover, .ai-line.new { transition-duration: 0s; }
+    .ai-details, .ai-packets > li.in > .ai-line { animation: ai-view-in 0.16s ease-out; }
+    .ai-packets.shift { animation: ai-shift 0.24s cubic-bezier(0.23, 1, 0.32, 1); }
+}
+/* Rows slide down to make room; --by is the height of what came in. */
+@keyframes ai-shift { from { transform: translateY(calc(-1 * var(--by))); } }
+
+/* The panel's own scroll is kept by hand, so the browser must not move it too. */
+.ai-panel { overflow-anchor: none; }
+.ai-open .ai-title { display: block; }
+.ai-open .ai-meta { display: flex; }

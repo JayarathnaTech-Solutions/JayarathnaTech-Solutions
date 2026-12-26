@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEscapeKey } from '../lib/useEscapeKey'
 
@@ -29,11 +30,21 @@ export function SlidePanel({
     title,
     onClose,
     children,
+    onBack,
+    backLabel = 'Back',
+    backRef,
+    bodyRef,
 }: {
     open: boolean
     title: string
     onClose: () => void
     children: ReactNode
+    /** Given while there is a view under this one. */
+    onBack?: () => void
+    backLabel?: string
+    backRef?: RefObject<HTMLButtonElement | null>
+    /** The part that scrolls. */
+    bodyRef?: RefObject<HTMLDivElement | null>
 }) {
     const closeButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -44,7 +55,8 @@ export function SlidePanel({
         const opener = document.activeElement
         closeButtonRef.current?.focus()
         return () => {
-            if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+            // A line of a drawing can open the panel too.
+            if ((opener instanceof HTMLElement || opener instanceof SVGElement) && opener.isConnected) opener.focus()
         }
     }, [open])
 
@@ -74,7 +86,18 @@ export function SlidePanel({
                         transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
                     >
                         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-                            <h2 className="text-lg font-semibold">{title}</h2>
+                            {onBack && (
+                                <button
+                                    ref={backRef}
+                                    type="button"
+                                    onClick={onBack}
+                                    aria-label={backLabel}
+                                    className="-my-2 -ml-3.5 mr-1 grid size-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:text-slate-900"
+                                >
+                                    <ArrowLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                            )}
+                            <h2 className="mr-auto text-lg font-semibold">{title}</h2>
                             <button
                                 ref={closeButtonRef}
                                 type="button"
@@ -87,7 +110,7 @@ export function SlidePanel({
                                 </svg>
                             </button>
                         </div>
-                        <div className="flex-1 overflow-y-auto px-6 py-6">{children}</div>
+                        <div ref={bodyRef} className="relative flex-1 overflow-y-auto px-6 py-6">{children}</div>
                     </motion.div>
                 </div>
             )}
