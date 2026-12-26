@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals'
+import { describe, expect, it, jest } from '@jest/globals'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -62,5 +62,27 @@ describe('SlidePanel', () => {
         await close(user)
 
         expect(screen.getByRole('button', { name: 'Open panel' })).toHaveFocus()
+    })
+})
+
+describe('SlidePanel with a way back', () => {
+    it('has no back button unless it is given one', async () => {
+        await openPanel()
+
+        expect(screen.queryByRole('button', { name: /^Back/ })).not.toBeInTheDocument()
+    })
+
+    it('goes back on its button', async () => {
+        const onBack = jest.fn()
+        const user = userEvent.setup()
+        render(
+            <SlidePanel open title="Job" onClose={() => {}} onBack={onBack} backLabel="Back to Kavindu">
+                Text
+            </SlidePanel>,
+        )
+
+        await user.click(screen.getByRole('button', { name: 'Back to Kavindu' }))
+
+        expect(onBack).toHaveBeenCalledTimes(1)
     })
 })

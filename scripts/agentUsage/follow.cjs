@@ -18,7 +18,8 @@ const createFollower = (file, options) => {
             offset = 0
             rest = []
         }
-        if (size === offset) return { isChanged: false, figures: transcript.result() }
+        const sofar = (isChanged) => ({ isChanged, figures: transcript.result(), packets: transcript.packets() })
+        if (size === offset) return sofar(false)
 
         for await (const chunk of createReadStream(file, { start: offset, end: size - 1 })) {
             let from = 0
@@ -30,7 +31,7 @@ const createFollower = (file, options) => {
             if (from < chunk.length) rest.push(chunk.subarray(from))
         }
         offset = size
-        return { isChanged: true, figures: transcript.result() }
+        return sofar(true)
     }
 
     return { read }

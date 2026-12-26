@@ -283,7 +283,7 @@ describe('the watcher', () => {
             wait: async (ms: number) => {
                 clock += ms
                 await steps[passes++]?.()
-                if (passes > 1000) throw new Error('never ended')
+                if (passes > 3000) throw new Error('never ended')
             },
             update,
         })
@@ -380,18 +380,22 @@ describe('the watcher', () => {
 
         const passes = await run([])
 
-        expect(passes).toBe(91)
+        expect(passes).toBe(361)
         expect(session().runningAgents()).toEqual([])
     })
 
     it('ends after 3 hours at most', async () => {
         startAgent()
         let count = 0
-        const grow = () => appendFileSync(agentFile, jsonl([reply(10, `n${count++}`, 1)]))
+        // Each pass is made to take a minute, to reach the limit in few of them.
+        const grow = () => {
+            clock += 55_000
+            appendFileSync(agentFile, jsonl([reply(10, `n${count++}`, 1)]))
+        }
 
         const passes = await run(Array.from({ length: 1000 }, () => grow))
 
-        expect(passes).toBe(540)
+        expect(passes).toBe(180)
     })
 
     it('does nothing when another one is watching', async () => {
@@ -406,6 +410,162 @@ describe('the watcher', () => {
         alive.add(200)
 
         expect(session(200).takeLock()).toBe(true)
+    })
+})
+
+describe('the watcher’s packets', () => {
+    const update = async () => {}
+    const savePackets = jest.fn<(path: string, data: Record<string, unknown>) => Promise<void>>()
+    let waits: number[]
+
+    beforeEach(() => {
+        savePackets.mockReset().mockResolvedValue(undefined)
+        waits = []
+    })
+
+    const run = async (steps: Array<() => unknown>, save: typeof savePackets | null = savePackets) => {
+        let passes = 0
+        await watch({
+            state: session(),
+            sessionId: SESSION,
+            transcript: main,
+            now: () => clock,
+            wait: async (ms: number) => {
+                waits.push(ms)
+                clock += ms
+                await steps[passes++]?.()
+                if (passes > 3000) throw new Error('never ended')
+            },
+            update,
+            savePackets: save ?? undefined,
+        })
+    }
+    const startAgent = (id = 'a1') => {
+        writeFileSync(path.join(root, SESSION, 'subagents', `agent-${id}.jsonl`), jsonl([prompt(0), reply(10, 'm1', 5)]))
+        session().startAgent(id, { agentType: QA })
+    }
+    const stop = () => session().stopAgent('a1')
+    const idle = (passes: number) => Array.from({ length: passes }, () => () => {})
+
+    it('saves a running job’s packets whole', async () => {
+        startAgent()
+
+        await run([() => {}, stop])
+
+        expect(savePackets.mock.calls).toEqual([
+            [
+                'agentPackets/a1',
+                {
+                    agent: 'nethmi',
+                    updatedAt: new Date(START + 5000),
+                    packets: [expect.objectContaining({ kind: 'brief', at: new Date(at(0)) })],
+                    totals: expect.objectContaining({ filesRead: 0 }),
+                },
+            ],
+        ])
+    })
+
+    it('writes them again within a minute when nothing is new', async () => {
+        startAgent()
+
+        await run([...idle(24), stop])
+
+        expect(savePackets.mock.calls.map(([, data]) => (data.updatedAt as Date).getTime() - START)).toEqual([5000, 55_000, 105_000])
+    })
+
+    it('writes them as soon as something new arrives', async () => {
+        startAgent()
+        const message = () => appendFileSync(agentFile, jsonl([prompt(20, 'more')]))
+
+        await run([() => {}, message, stop])
+
+        expect(savePackets).toHaveBeenCalledTimes(2)
+    })
+
+    it('writes once more when the job finished while it was writing, so nothing older is left', async () => {
+        startAgent()
+        savePackets.mockImplementationOnce(async () => {
+            appendFileSync(agentFile, jsonl([prompt(20, 'the last')]))
+            stop()
+        })
+
+        await run([() => {}])
+
+        expect(savePackets.mock.calls.at(-1)![1].packets).toHaveLength(2)
+    })
+
+    it('tries again after a write that failed', async () => {
+        startAgent()
+        savePackets.mockRejectedValueOnce(new Error('denied'))
+
+        await run([() => {}, () => {}, stop])
+
+        expect(savePackets).toHaveBeenCalledTimes(2)
+    })
+
+    it('saves none unless it is given the way to', async () => {
+        startAgent()
+
+        await run([() => {}, stop], null)
+
+        expect(savePackets).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        [3, 5000],
+        [4, 10_000],
+    ])('with %i running passes every %i ms', async (running, every) => {
+        for (let index = 1; index <= running; index++) startAgent(`a${index}`)
+        const stopAll = () => session().runningAgents().forEach(([id]) => session().stopAgent(id))
+
+        await run([stopAll])
+
+        expect(waits).toEqual([every])
+    })
+})
+
+describe('a hook’s packets', () => {
+    const savePackets = jest.fn<(write: IWrite) => Promise<void>>()
+    const save = jest.fn<(writes: IWrite[]) => Promise<void>>(async () => {})
+
+    beforeEach(() => {
+        savePackets.mockReset().mockResolvedValue(undefined)
+        save.mockClear()
+        writeFileSync(main, jsonl([teamCommand(0), reply(10, 'c1', 9)]))
+        writeFileSync(agentFile, jsonl([prompt(0), reply(10, 'm1', 5)]))
+        meta()
+    })
+
+    const fire = (event: string, extra: object = {}, saver: typeof savePackets | null = savePackets) =>
+        handleHook(
+            { hook_event_name: event, session_id: SESSION, transcript_path: main, ...extra },
+            { state: session(), now: new Date(clock), wait: async () => {}, save, savePackets: saver ?? undefined },
+        )
+
+    it.each([
+        ['SubagentStop', agentInput, 'agentPackets/a1', 'nethmi'],
+        ['Stop', {}, 'agentPackets/ashen-0c051064', 'ashen'],
+    ])('saves the finished ones on %s', async (event, extra, target, agent) => {
+        await fire(event, extra)
+
+        expect(savePackets).toHaveBeenCalledWith({
+            path: target,
+            data: expect.objectContaining({ agent, updatedAt: new Date(at(10)), packets: expect.any(Array) }),
+        })
+    })
+
+    it('saves the job without them, and none, unless it is given the way to', async () => {
+        await fire('SubagentStop', agentInput, null)
+
+        expect(save.mock.calls[0][0].map((write) => Object.keys(write))).toEqual([['path', 'data']])
+        expect(savePackets).not.toHaveBeenCalled()
+    })
+
+    it('keeps the job when saving them fails', async () => {
+        savePackets.mockRejectedValue(new Error('denied'))
+
+        await expect(fire('SubagentStop', agentInput)).resolves.toBe(false)
+        expect(save).toHaveBeenCalledTimes(1)
     })
 })
 

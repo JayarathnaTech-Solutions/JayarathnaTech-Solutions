@@ -53,6 +53,14 @@ const lastFinished = (jobs: IAgentJob[]): IAgentJob | null =>
 const latestOf = (jobs: IAgentJob[], now: Date): IAgentJob | null =>
     jobs.filter((job) => isWorking(job, now)).sort((a, b) => newestFirst(a.startedAt, b.startedAt))[0] ?? lastFinished(jobs)
 
+/** The jobs whose data an agent's panel shows: those working now, else the last one. */
+export const dataJobs = ({ jobs, latestJob }: IAgentSummary, now: Date): IAgentJob[] => {
+    const running = jobs.filter((job) => isWorking(job, now))
+    if (running.length) return running
+    const last = latestJob ?? jobs[0]
+    return last ? [last] : []
+}
+
 const summariseAgent = (agent: AgentKey, all: IAgentJob[], workItems: IWorkItem[], now: Date): IAgentSummary => {
     const jobs = all.filter((job) => job.agent === agent).sort((a, b) => newestFirst(a.startedAt, b.startedAt))
     const done = jobs.filter((job) => job.status === 'done')

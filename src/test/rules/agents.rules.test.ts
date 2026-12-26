@@ -25,10 +25,12 @@ afterEach(async () => {
 
 const job = { agent: 'nethmi', title: 'Test the page', status: 'done' }
 const limits = { fiveHourPercent: 10, weeklyPercent: 20 }
+const packets = { agent: 'nethmi', packets: [], totals: {} }
 
 const DOCUMENTS = [
     { collectionName: 'agentJobs', id: 'job1', data: job },
     { collectionName: 'agentLimits', id: 'latest', data: limits },
+    { collectionName: 'agentPackets', id: 'job1', data: packets },
 ]
 
 beforeEach(async () => {

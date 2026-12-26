@@ -16,7 +16,8 @@ const WRITE_LAG_MS = 3000
 const readTranscript = async (file, options) => {
     const transcript = createTranscript(options)
     for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) transcript.add(line)
-    return transcript.result()
+    const figures = transcript.result()
+    return figures && { ...figures, packets: transcript.packets() }
 }
 
 const readMeta = async (file) => {
@@ -27,8 +28,23 @@ const readMeta = async (file) => {
     }
 }
 
-/** The contract's fields and nothing else. */
-const jobWrite = (id, { agent, title }, figures, status) => ({
+const NO_PACKETS = {
+    packets: [],
+    totals: { in: { count: 0, size: 0 }, out: { count: 0, size: 0 }, kinds: {}, filesRead: 0, filesChanged: 0, skills: [] },
+}
+
+/** The whole `agentPackets` document of a job. */
+const packetsWrite = (id, agent, { packets, totals }, updatedAt) => ({
+    path: `agentPackets/${id}`,
+    data: { agent, updatedAt, packets: packets.map((packet) => ({ ...packet, at: new Date(packet.at) })), totals },
+})
+
+/**
+ * The contract's fields and nothing else; `packets` is the job's other
+ * document, saved apart. A finished job's is dated by its end.
+ */
+const jobWrite = (id, { agent, title }, figures, status, updatedAt = new Date(figures.endedAt)) => ({
+    packets: packetsWrite(id, agent, figures.packets ?? NO_PACKETS, updatedAt),
     path: `agentJobs/${id}`,
     data: {
         agent,
@@ -65,7 +81,7 @@ const ceoWorkingWrite = async ({ session_id: sessionId, transcript_path: file, p
     if (!figures && TEAM_PROMPT.test(prompt ?? '')) figures = noFigures(now)
     if (!figures) return null
     const stretch = { ...figures, resumedAt: resumedAt ?? figures.resumedAt ?? figures.startedAt }
-    return jobWrite(ceoPath(sessionId).split('/')[1], { agent: 'ashen', title: CEO_WORKING_TITLE }, stretch, 'working')
+    return jobWrite(ceoPath(sessionId).split('/')[1], { agent: 'ashen', title: CEO_WORKING_TITLE }, stretch, 'working', now)
 }
 
 const agentIdOf = (input) => String(input.agent_id ?? '').replace(/^agent-/, '')
@@ -102,7 +118,7 @@ const agentFromHook = async (input, { now, wait }) => {
     // One that has replied before is being resumed.
     const isResumed = Object.keys(soFar?.tokensByDay ?? {}).length > 0
     const figures = { ...(soFar ?? noFigures(now)), resumedAt: isResumed ? now.toISOString() : null }
-    return jobWrite(id, { ...who, title: who.title || UNTITLED }, figures, 'working')
+    return jobWrite(id, { ...who, title: who.title || UNTITLED }, figures, 'working', now)
 }
 
 /** The write a hook calls for, or null. */
@@ -153,4 +169,4 @@ const findPastJobs = async (projects) => {
     return writes.sort((a, b) => a.data.startedAt - b.data.startedAt)
 }
 
-module.exports = { jobFromHook, findPastJobs, readMeta, subagentFiles, ceoWorkingWrite, ceoPath, agentIdOf, UNTITLED }
+module.exports = { jobFromHook, findPastJobs, packetsWrite, readMeta, subagentFiles, ceoWorkingWrite, ceoPath, agentIdOf, UNTITLED }

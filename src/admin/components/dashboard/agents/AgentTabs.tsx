@@ -3,6 +3,7 @@ import type { IAgentTabsProps } from './props'
 
 const TABS = [
     { key: 'work', label: 'Work' },
+    { key: 'data', label: 'Data' },
     { key: 'skills', label: 'Skills' },
 ] as const
 

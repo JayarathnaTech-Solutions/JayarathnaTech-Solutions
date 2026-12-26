@@ -5,7 +5,7 @@ const { linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writ
 const path = require('node:path')
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,100}$/
-// A watcher beats every 20 s. A killed one must not block the next.
+// A watcher beats every 5 to 10 s. A killed one must not block the next.
 const DEAD_AFTER_MS = 90_000
 const RUNNING = 'running-'
 

@@ -242,13 +242,20 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 ## AI team on the Dashboard
 
 - The admin's Dashboard opens with what the AI agents did (`src/admin/components/dashboard/agents/`), from
-  `agentJobs` and `agentLimits/latest`. Only an admin may read them and no client may write them.
+  `agentJobs`, `agentPackets` and `agentLimits/latest`. Only an admin may read them and no client may write them.
 - `scripts/agent-usage.mjs` writes them from the owner's computer, run by Claude Code hooks in the owner's
   `~/.claude/settings.json`. It uses the owner's firebase-tools sign-in, which rules don't apply to, so
   `scripts/agentUsage/store.cjs` refuses every other path. It must never block a session or save chat content.
-- The hook that starts work stays on as the session's one watcher and updates running jobs every 20 s
-  (`scripts/agentUsage/watch.cjs`). It writes figures and a missing title only, never `status` or `endedAt`, so it
+- The hook that starts work stays on as the session's one watcher and updates running jobs every 5 s, or 10 s with
+  more than 3 running, to stay under the free tier's daily writes (`scripts/agentUsage/watch.cjs`). It writes figures and a missing title only, never `status` or `endedAt`, so it
   can't undo a finish. Those hooks must be `async`. What the hooks share is in the system temp folder.
+- **What an agent received and sent** is in `agentPackets/{jobId}`: the newest 150 and the totals. Never save text,
+  contents or a full command there. Every name comes from the allow lists in `scripts/agentUsage/names.cjs`; what
+  isn't on one is saved as "" or "Outside the project". Tokens per packet are an estimate and always say "about".
+- `updatedAt` there is written at least once a minute while a job runs. "Live" needs it to be under 2 minutes old.
+- A moving dot on the ring is always one real packet that arrived after loading. Don't add decorative ones.
+- The Data tab listens through one store, one listener per job (`src/lib/useAgentPackets.ts`). If those reads are
+  refused, the rest of the AI team view must keep working.
 - `resumedAt` is when the present stretch of a job began; "so far" times and the 6-hour stale rule count from it.
 - `node scripts/agent-usage.mjs backfill` lists past jobs from the transcripts; `--save` writes them.
 - "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
@@ -326,7 +333,7 @@ a role or page, update both, plus the rules tests.
   - The public site's content (projects, companies, testimonials) is changed by admin and editor only
   - HR opens `staffRecords` one at a time; a list would include the admin's
   - Counters only go up by one, and a new document must use the number just taken
-  - `agentJobs` and `agentLimits` are read by admin and written by no client
+  - `agentJobs`, `agentPackets` and `agentLimits` are read by admin and written by no client
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted
   - URL fields must be `https://`
   - Catch-all `match /{document=**}` denies everything not listed

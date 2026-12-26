@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { AGENTS, isWorking, planLimitsAt, summariseTeam } from '../../lib/agentMetrics'
+import { AGENTS, dataJobs, isWorking, planLimitsAt, summariseTeam } from '../../lib/agentMetrics'
 import type { AgentKey, IAgentJob, IAgentSummary } from '../../types'
 import { buildWorkItem } from '../support/factories'
 
@@ -177,5 +177,38 @@ describe('planLimitsAt', () => {
         ['over 5 hours', new Date(Date.UTC(2026, 11, 26, 13, 1)), null],
     ])('without a reset time, judges a 5-hour figure %s old', (_what, now, expected) => {
         expect(planLimitsAt(saved, now)).toEqual({ fiveHourPercent: expected, weeklyPercent: 41 })
+    })
+})
+
+describe('dataJobs', () => {
+    const now = new Date(2026, 11, 26, 15, 40)
+    const job = (id: string, status: 'working' | 'done', hour: number): IAgentJob => ({
+        id,
+        agent: 'kavindu',
+        title: id,
+        status,
+        startedAt: new Date(2026, 11, 26, hour).toISOString(),
+        endedAt: status === 'done' ? new Date(2026, 11, 26, hour, 30).toISOString() : null,
+        activeSeconds: 60,
+        tokensByDay: {},
+        cacheByDay: {},
+        model: 'claude',
+    })
+    const of = (jobs: IAgentJob[]) => dataJobs(summariseTeam(jobs, [], now).agents[2], now).map(({ id }) => id)
+
+    it('takes every job working now', () => {
+        expect(of([job('a', 'working', 14), job('b', 'working', 15), job('c', 'done', 13)])).toEqual(['b', 'a'])
+    })
+
+    it('takes the last job when none is working', () => {
+        expect(of([job('a', 'done', 9), job('b', 'done', 12)])).toEqual(['b'])
+    })
+
+    it('takes a job that never recorded an end when there is no other', () => {
+        expect(of([job('a', 'working', 2)])).toEqual(['a'])
+    })
+
+    it('is empty for an agent without jobs', () => {
+        expect(of([])).toEqual([])
     })
 })

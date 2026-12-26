@@ -1,4 +1,4 @@
-import type { BankDetails, Customer, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, IWorkItem, Project, Quote, StaffMember } from '../../types'
+import type { BankDetails, Customer, IAgentPacket, IAgentPackets, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, IWorkItem, Project, Quote, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -145,5 +145,32 @@ export const buildWorkItem = (overrides: Partial<IWorkItem> = {}): IWorkItem => 
     createdBy: 'admin@example.com',
     createdByName: 'Admin',
     createdAt: '2026-12-20T06:00:00.000Z',
+    ...overrides,
+})
+
+export const buildPacket = (overrides: Partial<IAgentPacket> = {}): IAgentPacket => ({
+    id: 'p1',
+    at: new Date(2026, 11, 26, 15, 30, 5).toISOString(),
+    direction: 'in',
+    kind: 'file',
+    name: 'src/lib/agentRing.ts',
+    size: 17_000,
+    tokens: 9_000,
+    ...overrides,
+})
+
+export const buildPackets = (overrides: Partial<IAgentPackets> = {}): IAgentPackets => ({
+    id: 'job1',
+    agent: 'kavindu',
+    updatedAt: new Date(2026, 11, 26, 15, 40).toISOString(),
+    packets: [],
+    totals: {
+        in: { count: 0, size: 0 },
+        out: { count: 0, size: 0 },
+        kinds: {},
+        filesRead: 0,
+        filesChanged: 0,
+        skills: [],
+    },
     ...overrides,
 })

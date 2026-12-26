@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { agentAngle, linkPath, linkPoints, litTicks, nodePoint, ringPoint, ringTicks } from '../../lib/agentRing'
+import { agentAngle, dotRoute, linkPath, linkPoints, litTicks, nodePoint, ringPoint, ringTicks, stubPath, wedgePath } from '../../lib/agentRing'
 
 const litOnes = (index: number, today: number, total: number) =>
     ringTicks(index, today, total).flatMap((tick, position) => (tick.lit ? [position] : []))
@@ -73,5 +73,47 @@ describe('agentRing', () => {
 
     it('gives the corners of a line from the card to the ring, for the dot that travels it', () => {
         expect(linkPoints(1)).toEqual([{ x: 400, y: 54.5 }, { x: 380, y: 54.5 }, ringPoint(176, 40)])
+    })
+})
+
+describe('what the ring can be clicked on', () => {
+    it('gives the first agent the 40 degree slice from radius 92 to 180', () => {
+        const from = ringPoint(92, -20)
+        const to = ringPoint(180, -20)
+
+        expect(wedgePath(0)).toContain(`M${from.x} ${from.y}L${to.x} ${to.y}A180 180 0 0 1`)
+    })
+
+    it('runs the strip over the ticks from radius 180 to 142', () => {
+        expect(stubPath(0)).toBe('M200 40L200 78')
+    })
+})
+
+describe('dotRoute', () => {
+    it('runs a received packet from the card, by the bend, to the circle', () => {
+        const { points } = dotRoute(1, false, 'in')
+
+        expect(points).toEqual([...linkPoints(1), ringPoint(144, 40)])
+    })
+
+    it('runs a sent packet the other way', () => {
+        const { points } = dotRoute(1, false, 'out')
+
+        expect(points).toEqual([ringPoint(144, 40), ...linkPoints(1).reverse()])
+    })
+
+    it('runs only over the ticks where there are no lines', () => {
+        const { points, offsets, duration } = dotRoute(0, true, 'in')
+
+        expect(points).toEqual([ringPoint(178, 0), ringPoint(144, 0)])
+        expect(offsets).toEqual([0, 1])
+        expect(duration).toBe(770)
+    })
+
+    it('takes 0.6 s and 5 ms for each unit, at most 1.6 s', () => {
+        const { duration } = dotRoute(2, false, 'in')
+
+        expect(duration).toBeGreaterThan(770)
+        expect(duration).toBeLessThanOrEqual(1600)
     })
 })

@@ -5,10 +5,19 @@ const { agentIdOf, ceoWorkingWrite, jobFromHook, UNTITLED } = require('./jobs.cj
  * `state` is changed before anything slow, so the watcher stops writing a job
  * the moment it ends, and a start never saves over a finish.
  */
-const handleHook = async (input, { state, now = new Date(), wait, save }) => {
+const handleHook = async (input, { state, now = new Date(), wait, save, savePackets }) => {
     if (!state) return false
     const event = input.hook_event_name
     const read = () => jobFromHook(input, { now, wait })
+    // The job first: losing its packets must not cost its figures or finish.
+    const saveJob = async ({ packets, ...job }) => {
+        await save([job])
+        try {
+            await savePackets?.(packets)
+        } catch {
+            // The watcher or a backfill saves them another time.
+        }
+    }
 
     if (event === 'SubagentStart') {
         const id = agentIdOf(input)
@@ -17,8 +26,8 @@ const handleHook = async (input, { state, now = new Date(), wait, save }) => {
         if (!write) state.stopAgent(id)
         // Gone already: it stopped while we were reading.
         if (!write || !state.agent(id)) return false
-        state.startAgent(id, { agentType: input.agent_type, isUntitled: write.data.title === UNTITLED })
-        await save([write])
+        state.startAgent(id, { agent: write.data.agent, agentType: input.agent_type, isUntitled: write.data.title === UNTITLED })
+        await saveJob(write)
 
         // The team's first use can come in the middle of a turn, after the prompt hook.
         const ceo = state.ceo()
@@ -26,7 +35,7 @@ const handleHook = async (input, { state, now = new Date(), wait, save }) => {
         const working = await ceoWorkingWrite(input, { now })
         if (working && state.ceo()?.isWorking !== false) {
             state.setCeo({ isWorking: true, isSaved: true })
-            await save([working])
+            await saveJob(working)
         }
         return true
     }
@@ -36,7 +45,7 @@ const handleHook = async (input, { state, now = new Date(), wait, save }) => {
         const write = await read()
         if (!write || !state.ceo()?.isWorking) return false
         state.setCeo({ isWorking: true, isSaved: true })
-        await save([write])
+        await saveJob(write)
         return true
     }
 
@@ -46,7 +55,7 @@ const handleHook = async (input, { state, now = new Date(), wait, save }) => {
     // A new prompt or a resume during the wait makes this finish out of date.
     const isOutdated =
         (event === 'Stop' && state.ceo()?.isWorking) || (event === 'SubagentStop' && state.agent(agentIdOf(input)))
-    await save(write && !isOutdated ? [write] : [])
+    if (write && !isOutdated) await saveJob(write)
     return false
 }
 

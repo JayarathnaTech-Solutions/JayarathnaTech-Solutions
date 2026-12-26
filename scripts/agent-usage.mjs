@@ -21,6 +21,8 @@ import store from './agentUsage/store.cjs'
 import watcher from './agentUsage/watch.cjs'
 
 const PROJECT = 'jayarathnatech-solutions'
+// Off, nothing is written to `agentPackets` and the figures go on as before.
+const SAVES_PACKETS = true
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 const args = process.argv.slice(2)
@@ -62,6 +64,8 @@ const save = async (writes) => {
     for (const write of writes) await database.write(write.path, write.data)
 }
 
+const savePackets = SAVES_PACKETS ? (write) => save([write]) : undefined
+
 // A dry run keeps its own state, so it never disturbs a real watcher.
 const STATE = path.join(tmpdir(), `jayarathnatech-agent-usage${isDryRun ? '-dry-run' : ''}`)
 
@@ -73,7 +77,11 @@ const follow = async (state, { session_id: sessionId, transcript_path: transcrip
         database ??= await connect()
         await database.update(target, data)
     }
-    await watcher.watch({ state, sessionId, transcript, wait, update })
+    const replace = async (target, data) => {
+        database ??= await connect()
+        await database.write(target, data)
+    }
+    await watcher.watch({ state, sessionId, transcript, wait, update, savePackets: SAVES_PACKETS ? replace : undefined })
 }
 
 const sum = (byDay) => Object.values(byDay).reduce((total, value) => total + value, 0)
@@ -82,7 +90,7 @@ const commands = {
     hook: async () => {
         const input = JSON.parse(await text(process.stdin))
         const state = sessionState.openSession(STATE, input.session_id)
-        const shouldWatch = await live.handleHook(input, { state, wait, save })
+        const shouldWatch = await live.handleHook(input, { state, wait, save, savePackets })
         if (shouldWatch && !isDryRun) await follow(state, input)
     },
     limits: async () => {
@@ -92,14 +100,17 @@ const commands = {
     backfill: async () => {
         const config = process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), '.claude')
         const writes = await jobs.findPastJobs(path.join(config, 'projects'))
-        for (const { path: target, data } of writes) {
+        for (const { path: target, data, packets } of writes) {
             const minutes = (data.activeSeconds / 60).toFixed(1)
             process.stdout.write(
-                `${data.agent} | ${data.title} | ${sum(data.tokensByDay)} tokens | ${sum(data.cacheByDay)} cache | ${minutes} min | ${data.status} | ${target}\n`,
+                `${data.agent} | ${data.title} | ${sum(data.tokensByDay)} tokens | ${sum(data.cacheByDay)} cache | ${minutes} min | ${data.status} | ${packets.data.packets.length} packets | ${target}\n`,
             )
         }
         process.stdout.write(`${writes.length} jobs found\n`)
-        if (isDryRun || args.includes('--save')) await save(writes)
+        if (isDryRun || args.includes('--save')) {
+            await save(writes.map(({ path: target, data }) => ({ path: target, data })))
+            for (const { packets } of writes) await savePackets?.(packets)
+        }
         if (args.includes('--save') && !isDryRun) process.stdout.write('Saved\n')
     },
 }

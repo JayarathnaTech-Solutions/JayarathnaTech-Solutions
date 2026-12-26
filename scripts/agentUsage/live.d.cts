@@ -8,5 +8,6 @@ export function handleHook(
         now?: Date
         wait: (milliseconds: number) => unknown
         save: (writes: IJobWrite[]) => Promise<unknown>
+        savePackets?: (write: IJobWrite) => Promise<unknown>
     },
 ): Promise<boolean>
