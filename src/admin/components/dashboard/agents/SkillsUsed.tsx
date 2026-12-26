@@ -1,20 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { aboutSkill } from '../../../../lib/agentSkills'
 import { skillName } from '../../../../lib/skillName'
-import { useHoldPlace } from './useHoldPlace'
 import type { ISkillsUsedProps } from './props'
 
 const AT_FIRST = 5
 
 /** The skills the job read, by name; each opens to what it is for. */
-export const SkillsUsed = ({ ids, isRunning, bodyRef }: ISkillsUsedProps) => {
+export const SkillsUsed = ({ ids, isRunning }: ISkillsUsedProps) => {
     const [open, setOpen] = useState<Set<string>>(() => new Set())
     const [isAll, setIsAll] = useState(false)
-    const section = useRef<HTMLDivElement>(null)
     const list = useRef<HTMLUListElement>(null)
     const shown = isAll ? ids : ids.slice(0, AT_FIRST)
-
-    useHoldPlace(section, bodyRef, ids.join())
 
     // "Show all" goes away when pressed, and focus would fall to the page.
     useLayoutEffect(() => {
@@ -28,7 +24,7 @@ export const SkillsUsed = ({ ids, isRunning, bodyRef }: ISkillsUsedProps) => {
     }
 
     return (
-        <div ref={section} className="ai-used">
+        <div className="ai-used">
             <h3>Skills used</h3>
             {ids.length === 0 ? (
                 <p className="ai-none">{isRunning ? 'No skills used yet' : 'No skills used in this job'}</p>

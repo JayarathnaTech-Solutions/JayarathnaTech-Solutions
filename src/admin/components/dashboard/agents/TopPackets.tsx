@@ -1,25 +1,16 @@
-import { useRef, type RefObject } from 'react'
-import { topPackets, capital } from '../../../../lib/packetView'
+import { capital, type ITopPacket } from '../../../../lib/packetView'
 import { formatTokens } from './format'
-import { useHoldPlace } from './useHoldPlace'
-import type { IAgentPacket } from '../../../../types'
 
 interface ITopPacketsProps {
     /** The agent's first name. */
     agent: string
-    packets: IAgentPacket[]
+    top: ITopPacket[]
     isCut: boolean
-    bodyRef: RefObject<HTMLDivElement | null>
 }
 
-export const TopPackets = ({ agent, packets, isCut, bodyRef }: ITopPacketsProps) => {
-    const top = topPackets(packets)
-    const section = useRef<HTMLDivElement>(null)
-
-    useHoldPlace(section, bodyRef, top.map((entry) => `${entry.key} ${entry.tokens}`).join())
-
+export const TopPackets = ({ agent, top, isCut }: ITopPacketsProps) => {
     return (
-        <div ref={section} className="ai-top-box">
+        <div className="ai-top-box">
             {top.length > 0 && (
                 <>
                     <h3>What took the most tokens</h3>

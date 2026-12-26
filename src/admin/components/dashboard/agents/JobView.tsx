@@ -1,9 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { AGENTS, isWorking, workingSince } from '../../../../lib/agentMetrics'
-import { isCut, oldestFirst, filesNote, sumPacketTotals, type IPacketRow } from '../../../../lib/packetView'
+import { isCut, oldestFirst, filesNote, sumPacketTotals, topPackets, type IPacketRow } from '../../../../lib/packetView'
 import { usePacketStates } from '../../../../lib/useAgentPackets'
 import { firstName } from './agentName'
 import { formatDayAndTime, formatDuration, formatSoFar, formatTokens } from './format'
+import { HeldSections } from './HeldSections'
 import { PacketRow } from './PacketRow'
 import { SkillsUsed } from './SkillsUsed'
 import { DataFailed, LiveLine, NoData, PacketTotals, WaitingRows } from './PacketStates'
@@ -92,6 +93,7 @@ export const JobView = ({ job, now, store, lostSince, bodyRef }: IJobViewProps) 
             return <NoData name={firstName(agent)} isRunning={running} />
         }
         const totals = sumPacketTotals(documents)
+        const top = topPackets(state.data.packets)
         const cut = isCut(state.data)
         const all = totals.in.count + totals.out.count
 
@@ -99,8 +101,13 @@ export const JobView = ({ job, now, store, lostSince, bodyRef }: IJobViewProps) 
             <div className="ai-feed">
                 <PacketTotals totals={totals} />
                 <p className="ai-note">{filesNote(totals)}</p>
-                <SkillsUsed ids={totals.skills} isRunning={running} bodyRef={bodyRef} />
-                <TopPackets agent={firstName(agent)} packets={state.data.packets} isCut={cut} bodyRef={bodyRef} />
+                <HeldSections
+                    contents={[totals.skills.join(), top.map((entry) => `${entry.key} ${entry.tokens}`).join()]}
+                    bodyRef={bodyRef}
+                >
+                    <SkillsUsed ids={totals.skills} isRunning={running} />
+                    <TopPackets agent={firstName(agent)} top={top} isCut={cut} />
+                </HeldSections>
                 <div ref={bar} className="ai-listbar">
                     <h3>In time order</h3>
                     {below.count > 0 && (

@@ -5,6 +5,7 @@ import { isCut, newestFirst, filesNote, sumPacketTotals, type IPacketRow } from 
 import { usePacketStates } from '../../../../lib/useAgentPackets'
 import { firstName } from './agentName'
 import { PacketRow } from './PacketRow'
+import { HeldSections } from './HeldSections'
 import { SkillsUsed } from './SkillsUsed'
 import { DataFailed, LiveLine, NoData, PacketTotals, WaitingRows } from './PacketStates'
 import { useFeed } from './useFeed'
@@ -183,7 +184,9 @@ export const DataView = ({ summary, index, now, store, lostSince, bodyRef, isOnT
             {source}
             <PacketTotals totals={totals} />
             <p className="ai-note">{filesNote(totals)}</p>
-            <SkillsUsed ids={totals.skills} isRunning={isRunning} bodyRef={bodyRef} />
+            <HeldSections contents={[totals.skills.join()]} bodyRef={bodyRef}>
+                <SkillsUsed ids={totals.skills} isRunning={isRunning} />
+            </HeldSections>
             <div ref={bar} className="ai-listbar">
                 <div className="ai-filter" role="group" aria-label="Show">
                     {FILTERS.map(([key, word]) => (

@@ -150,7 +150,6 @@ export interface ILiveLineProps {
 export interface ISkillsUsedProps {
     ids: string[]
     isRunning: boolean
-    bodyRef: RefObject<HTMLDivElement | null>
 }
 
 export interface IPacketTotalsProps {
