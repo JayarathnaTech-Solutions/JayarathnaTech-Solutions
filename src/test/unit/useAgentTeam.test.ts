@@ -35,7 +35,7 @@ describe('useAgentTeam', () => {
     it('is loading until the jobs arrive', () => {
         const { result } = renderHook(() => useAgentTeam())
 
-        expect(result.current).toMatchObject({ jobs: null, limits: null, error: false })
+        expect(result.current).toMatchObject({ jobs: null, limits: undefined, error: false })
     })
 
     it('listens to the newest 200 jobs', () => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { AgentKey } from '../../../../types'
 import type { ISkillSave, ISkillSaves, ISkillSavesState } from './props'
 
@@ -31,7 +31,8 @@ export const useSkillSaves = (): ISkillSaves => {
     const [state, setState] = useState<ISkillSavesState>({ rows: {}, bulk: {} })
     const runs = useRef(0)
 
-    const save: ISkillSaves['save'] = ({ ids, isOn, setSkills, bulkAgent }) => {
+    // Stable, so that switching one skill does not render the other rows again.
+    const save: ISkillSaves['save'] = useCallback(({ ids, isOn, setSkills, bulkAgent }) => {
         const run = (runs.current += 1)
         const entry: ISkillSave = { run, isOn, phase: 'saving', isBulk: Boolean(bulkAgent) }
         setState((previous) => ({
@@ -48,7 +49,7 @@ export const useSkillSaves = (): ISkillSaves => {
             () => settle(null),
             () => settle({ phase: 'failed' }),
         )
-    }
+    }, [])
 
     return { ...state, save }
 }

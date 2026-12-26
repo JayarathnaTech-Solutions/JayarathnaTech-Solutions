@@ -43,7 +43,7 @@ export const AiTeam = () => {
                         {team && <p>{subtitle(team, hasJobs)}</p>}
                         {!team && !error && <p role="status">Loading the AI team</p>}
                     </div>
-                    {team && limits && <PlanLimits limits={limits} now={now} />}
+                    {!error && <PlanLimits limits={limits} now={now} />}
                 </div>
                 {error && <TeamFailed onRetry={tryAgain} />}
                 {!error && !team && <TeamLoading />}

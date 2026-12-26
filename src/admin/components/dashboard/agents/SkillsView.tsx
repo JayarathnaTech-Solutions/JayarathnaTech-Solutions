@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { skillsOf } from '../../../../lib/agentSkills'
 import { useAgentSkills } from '../../../../lib/useAgentSkills'
 import { firstName } from './agentName'
@@ -10,6 +11,11 @@ export const SkillsView = ({ agent, saves, focusTarget }: ISkillsViewProps) => {
     const { off, error, setSkills, retry } = useAgentSkills()
     const skills = skillsOf(agent)
     const name = firstName(agent)
+    const { save: startSave } = saves
+    const toggle = useCallback(
+        (id: string, isOn: boolean) => startSave({ ids: [id], isOn, setSkills }),
+        [startSave, setSkills],
+    )
 
     if (off === null && error) {
         return (
@@ -72,7 +78,7 @@ export const SkillsView = ({ agent, saves, focusTarget }: ISkillsViewProps) => {
             )}
             <p className="ai-skills-note">{note()}</p>
             <ul>
-                {rows.map(({ skill, save, isPending, isOn }) => (
+                {rows.map(({ skill, save, isOn }) => (
                     <SkillRow
                         key={skill.id}
                         skill={skill}
@@ -80,10 +86,7 @@ export const SkillsView = ({ agent, saves, focusTarget }: ISkillsViewProps) => {
                         // A save of all is reported by the button, not row by row.
                         phase={save && !save.isBulk ? save.phase : undefined}
                         isLocked={isSavingAll}
-                        onToggle={() => {
-                            if (isSavingAll || isPending || isOn === null) return
-                            saves.save({ ids: [skill.id], isOn: !isOn, setSkills })
-                        }}
+                        onToggle={toggle}
                     />
                 ))}
             </ul>

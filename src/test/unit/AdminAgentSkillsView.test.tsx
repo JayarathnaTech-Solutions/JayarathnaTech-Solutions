@@ -410,6 +410,11 @@ describe('skillName', () => {
         ['javascript-typescript-jest', 'JavaScript TypeScript Jest'],
         ['audit-xls', 'Audit Excel'],
         ['nextjs-gha', 'Next.js GitHub Actions'],
+        ['ai-sdk-essentials', 'AI SDK essentials'],
+        ['pr-writer', 'PR writer'],
+        ['sql-code-review', 'SQL code review'],
+        ['tdd-with-pest', 'TDD with Pest'],
+        ['a11y-audit', 'Accessibility audit'],
     ])('reads %s as words', (id, name) => {
         expect(skillName(id)).toBe(name)
     })

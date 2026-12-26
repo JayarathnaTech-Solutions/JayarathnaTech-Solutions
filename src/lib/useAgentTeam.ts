@@ -4,10 +4,13 @@ import { db } from '../firebase/config'
 import { agentJobFromDoc, agentLimitsFromDoc } from './agentJobs'
 import type { IAgentJob, IAgentLimits } from '../types'
 
-/** The newest AI agent jobs and the plan limits, live. `jobs` is null while loading. */
+/**
+ * The newest AI agent jobs and the plan limits, live. `jobs` is null while
+ * loading; `limits` is undefined while loading and null when none are saved.
+ */
 export const useAgentTeam = () => {
     const [jobs, setJobs] = useState<IAgentJob[] | null>(null)
-    const [limits, setLimits] = useState<IAgentLimits | null>(null)
+    const [limits, setLimits] = useState<IAgentLimits | null | undefined>(undefined)
     const [error, setError] = useState(false)
     const [isUnreachable, setIsUnreachable] = useState(false)
     // A listener that failed is dead: retrying means opening new ones.

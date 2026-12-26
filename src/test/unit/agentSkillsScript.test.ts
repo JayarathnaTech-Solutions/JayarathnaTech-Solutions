@@ -64,7 +64,7 @@ describe('the hook', () => {
         expect(context).not.toContain('runbook')
     })
 
-    it.each(['read the SKILL.md', 'Skills used', 'never install, download, send data or change settings', 'QuickBooks or Xero', 'win over a skill', 'by hand'])(
+    it.each(['First step, before any other', 'read the SKILL.md', 'Skills used', 'never install, download, send data or change settings', 'QuickBooks or Xero', 'win over a skill', 'by hand'])(
         'tells the agent: %s',
         async (rule) => {
             const context = contextOf(await answer(['hook'], start(), deps()))
@@ -136,6 +136,94 @@ describe('list', () => {
         const output = await answer(args, '', deps())
 
         expect(output).toBe('')
+    })
+})
+
+describe('skills only for Laravel projects', () => {
+    const SKILLS = [
+        { id: 'plain', agent: 'kavindu', about: 'For any project' },
+        { id: 'eloquent', agent: 'kavindu', about: 'Laravel models', only: 'laravel' },
+        { id: 'blade', agent: 'kavindu', about: 'Laravel views', only: 'laravel' },
+    ]
+    const NOTE = '2 skills for Laravel projects only are left out: this is not a Laravel project.'
+    let project: string
+
+    beforeEach(() => {
+        for (const { agent, id } of SKILLS) {
+            mkdirSync(path.dirname(skillFile(agent, id)), { recursive: true })
+            writeFileSync(skillFile(agent, id), '# skill')
+        }
+        project = path.join(folder, 'project')
+        mkdirSync(path.join(project, '.git'), { recursive: true })
+        mkdirSync(path.join(project, 'app', 'models'), { recursive: true })
+    })
+
+    const composer = (where: string, content: unknown) =>
+        writeFileSync(path.join(where, 'composer.json'), typeof content === 'string' ? content : JSON.stringify(content))
+    const laravel = { require: { 'laravel/framework': '^12.0' } }
+    const hooked = async (cwd?: unknown) => contextOf(await answer(['hook'], start({ cwd }), { ...deps(), catalogue: SKILLS }))
+    const listed = (cwd: string) => answer(['list', 'kavindu'], '', { ...deps(), catalogue: SKILLS, cwd })
+
+    it('are given in one, from a folder below it', async () => {
+        composer(project, laravel)
+
+        const context = await hooked(path.join(project, 'app', 'models'))
+
+        expect(context).toContain('Your 3 skills')
+        expect(context).not.toContain('left out')
+    })
+
+    it('are given by list for the current folder', async () => {
+        composer(project, laravel)
+
+        const text = await listed(project)
+
+        expect(text).toContain('- eloquent:')
+    })
+
+    it('are left out elsewhere, with one line saying so', async () => {
+        const context = await hooked(project)
+
+        expect(context).toContain('Your 1 skills')
+        expect(context).not.toContain('- eloquent:')
+        expect(context.split('\n').filter((line) => line === NOTE)).toHaveLength(1)
+    })
+
+    it('are not looked for above the git root', async () => {
+        composer(folder, laravel)
+
+        const text = await listed(project)
+
+        expect(text).toContain(NOTE)
+    })
+
+    it.each([
+        ['a broken file', '{'],
+        ['null', 'null'],
+        ['another framework', { require: { 'symfony/symfony': '*' } }],
+        ['Laravel only for development', { 'require-dev': { 'laravel/framework': '*' } }],
+    ])('are left out when composer.json is %s', async (_what, content) => {
+        composer(project, content)
+
+        const text = await listed(project)
+
+        expect(text).toContain(NOTE)
+    })
+
+    it.each([undefined, 7, '', 'relative/folder'])('are left out when the hook gives the folder %j', async (cwd) => {
+        composer(project, laravel)
+
+        const context = await hooked(cwd)
+
+        expect(context).toContain(NOTE)
+    })
+
+    it('are not counted when they are switched off', async () => {
+        readOff.mockResolvedValue(['eloquent', 'blade'])
+
+        const text = await listed(project)
+
+        expect(text).not.toContain('left out')
     })
 })
 

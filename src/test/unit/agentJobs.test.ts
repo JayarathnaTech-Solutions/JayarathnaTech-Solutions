@@ -62,3 +62,23 @@ describe('agentLimitsFromDoc', () => {
         expect(limits).toBeNull()
     })
 })
+
+describe('agentLimitsFromDoc with reset times', () => {
+    const time = (iso: string) => Timestamp.fromDate(new Date(iso))
+    const data = { fiveHourPercent: 1.5, weeklyPercent: 2, savedAt: time('2026-12-26T08:00:00.000Z') }
+    const snapshot = (extra: object) => ({ data: () => ({ ...data, ...extra }) }) as never
+
+    it('reads them as ISO times', () => {
+        const limits = agentLimitsFromDoc(
+            snapshot({ fiveHourResetsAt: time('2026-12-26T10:00:00.000Z'), weeklyResetsAt: time('2026-12-30T00:00:00.000Z') }),
+        )
+
+        expect(limits).toMatchObject({ fiveHourResetsAt: '2026-12-26T10:00:00.000Z', weeklyResetsAt: '2026-12-30T00:00:00.000Z' })
+    })
+
+    it('leaves them out when they were not saved', () => {
+        const limits = agentLimitsFromDoc(snapshot({}))
+
+        expect(Object.keys(limits!)).toEqual(['fiveHourPercent', 'weeklyPercent', 'savedAt'])
+    })
+})

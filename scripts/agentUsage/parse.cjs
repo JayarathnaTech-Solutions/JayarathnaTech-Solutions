@@ -9,9 +9,10 @@ const AGENT_BY_ROLE = {
     devops: 'isuru',
     finance: 'dilini',
     hr: 'sachini',
+    reviewer: 'ruwan',
 }
 const TYPE_PREFIX = 'jayarathnatechsolutions:'
-const NAME_PREFIX = /^(Ashen|Senuri|Kavindu|Tharindu|Nethmi|Isuru|Dilini|Sachini):\s*/
+const NAME_PREFIX = /^(Ashen|Senuri|Kavindu|Tharindu|Nethmi|Isuru|Dilini|Sachini|Ruwan):\s*/
 const TEAM_COMMAND = /<command-name>\/(jayarathnatechsolutions:)?team<\/command-name>/
 
 /** Who did a subagent's job and what it was called, or null if it isn't ours. */
@@ -125,9 +126,26 @@ const createTranscript = ({ isCeo = false } = {}) => {
 
 const isPercent = (value) => value >= 0 && value <= 100
 
-const parseLimits = (fiveHour, weekly) => {
+// A time without a zone would be read as this computer's, so it is refused.
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/
+
+const timeOf = (text) => {
+    const time = ISO_TIME.test(text ?? '') ? new Date(text) : null
+    return time && !Number.isNaN(time.getTime()) ? time : null
+}
+
+/** What `limits` saves, or null. A reset time that can't be read is left out. */
+const parseLimits = (fiveHour, weekly, fiveHourReset, weeklyReset) => {
     const [fiveHourPercent, weeklyPercent] = [fiveHour, weekly].map((text) => (text?.trim() ? Number(text) : NaN))
-    return isPercent(fiveHourPercent) && isPercent(weeklyPercent) ? { fiveHourPercent, weeklyPercent } : null
+    if (!isPercent(fiveHourPercent) || !isPercent(weeklyPercent)) return null
+    const fiveHourResetsAt = timeOf(fiveHourReset)
+    const weeklyResetsAt = timeOf(weeklyReset)
+    return {
+        fiveHourPercent: Math.round(fiveHourPercent * 10) / 10,
+        weeklyPercent: Math.round(weeklyPercent * 10) / 10,
+        ...(fiveHourResetsAt && { fiveHourResetsAt }),
+        ...(weeklyResetsAt && { weeklyResetsAt }),
+    }
 }
 
 module.exports = { whoIs, createTranscript, parseLimits }

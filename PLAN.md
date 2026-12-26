@@ -497,3 +497,12 @@ Replaces engagements and the customer portal (section 18).
 - [x] Skills tab in the agent's panel: switch one, or all, on or off; owner only
 - [x] Agents load the skills that are on before each job
 - [x] Deploy the rules before the site that uses them
+
+## 28. Admin — Code Reviewer, Live Limits and AI Jobs
+- [x] Ninth agent, the code reviewer, on the Dashboard ring; 150 review skills
+- [x] 100 Laravel and PHP skills and our own notes on the 22 design patterns for the backend developer
+- [x] Plan limits saved whenever they move, and back to 0% when a window resets
+- [x] The agents' jobs on the Work page: open while they run, done when they end; owner only
+- [x] Reviews with comments and approval posted on pull requests by a workflow
+- [ ] Deploy the rules (600 skill ids) before the site that uses them
+- [ ] First real pull request reviewed on GitHub

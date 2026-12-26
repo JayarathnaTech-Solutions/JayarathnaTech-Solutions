@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { AGENTS, isWorking, summariseTeam } from '../../lib/agentMetrics'
+import { AGENTS, isWorking, planLimitsAt, summariseTeam } from '../../lib/agentMetrics'
 import type { AgentKey, IAgentJob, IAgentSummary } from '../../types'
 import { buildWorkItem } from '../support/factories'
 
@@ -25,16 +25,13 @@ const summaryOf = (jobs: IAgentJob[], agent: AgentKey = 'nethmi', now = NOW): IA
     summariseTeam(jobs, [], now).agents.find((summary) => summary.agent === agent)!
 
 describe('AGENTS', () => {
-    it('lists the eight in ring order', () => {
-        expect(AGENTS.map(({ key }) => key)).toEqual(
-            ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'dilini', 'sachini'],
-        )
-    })
+    it('lists the nine, each once, with their initials and roles', () => {
+        const listed = AGENTS.map(({ key, initials, role }) => `${key} ${initials} ${role}`)
 
-    it('uses the design’s initials and roles', () => {
-        expect(AGENTS.map(({ initials, role }) => `${initials} ${role}`)).toEqual([
-            'AP Chief executive', 'SF UI/UX designer', 'KA Frontend developer', 'TH Backend developer',
-            'NE QA engineer', 'IS DevOps engineer', 'DI Finance officer', 'SA HR officer',
+        expect(listed.sort()).toEqual([
+            'ashen AP Chief executive', 'dilini DI Finance officer', 'isuru IS DevOps engineer',
+            'kavindu KA Frontend developer', 'nethmi NE QA engineer', 'ruwan RU Code reviewer',
+            'sachini SA HR officer', 'senuri SF UI/UX designer', 'tharindu TH Backend developer',
         ])
     })
 })
@@ -55,12 +52,12 @@ describe('isWorking', () => {
 })
 
 describe('summariseTeam', () => {
-    it('has all eight with nothing when there are no jobs', () => {
+    it('has all nine with nothing when there are no jobs', () => {
         const team = summariseTeam([], [], NOW)
 
         expect(team).toMatchObject({ tokensToday: 0, cacheToday: 0, tokensWeek: 0, jobsWeek: 0, lastJob: null })
-        expect(team.agents).toHaveLength(8)
-        expect(team.agents[0]).toEqual({
+        expect(team.agents).toHaveLength(9)
+        expect(team.agents.find(({ agent }) => agent === 'ashen')).toEqual({
             agent: 'ashen', isWorking: false, tokensToday: 0, tokensWeek: 0, cacheToday: 0, latestJob: null,
             jobs: [], jobsDone: 0, averageTokens: null, averageSeconds: null, cacheTotal: 0, sentBack: 0,
         })
@@ -148,6 +145,37 @@ describe('summariseTeam', () => {
 
         const team = summariseTeam([], items, NOW)
 
-        expect(team.agents.map(({ sentBack }) => sentBack)).toEqual([0, 0, 3, 0, 0, 0, 0, 0])
+        expect(team.agents.filter(({ sentBack }) => sentBack > 0)).toMatchObject([{ agent: 'kavindu', sentBack: 3 }])
+    })
+})
+
+describe('planLimitsAt', () => {
+    const at = (hour: number) => new Date(Date.UTC(2026, 11, 26, hour)).toISOString()
+    const saved = { fiveHourPercent: 84.5, weeklyPercent: 41, savedAt: at(8) }
+    const resets = { ...saved, fiveHourResetsAt: at(10), weeklyResetsAt: at(20) }
+
+    it('shows what was saved before either reset', () => {
+        expect(planLimitsAt(resets, new Date(at(9)))).toEqual({ fiveHourPercent: 84.5, weeklyPercent: 41 })
+    })
+
+    it('shows 0 from the moment a window resets', () => {
+        expect(planLimitsAt(resets, new Date(at(10)))).toEqual({ fiveHourPercent: 0, weeklyPercent: 41 })
+    })
+
+    it('does the same for the week', () => {
+        expect(planLimitsAt(resets, new Date(at(21)))).toEqual({ fiveHourPercent: 0, weeklyPercent: 0 })
+    })
+
+    it('trusts a reset time still ahead, however old the figure', () => {
+        const limits = { ...saved, fiveHourResetsAt: at(20) }
+
+        expect(planLimitsAt(limits, new Date(at(19))).fiveHourPercent).toBe(84.5)
+    })
+
+    it.each([
+        ['5 hours', new Date(at(13)), 84.5],
+        ['over 5 hours', new Date(Date.UTC(2026, 11, 26, 13, 1)), null],
+    ])('without a reset time, judges a 5-hour figure %s old', (_what, now, expected) => {
+        expect(planLimitsAt(saved, now)).toEqual({ fiveHourPercent: expected, weeklyPercent: 41 })
     })
 })

@@ -2,7 +2,7 @@ import type { DocumentSnapshot } from 'firebase/firestore'
 import catalogue from '../content/agentSkills.json'
 import type { AgentKey, IAgentSkill } from '../types'
 
-// JSON types `agent` as any string; agentSkills.test.ts holds it to the eight.
+// JSON types `agent` as any string; agentSkills.test.ts holds it to the known names.
 const SKILLS = catalogue as IAgentSkill[]
 
 export const skillsOf = (agent: AgentKey): IAgentSkill[] => SKILLS.filter((skill) => skill.agent === agent)

@@ -40,13 +40,17 @@ const parse = (lines: object[], options?: { isCeo?: boolean }) => {
 describe('whoIs', () => {
     it.each([
         ['designer', 'senuri'], ['frontend', 'kavindu'], ['backend', 'tharindu'], ['qa', 'nethmi'],
-        ['devops', 'isuru'], ['finance', 'dilini'], ['hr', 'sachini'],
+        ['devops', 'isuru'], ['finance', 'dilini'], ['hr', 'sachini'], ['reviewer', 'ruwan'],
     ])('knows the %s agent', (role, agent) => {
         expect(whoIs(`jayarathnatechsolutions:${role}`, 'A job')).toEqual({ agent, title: 'A job' })
     })
 
     it('knows an older job by the name before the colon', () => {
         expect(whoIs('general-purpose', 'Nethmi: test in a browser')).toEqual({ agent: 'nethmi', title: 'test in a browser' })
+    })
+
+    it('knows the reviewer by name too', () => {
+        expect(whoIs('general-purpose', 'Ruwan: review it')).toEqual({ agent: 'ruwan', title: 'review it' })
     })
 
     it('drops the name from a typed agent’s title and cuts it at 200', () => {
@@ -151,6 +155,32 @@ describe('parseLimits', () => {
     it.each([['101', '1'], ['-1', '1'], ['1', 'many'], ['1', ''], ['1', undefined]])('refuses %s and %s', (a, b) => {
         expect(parseLimits(a, b)).toBeNull()
     })
+
+    it('keeps one decimal', () => {
+        expect(parseLimits('12.34', '99.96')).toEqual({ fiveHourPercent: 12.3, weeklyPercent: 100 })
+    })
+
+    it('reads the two reset times', () => {
+        const limits = parseLimits('1', '2', '2026-12-26T12:00:00Z', '2026-12-30T05:30:00.000+05:30')
+
+        expect(limits).toMatchObject({
+            fiveHourResetsAt: new Date('2026-12-26T12:00:00Z'),
+            weeklyResetsAt: new Date('2026-12-30T00:00:00Z'),
+        })
+    })
+
+    it('takes a weekly reset without a 5-hour one', () => {
+        const limits = parseLimits('1', '2', '', '2026-12-30T00:00:00Z')
+
+        expect(Object.keys(limits!)).toEqual(['fiveHourPercent', 'weeklyPercent', 'weeklyResetsAt'])
+    })
+
+    it.each(['soon', '1700000000', '2026-12-26', '2026-12-26T12:00:00', '2026-13-45T12:00:00Z', '$(rm -rf /)'])(
+        'drops the reset time %j but keeps the percentages',
+        (reset) => {
+            expect(parseLimits('1', '2', reset, reset)).toEqual({ fiveHourPercent: 1, weeklyPercent: 2 })
+        },
+    )
 })
 
 describe('createStore', () => {

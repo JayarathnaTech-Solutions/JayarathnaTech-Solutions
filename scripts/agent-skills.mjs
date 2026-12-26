@@ -47,7 +47,7 @@ try {
     const catalogue = JSON.parse(readFileSync(path.join(ROOT, 'src/content/agentSkills.json'), 'utf8'))
     const stdin = args[0] === 'hook' ? await text(process.stdin) : ''
     const folder = path.join(CONFIG, 'skills', 'jayarathnatechsolutions')
-    output = await skills.answer(args, stdin, { catalogue, folder, readOff, wait })
+    output = await skills.answer(args, stdin, { catalogue, folder, readOff, wait, cwd: process.cwd() })
 } catch {
     // Nothing to say is better than stopping an agent.
 }

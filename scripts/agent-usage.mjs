@@ -4,7 +4,7 @@
 // work stays on as the session's watcher, so those hooks must be async.
 //
 //   node scripts/agent-usage.mjs hook                     (hook JSON on stdin)
-//   node scripts/agent-usage.mjs limits <5h%> <weekly%>
+//   node scripts/agent-usage.mjs limits <5h%> <weekly%> [5h reset ISO] [weekly reset ISO]
 //   node scripts/agent-usage.mjs backfill [--save]        (run by hand; lists past jobs)
 //   --dry-run on any of them prints what would be written and sends nothing.
 import { createRequire } from 'node:module'

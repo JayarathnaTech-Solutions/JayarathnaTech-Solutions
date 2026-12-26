@@ -6,12 +6,21 @@ const litOnes = (index: number, today: number, total: number) =>
 
 describe('agentRing', () => {
     it('measures angles clockwise from the top of the centre', () => {
-        expect(ringPoint(100, 0)).toEqual({ x: 200, y: 96 })
-        expect(ringPoint(100, 90)).toEqual({ x: 300, y: 196 })
+        expect(ringPoint(100, 0)).toEqual({ x: 200, y: 120 })
+        expect(ringPoint(100, 90)).toEqual({ x: 300, y: 220 })
     })
 
-    it('gives each agent its own eighth', () => {
-        expect([0, 1, 7].map(agentAngle)).toEqual([22.5, 67.5, 337.5])
+    it('gives each agent its own ninth, the first at the top', () => {
+        expect([0, 1, 8].map(agentAngle)).toEqual([0, 40, 320])
+    })
+
+    it('spreads 20 ticks 1.7 degrees apart, leaving a gap between agents', () => {
+        const angle = ({ x2, y2 }: { x2: number; y2: number }) => (Math.atan2(x2 - 200, 220 - y2) * 180) / Math.PI
+
+        const ticks = ringTicks(0, 0, 0)
+
+        expect(angle(ticks[0])).toBeCloseTo(-16.15, 0)
+        expect(angle(ticks[19])).toBeCloseTo(16.15, 0)
     })
 
     it('lights nothing when there are no tokens at all', () => {
@@ -22,9 +31,9 @@ describe('agentRing', () => {
         expect(litOnes(2, 249_000, 249_000)).toHaveLength(20)
     })
 
-    it('centres a share inside the eighth', () => {
-        // An eighth of the total is 2.5 ticks, rounded to 3.
-        expect(Array.from({ length: 8 }, (_, index) => litOnes(index, 100, 800))).toEqual(Array(8).fill([8, 9, 10]))
+    it('centres a share inside the ninth', () => {
+        // A tenth of the total is 2 ticks.
+        expect(Array.from({ length: 9 }, (_, index) => litOnes(index, 100, 1000))).toEqual(Array(9).fill([9, 10]))
     })
 
     it('still lights 1 tick for a very small share', () => {
@@ -36,7 +45,7 @@ describe('agentRing', () => {
     })
 
     it('draws a lit tick longer than an unlit one', () => {
-        const radius = (tick: { x1: number; y1: number }) => Math.round(Math.hypot(tick.x1 - 200, tick.y1 - 196))
+        const radius = (tick: { x1: number; y1: number }) => Math.round(Math.hypot(tick.x1 - 200, tick.y1 - 220))
 
         const ticks = ringTicks(0, 100, 800)
 
@@ -45,22 +54,24 @@ describe('agentRing', () => {
     })
 
     it('puts the circle of an agent 118 from the centre', () => {
-        expect(nodePoint(0)).toEqual(ringPoint(118, 22.5))
+        expect(nodePoint(0)).toEqual({ x: 200, y: 102 })
     })
 
-    it('joins the first agent to the top card on the right', () => {
-        const end = ringPoint(176, 22.5)
-
-        expect(linkPath(0)).toBe(`M400 54.5H380L${end.x} ${end.y}`)
+    it('joins the first agent straight down from the card above the ring', () => {
+        expect(linkPath(0)).toBe('M200 33V44')
+        expect(linkPoints(0)).toEqual([{ x: 200, y: 33 }, { x: 200, y: 33 }, { x: 200, y: 44 }])
     })
 
-    it('joins the fifth agent to the bottom card on the left', () => {
-        const end = ringPoint(176, 202.5)
-
-        expect(linkPath(4)).toBe(`M0 417.5H20L${end.x} ${end.y}`)
+    it.each([
+        [1, 'M400 54.5H380L313.1 85.2'],
+        [4, 'M400 417.5H380L260.2 385.4'],
+        [5, 'M0 417.5H20L139.8 385.4'],
+        [8, 'M0 54.5H20L86.9 85.2'],
+    ])('joins agent %i to its card', (index, path) => {
+        expect(linkPath(index)).toBe(path)
     })
 
     it('gives the corners of a line from the card to the ring, for the dot that travels it', () => {
-        expect(linkPoints(0)).toEqual([{ x: 400, y: 54.5 }, { x: 380, y: 54.5 }, ringPoint(176, 22.5)])
+        expect(linkPoints(1)).toEqual([{ x: 400, y: 54.5 }, { x: 380, y: 54.5 }, ringPoint(176, 40)])
     })
 })

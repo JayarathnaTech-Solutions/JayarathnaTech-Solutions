@@ -27,5 +27,7 @@ export const agentLimitsFromDoc = (doc: DocumentSnapshot<DocumentData>): IAgentL
         fiveHourPercent: data.fiveHourPercent,
         weeklyPercent: data.weeklyPercent,
         savedAt: toIsoString(data.savedAt),
+        ...(data.fiveHourResetsAt && { fiveHourResetsAt: toIsoString(data.fiveHourResetsAt) }),
+        ...(data.weeklyResetsAt && { weeklyResetsAt: toIsoString(data.weeklyResetsAt) }),
     }
 }

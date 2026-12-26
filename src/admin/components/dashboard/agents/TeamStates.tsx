@@ -7,7 +7,7 @@ export const TeamLoading = () => (
         <div className="ai-ring">
             <div className="ai-ring-in">
                 <svg width="400" height="472">
-                    <circle className="ai-blank-ring" cx="200" cy="196" r="162" />
+                    <circle className="ai-blank-ring" cx="200" cy="220" r="162" />
                 </svg>
             </div>
         </div>

@@ -128,7 +128,8 @@ api/              Vercel Edge Functions (chat, quoteAi). Each
                   `<name>.ts` is a thin Request/Response wrapper around a shared
                   `<name>Handler.ts`; own tsconfig (referenced from tsconfig.json)
 scripts/          Node build/content scripts (sitemap, blog generation, images) and
-                  the AI agents' usage script
+                  the AI agents' scripts (usage, skills, pull request reviews)
+.github/          The workflow that posts the AI reviewer's reviews
 src/pages/        Public routes
 src/components/   Shared/public UI (Navbar, Footer, Seo, JsonLd, ChatWidget,
                   SlidePanel, ConfirmDialog, motion primitives, ...)
@@ -235,6 +236,8 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - The steps are one table in `src/lib/workFlow.ts` and the same table in `firestore.rules`; change
   both together. Only an admin approves designs and releases, and content is locked from review on.
 - An update either edits or moves an item, never both. Sending back needs a reason.
+- For the admin the page also lists the AI agents' jobs, read live from `agentJobs`. They are never written to
+  `workItems`, and only the admin's page mounts that listener, because the rules refuse it to everyone else.
 
 ## AI team on the Dashboard
 
@@ -249,12 +252,26 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - `resumedAt` is when the present stretch of a job began; "so far" times and the 6-hour stale rule count from it.
 - `node scripts/agent-usage.mjs backfill` lists past jobs from the transcripts; `--save` writes them.
 - "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
-- An agent's panel has a Skills tab. The 116 skills are listed in `src/content/agentSkills.json`; only the ids
+- The plan limits come from a Claude Code mod on the owner's computer (`session.measure`), which runs
+  `agent-usage.mjs limits` when a figure moves. `planLimitsAt` turns a window to 0% once its reset time passes.
+- An agent's panel has a Skills tab. The 367 skills are listed in `src/content/agentSkills.json`; only the ids
   switched **off** are stored, in `settings/agentSkills` (admin only), so a missing document means all on.
 - `node scripts/agent-skills.mjs list <agent>` prints the ones that are on; each agent runs it before a job. It
   can only read that one document (`scripts/agentSkills/reader.cjs`). The skill texts are on the owner's
   computer, in `~/.claude/skills/jayarathnatechsolutions/library/`, never in this repo: they are other people's work.
+  Rows with `"only": "laravel"` are left out unless the project's `composer.json` requires Laravel.
 - `workItems.sentBack` goes up by one when a QA login fails a task or bug; the rules allow no other change to it.
+
+## Pull requests and the code reviewer
+
+- Changes reach `main` through a pull request. Ruwan, the AI code reviewer, reviews each one on GitHub; the owner
+  decides the merge, which deploys.
+- GitHub doesn't let anyone approve their own pull request, so `scripts/agent-review.mjs post` starts
+  `.github/workflows/agent-review.yml`, which posts the review as `github-actions[bot]`. Anyone with write access can
+  start it, so never let that approval alone satisfy a branch protection rule.
+- `agent-review.mjs hook` runs as a Claude Code hook after `gh pr create` and `git push`, and when a session starts.
+  A pull request's title, body and branch name never go into the hook's text: anyone can write them.
+- The workflow's inputs reach the shell through `env` only. Keep `${{ }}` out of `run` scripts.
 
 ## Several people on one browser
 
