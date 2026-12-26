@@ -1,12 +1,13 @@
+import { planLimitsAt } from '../../../../lib/agentMetrics'
 import { formatReadingTime } from './format'
 import type { ILimitBarProps, IPlanLimitsProps } from './props'
 
-const FIVE_HOURS_MS = 5 * 60 * 60 * 1000
 const HIGH_PERCENT = 80
 
-const LimitBar = ({ name, percent }: ILimitBarProps) => {
-    const text = percent === null ? 'May have reset' : `${Math.round(percent)}% used`
-    const isHigh = percent !== null && percent >= HIGH_PERCENT
+const LimitBar = ({ name, percent, missing }: ILimitBarProps) => {
+    const shown = percent === null ? null : Math.round(percent)
+    const text = shown === null ? missing : `${shown}% used`
+    const isHigh = shown !== null && shown >= HIGH_PERCENT
 
     return (
         <div className="ai-limit">
@@ -20,14 +21,19 @@ const LimitBar = ({ name, percent }: ILimitBarProps) => {
     )
 }
 
+/** Keeps its size without a reading, so nothing moves when one arrives. */
 export const PlanLimits = ({ limits, now }: IPlanLimitsProps) => {
-    const isOld = now.getTime() - new Date(limits.savedAt).getTime() > FIVE_HOURS_MS
+    const { fiveHourPercent, weeklyPercent } = limits
+        ? planLimitsAt(limits, now)
+        : { fiveHourPercent: null, weeklyPercent: null }
+    const withoutReading = limits === undefined ? 'Loading' : 'No reading yet'
+    const missing = limits ? 'May have reset' : withoutReading
 
     return (
         <div className="ai-limits">
-            <LimitBar name="5-hour limit" percent={isOld ? null : limits.fiveHourPercent} />
-            <LimitBar name="Weekly limit" percent={limits.weeklyPercent} />
-            <div className="ai-as-of">as of {formatReadingTime(limits.savedAt, now)}</div>
+            <LimitBar name="5-hour limit" percent={fiveHourPercent} missing={missing} />
+            <LimitBar name="Weekly limit" percent={weeklyPercent} missing={missing} />
+            <div className="ai-as-of">{limits && `as of ${formatReadingTime(limits.savedAt, now)}`}</div>
         </div>
     )
 }

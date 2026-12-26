@@ -148,7 +148,7 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['off', 'updatedAt'])
         && request.resource.data.off is list
-        && request.resource.data.off.size() <= 200
+        && request.resource.data.off.size() <= 600
         && request.resource.data.updatedAt is timestamp;
     }
 

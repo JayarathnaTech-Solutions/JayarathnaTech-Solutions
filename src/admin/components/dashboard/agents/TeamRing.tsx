@@ -66,7 +66,7 @@ export const TeamRing = ({ team, hasJobs, now, intro, hotIndex, openIndex, onOpe
                             </g>
                         )
                     })}
-                    <circle className="ai-inner" cx="200" cy="196" r="86" />
+                    <circle className="ai-inner" cx="200" cy="220" r="86" />
                 </svg>
                 <div className="ai-sweep" style={{ maskImage: tickMask }} aria-hidden="true">
                     <i />

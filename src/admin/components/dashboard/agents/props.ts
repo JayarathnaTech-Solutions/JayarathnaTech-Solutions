@@ -109,7 +109,8 @@ export interface ISkillRowProps {
     phase?: ISkillSave['phase']
     /** All are being saved. */
     isLocked: boolean
-    onToggle: () => void
+    /** Asks for the switch to be set to `isOn`. */
+    onToggle: (id: string, isOn: boolean) => void
 }
 
 export interface IRetryButtonProps {
@@ -127,12 +128,15 @@ export interface ITeamFailedProps {
 }
 
 export interface IPlanLimitsProps {
-    limits: IAgentLimits
+    /** Undefined while loading, null when none are saved. */
+    limits: IAgentLimits | null | undefined
     now: Date
 }
 
 export interface ILimitBarProps {
     name: string
-    /** Null when the reading is too old to mean anything. */
+    /** Null when there is no figure to show. */
     percent: number | null
+    /** Said in place of a missing figure. */
+    missing: string
 }

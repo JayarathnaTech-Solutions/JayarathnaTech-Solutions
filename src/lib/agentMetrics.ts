@@ -1,6 +1,6 @@
 // The AI team view's figures, worked out from the saved jobs. All days are local.
 import { toDay } from './invoices'
-import type { AgentKey, IAgentJob, IAgentSummary, IAgentTeamSummary, IWorkItem } from '../types'
+import type { AgentKey, IAgentJob, IAgentSummary, IAgentTeamSummary, IAgentLimits, IPlanLimitsNow, IWorkItem } from '../types'
 
 interface IAgent {
     key: AgentKey
@@ -15,6 +15,7 @@ export const AGENTS: IAgent[] = [
     { key: 'senuri', name: 'Senuri Fernando', initials: 'SF', role: 'UI/UX designer' },
     { key: 'kavindu', name: 'Kavindu Silva', initials: 'KA', role: 'Frontend developer' },
     { key: 'tharindu', name: 'Tharindu Bandara', initials: 'TH', role: 'Backend developer' },
+    { key: 'ruwan', name: 'Ruwan Dissanayake', initials: 'RU', role: 'Code reviewer' },
     { key: 'nethmi', name: 'Nethmi Wickramasinghe', initials: 'NE', role: 'QA engineer' },
     { key: 'isuru', name: 'Isuru Gunawardena', initials: 'IS', role: 'DevOps engineer' },
     { key: 'dilini', name: 'Dilini Rathnayake', initials: 'DI', role: 'Finance officer' },
@@ -73,6 +74,23 @@ const summariseAgent = (agent: AgentKey, all: IAgentJob[], workItems: IWorkItem[
         sentBack: sum(workItems.filter((item) => item.assignee === email).map((item) => item.sentBack)),
     }
 }
+
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000
+
+const hasPassed = (time: string | undefined, now: Date): boolean =>
+    time !== undefined && new Date(time).getTime() <= now.getTime()
+
+const fiveHourNow = (limits: IAgentLimits, now: Date): number | null => {
+    if (hasPassed(limits.fiveHourResetsAt, now)) return 0
+    const isOld = !limits.fiveHourResetsAt && now.getTime() - new Date(limits.savedAt).getTime() > FIVE_HOURS_MS
+    return isOld ? null : limits.fiveHourPercent
+}
+
+/** A window that has reset since the figures were saved has used nothing yet. */
+export const planLimitsAt = (limits: IAgentLimits, now: Date): IPlanLimitsNow => ({
+    fiveHourPercent: fiveHourNow(limits, now),
+    weeklyPercent: hasPassed(limits.weeklyResetsAt, now) ? 0 : limits.weeklyPercent,
+})
 
 export const summariseTeam = (jobs: IAgentJob[], workItems: IWorkItem[], now: Date): IAgentTeamSummary => {
     const agents = AGENTS.map(({ key }) => summariseAgent(key, jobs, workItems, now))

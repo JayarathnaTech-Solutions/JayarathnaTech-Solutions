@@ -1,12 +1,19 @@
+import { memo } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { formatTokens } from './format'
 import { skillName } from './skillName'
 import type { ISkillRowProps } from './props'
 
-export const SkillRow = ({ skill, isOn, phase, isLocked, onToggle }: ISkillRowProps) => {
+// Memoised: an agent can have 150 rows, and the panel renders again every few seconds.
+export const SkillRow = memo(({ skill, isOn, phase, isLocked, onToggle }: ISkillRowProps) => {
     const nameId = `ai-skill-${skill.id}-name`
     const aboutId = `ai-skill-${skill.id}-about`
+    const onlyId = skill.only ? `ai-skill-${skill.id}-only` : undefined
     const isSaving = phase === 'saving' || phase === 'slow'
+
+    const toggle = () => {
+        if (!isLocked && !isSaving) onToggle(skill.id, !isOn)
+    }
 
     const text = (
         <>
@@ -32,14 +39,19 @@ export const SkillRow = ({ skill, isOn, phase, isLocked, onToggle }: ISkillRowPr
                     title={skill.id}
                     aria-checked={isOn}
                     aria-labelledby={nameId}
-                    aria-describedby={aboutId}
+                    aria-describedby={onlyId ? `${aboutId} ${onlyId}` : aboutId}
                     aria-busy={isSaving || isLocked || undefined}
-                    onClick={onToggle}
+                    onClick={toggle}
                 >
                     {text}
                 </button>
             )}
             <div className="ai-skill-foot">
+                {onlyId && (
+                    <span id={onlyId} className="ai-skill-only">
+                        Laravel projects only
+                    </span>
+                )}
                 {skill.repo ? (
                     <a
                         className="ai-skill-source"
@@ -70,4 +82,4 @@ export const SkillRow = ({ skill, isOn, phase, isLocked, onToggle }: ISkillRowPr
             )}
         </li>
     )
-}
+})

@@ -17,6 +17,9 @@ jest.mock('../../admin/AuthContext', () => ({
 }))
 
 jest.mock('../../lib/useWork', () => ({ useWork: jest.fn() }))
+jest.mock('../../lib/useAgentTeam', () => ({
+    useAgentTeam: () => ({ jobs: [], limits: null, error: false, retry: () => {} }),
+}))
 jest.mock('../../lib/work', () => ({
     loadWork: jest.fn(),
     createWork: jest.fn(),

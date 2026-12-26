@@ -1,0 +1,54 @@
+# Posts the AI code reviewer's review as github-actions[bot], since nobody can
+# approve their own pull request. Started by scripts/agent-review.mjs; only
+# people with write access to the repository can start it. The repository is
+# public, so inputs reach the script through env only, and nothing is checked out.
+name: Agent review
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: string
+      commit:
+        description: The commit that was reviewed
+        required: true
+        type: string
+      review:
+        description: 'JSON: event, body, comments[{path, line, side, body}]'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+          COMMIT: ${{ inputs.commit }}
+          REVIEW: ${{ inputs.review }}
+        run: |
+          set -euo pipefail
+          refuse() { echo "Refused: $1" >&2; exit 1; }
+          [[ "$PR" =~ ^[1-9][0-9]{0,9}$ ]] || refuse 'pr is not a number'
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || refuse 'commit is not a full commit id'
+          payload=$(printf '%s' "$REVIEW" | jq -ces --arg commit "$COMMIT" '
+            select(length == 1) | .[0]
+            | select((.event | IN("APPROVE", "REQUEST_CHANGES", "COMMENT"))
+                and (.body | type == "string" and startswith("Reviewed by Ruwan, AI code reviewer"))
+                and ((.comments // []) | type == "array"))
+            | {commit_id: $commit, event, body,
+               comments: [(.comments // [])[] | {path, line, side: (.side // "RIGHT"), body}]}
+          ') || refuse 'the review is not in the expected shape'
+          current=$(gh api "repos/$REPO/pulls/$PR" --jq '.state + " " + .head.sha')
+          [[ "$current" == "open $COMMIT" ]] || refuse 'the pull request is closed or has moved on'
+          printf '%s' "$payload" | gh api --method POST "repos/$REPO/pulls/$PR/reviews" --input - --jq .html_url

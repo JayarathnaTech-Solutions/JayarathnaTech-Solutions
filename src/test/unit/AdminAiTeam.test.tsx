@@ -66,7 +66,7 @@ const dayOne = () => [
 
 const retry = jest.fn()
 
-const teamIs = (jobs: IAgentJob[] | null, { limits = null as IAgentLimits | null, error = false } = {}) =>
+const teamIs = (jobs: IAgentJob[] | null, { limits = null as IAgentLimits | null | undefined, error = false } = {}) =>
     jest.mocked(useAgentTeam).mockReturnValue({ jobs, limits, error, retry })
 
 const limitsSavedAt = (saved: Date): IAgentLimits => ({ fiveHourPercent: 84, weeklyPercent: 41, savedAt: saved.toISOString() })
@@ -180,14 +180,14 @@ describe('AI team on the Dashboard', () => {
         expect(shownTotal()).toHaveTextContent('626K')
     })
 
-    it('shows the day one figures, with the eight agents in ring order', async () => {
+    it('shows the day one figures, with the nine agents in ring order', async () => {
         teamIs(dayOne())
 
         await renderDashboard()
 
         const agents = within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('button')
         expect(agents.map((button) => button.textContent?.split(' ')[0])).toEqual(
-            ['Ashen', 'Senuri', 'Kavindu', 'Tharindu', 'Nethmi', 'Isuru', 'Dilini', 'Sachini'],
+            ['Ashen', 'Senuri', 'Kavindu', 'Tharindu', 'Ruwan', 'Nethmi', 'Isuru', 'Dilini', 'Sachini'],
         )
         expect(team()).toHaveTextContent('626K tokens in the last 7 days, 3 jobs on your computer')
         expect(within(team()).getByText('626K')).toBeInTheDocument()
@@ -240,14 +240,16 @@ describe('AI team on the Dashboard', () => {
         expect(team()).not.toHaveTextContent('Each tick is 5%')
     })
 
-    it('says no jobs are recorded yet, and shows no limits when none are saved', async () => {
+    it('says no jobs are recorded yet, and that the limits have no reading when none are saved', async () => {
         teamIs([])
 
         await renderDashboard()
 
         expect(within(team()).getByRole('status')).toHaveTextContent('No jobs recorded yet')
         expect(team()).toHaveTextContent('Figures appear when a team job ends')
-        expect(team()).not.toHaveTextContent('limit')
+        expect(screen.getByRole('img', { name: '5-hour limit: No reading yet' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: 'Weekly limit: No reading yet' })).toBeInTheDocument()
+        expect(team()).not.toHaveTextContent('as of')
     })
 
     it('shows that it is loading', async () => {
@@ -257,6 +259,15 @@ describe('AI team on the Dashboard', () => {
 
         expect(within(team()).getByRole('status')).toHaveTextContent('Loading the AI team')
         expect(within(team()).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('keeps the room for the limits while they load', async () => {
+        jest.mocked(useAgentTeam).mockReturnValue({ jobs: null, limits: undefined, error: false, retry })
+
+        await renderDashboard()
+
+        expect(screen.getByRole('img', { name: '5-hour limit: Loading' })).toBeInTheDocument()
+        expect(team()).not.toHaveTextContent('No reading yet')
     })
 
     it('reports a failed load without zeros and leaves the rest of the Dashboard working', async () => {
@@ -338,7 +349,7 @@ describe('AI team on the Dashboard', () => {
         teamIs(dayOne())
         const user = setup()
         await renderDashboard()
-        await user.click(within(team()).getByText(AGENTS[4].initials))
+        await user.click(within(team()).getByText(AGENTS[5].initials))
 
         await user.click(screen.getByRole('button', { name: 'Close' }))
 
@@ -410,6 +421,34 @@ describe('AI team on the Dashboard', () => {
         expect(screen.getByRole('img', { name: '5-hour limit: 84% used' })).toBeInTheDocument()
         expect(screen.getByRole('img', { name: 'Weekly limit: 41% used' })).toBeInTheDocument()
         expect(team()).toHaveTextContent(/as of 2:31\sPM/)
+    })
+
+    it('shows 0% for a window whose reset time has passed, without a reload', async () => {
+        const resets = { fiveHourResetsAt: at(15, 41).toISOString(), weeklyResetsAt: at(15, 41).toISOString() }
+        teamIs(dayOne(), { limits: { ...limitsSavedAt(at(14, 31)), ...resets } })
+        await renderDashboard()
+
+        await wait(70_000)
+
+        expect(screen.getByRole('img', { name: '5-hour limit: 0% used' })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: 'Weekly limit: 0% used' })).toBeInTheDocument()
+    })
+
+    it('trusts an old 5-hour reading while its window has not reset', async () => {
+        const limits = { ...limitsSavedAt(at(23, 0, 1)), fiveHourResetsAt: at(16, 0).toISOString() }
+        teamIs(dayOne(), { limits })
+
+        await renderDashboard()
+
+        expect(screen.getByRole('img', { name: '5-hour limit: 84% used' })).toBeInTheDocument()
+    })
+
+    it('marks a limit high when the figure it shows is 80%', async () => {
+        teamIs(dayOne(), { limits: { ...limitsSavedAt(at(14, 31)), fiveHourPercent: 79.6 } })
+
+        await renderDashboard()
+
+        expect(screen.getByRole('img', { name: '5-hour limit: 80% used' })).toHaveClass('high')
     })
 
     it('says the 5-hour limit may have reset once the reading is over 5 hours old', async () => {

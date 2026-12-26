@@ -12,4 +12,9 @@ export function createTranscript(options?: { isCeo?: boolean }): {
     add: (line: string) => void
     result: () => ITranscriptFigures | null
 }
-export function parseLimits(fiveHour?: string, weekly?: string): { fiveHourPercent: number; weeklyPercent: number } | null
+export function parseLimits(
+    fiveHour?: string,
+    weekly?: string,
+    fiveHourReset?: string,
+    weeklyReset?: string,
+): { fiveHourPercent: number; weeklyPercent: number; fiveHourResetsAt?: Date; weeklyResetsAt?: Date } | null

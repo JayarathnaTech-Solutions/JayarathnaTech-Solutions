@@ -3,6 +3,8 @@ import catalogue from '../../content/agentSkills.json'
 import { offFromDoc, skillsOf } from '../../lib/agentSkills'
 
 const AGENTS = ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'dilini', 'sachini'] as const
+// The reviewer's rows are added separately, so nothing here may need them yet.
+const KNOWN = [...AGENTS, 'ruwan']
 
 describe('the skill catalogue', () => {
     it('has unique ids', () => {
@@ -14,7 +16,7 @@ describe('the skill catalogue', () => {
     })
 
     it('names only known agents', () => {
-        const unknown = catalogue.filter(({ agent }) => !(AGENTS as readonly string[]).includes(agent))
+        const unknown = catalogue.filter(({ agent }) => !KNOWN.includes(agent))
 
         expect(unknown).toEqual([])
     })
@@ -23,6 +25,12 @@ describe('the skill catalogue', () => {
         const skills = skillsOf(agent)
 
         expect(skills.length).toBeGreaterThanOrEqual(10)
+    })
+
+    it('marks only Laravel skills as needing a kind of project', () => {
+        const other = catalogue.filter((skill) => 'only' in skill && skill.only !== 'laravel')
+
+        expect(other).toEqual([])
     })
 
     it('names every repo as owner/name', () => {

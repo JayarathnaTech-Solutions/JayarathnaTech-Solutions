@@ -1,0 +1,11 @@
+/* An AI agent's job on the Work page (company/ai-team/design). No fill, unlike a work item. */
+.work-job { align-self: stretch; display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 12px; align-content: space-between; row-gap: 12px; height: 100%; padding: 16px; border: 1px solid var(--color-admin-line-strong); border-radius: 12px; font-variant-numeric: tabular-nums; }
+.work-job.on { border-color: var(--color-admin-accent); }
+.work-job-who { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--color-admin-line-strong); border-radius: 50%; background: var(--color-admin-surface); color: var(--color-admin-body); font-size: 12px; font-weight: 600; }
+.work-job.on .work-job-who { border-color: var(--color-admin-accent); color: #fff; }
+.work-job h2 { color: #fff; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.work-job-by { margin-top: 2px; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.work-job-foot { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.work-job-foot b { color: #fff; font-weight: 600; }
+.work-job-now { display: inline-flex; align-items: center; gap: 6px; color: var(--color-admin-accent-light); font-weight: 600; }
+.work-job-now::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }

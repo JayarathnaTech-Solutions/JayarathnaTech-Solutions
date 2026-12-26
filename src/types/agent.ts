@@ -1,4 +1,4 @@
-export type AgentKey = 'ashen' | 'senuri' | 'kavindu' | 'tharindu' | 'nethmi' | 'isuru' | 'dilini' | 'sachini'
+export type AgentKey = 'ashen' | 'senuri' | 'kavindu' | 'tharindu' | 'nethmi' | 'isuru' | 'dilini' | 'sachini' | 'ruwan'
 
 /** One piece of work an AI agent did, saved by scripts/agent-usage on the owner's computer. */
 export interface IAgentJob {
@@ -25,6 +25,16 @@ export interface IAgentLimits {
     fiveHourPercent: number
     weeklyPercent: number
     savedAt: string
+    /** ISO times each window starts again; not always known. */
+    fiveHourResetsAt?: string
+    weeklyResetsAt?: string
+}
+
+/** The limits as they stand now. */
+export interface IPlanLimitsNow {
+    /** Null when the figure is old and nothing says whether the window has reset. */
+    fiveHourPercent: number | null
+    weeklyPercent: number
 }
 
 export interface IAgentSummary {
@@ -46,7 +56,7 @@ export interface IAgentSummary {
 }
 
 export interface IAgentTeamSummary {
-    /** All eight, in the ring's order. */
+    /** All nine, in the ring's order. */
     agents: IAgentSummary[]
     tokensToday: number
     cacheToday: number
@@ -60,6 +70,8 @@ export interface IAgentSkill {
     id: string
     agent: AgentKey
     about: string
+    /** Given to the agent only in that kind of project. */
+    only?: 'laravel'
     /** `owner/name` on GitHub; none means it is our own. */
     repo?: string
     stars?: number

@@ -1,18 +1,23 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { adminCardClass, adminPrimaryButtonClass, adminSecondaryButtonClass } from '../../lib/ui'
+import { useAgentTeam } from '../../lib/useAgentTeam'
 import { useWork } from '../../lib/useWork'
 import { deleteWork, moveWork } from '../../lib/work'
 import { canAssignWork, isMine } from '../../lib/workFlow'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SlidePanel } from '../../components/SlidePanel'
 import { useAuth } from '../AuthContext'
+import { useNow } from '../components/dashboard/agents/useNow'
 import { BillingLoading } from '../components/billing/BillingTable'
 import { SelectInput } from '../components/billing/FormParts'
+import { AiJobCard } from '../components/work/AiJobCard'
+import { listAiJobs } from '../components/work/aiJobs'
 import { NoteForm } from '../components/work/NoteForm'
 import { WorkCard } from '../components/work/WorkCard'
 import { WorkForm } from '../components/work/WorkForm'
 import { kindLabels } from '../components/work/workLabels'
+import type { IWorkListProps } from '../components/work/props'
 import type { IWorkItem, IWorkMove } from '../../types'
 
 const errorClass = 'rounded-xl border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger'
@@ -22,8 +27,25 @@ const toggleClass = (active: boolean) =>
         active ? 'bg-admin-accent/15 text-admin-accent-light' : 'text-admin-body hover:bg-admin-raised hover:text-white'
     }`
 
+/** How many finished AI jobs show before the rest are asked for, or they would bury the items. */
+const DONE_JOBS = 6
+
+const noteClass = 'flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-admin-body'
+
 export const AdminWork = () => {
     const { staff } = useAuth()
+
+    // Listening for the AI jobs is refused to everyone else, so only the admin mounts it.
+    return staff.role === 'admin' ? <WorkWithAiJobs /> : <WorkList />
+}
+
+const WorkWithAiJobs = () => <WorkList ai={useAgentTeam()} />
+
+const WorkList = ({ ai }: IWorkListProps) => {
+    const { staff } = useAuth()
+    const now = useNow()
+    const [showAll, setShowAll] = useState(false)
+    const focusNext = useRef(false)
     const { items, error, reload } = useWork()
     const [mineOnly, setMineOnly] = useState(!canAssignWork(staff.role))
     const [done, setDone] = useState(false)
@@ -44,6 +66,34 @@ export const AdminWork = () => {
             (kind === '' || item.kind === kind) &&
             (project === '' || item.project.toLowerCase() === project.toLowerCase()),
     )
+
+    // Jobs have nobody assigned and no project.
+    const showsAi = ai !== undefined && !mineOnly && project === '' && (kind === '' || kind === 'ai')
+    const aiJobs = showsAi && ai.jobs && !ai.error ? listAiJobs(ai.jobs, done, now) : null
+    const jobs = aiJobs ?? []
+    const shownJobs = done && !showAll ? jobs.slice(0, DONE_JOBS) : jobs
+
+    const showAllJobs = () => {
+        focusNext.current = true
+        setShowAll(true)
+    }
+
+    // The button goes away, so focus moves on to the first job it brought in.
+    const takeFocus = (card: HTMLElement | null) => {
+        if (!card || !focusNext.current) return
+        focusNext.current = false
+        card.focus()
+    }
+
+    const emptyText = () => {
+        if (kind === 'ai') {
+            if (!aiJobs) return null
+            return done ? 'No AI jobs finished in the last 7 days.' : 'No AI agent is working now.'
+        }
+        return items && (!showsAi || aiJobs) ? 'Nothing here.' : null
+    }
+    const hasCards = jobs.length > 0 || visible.length > 0
+    const empty = hasCards ? null : emptyText()
 
     const change = async (itemId: string, action: () => Promise<void>) => {
         setBusyId(itemId)
@@ -80,7 +130,9 @@ export const AdminWork = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="text-2xl font-semibold text-white">Work</h1>
-                    <p className="mt-1 text-sm text-admin-body">Tasks, bugs, designs and releases.</p>
+                    <p className="mt-1 text-sm text-admin-body">
+                        {ai ? 'Tasks, bugs, designs, releases and AI jobs.' : 'Tasks, bugs, designs and releases.'}
+                    </p>
                 </div>
                 <button type="button" onClick={() => setPanel({ item: null })} className={adminPrimaryButtonClass}>
                     <Plus size={16} aria-hidden="true" />
@@ -113,7 +165,11 @@ export const AdminWork = () => {
                     label="Kind"
                     value={kind}
                     onChange={setKind}
-                    options={[{ value: '', label: 'All kinds' }, ...Object.entries(kindLabels).map(([value, label]) => ({ value, label }))]}
+                    options={[
+                        { value: '', label: 'All kinds' },
+                        ...Object.entries(kindLabels).map(([value, label]) => ({ value, label })),
+                        ...(ai ? [{ value: 'ai', label: 'AI job' }] : []),
+                    ]}
                 />
                 <SelectInput
                     id="work-filter-project"
@@ -137,25 +193,53 @@ export const AdminWork = () => {
                     Couldn’t save. The item may have changed, so reload the page and try again.
                 </p>
             )}
-            {!error && !items && <BillingLoading />}
-            {items &&
-                (visible.length === 0 ? (
-                    <p className={`${adminCardClass} px-4 py-12 text-center text-sm text-admin-body`}>Nothing here.</p>
-                ) : (
-                    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-                        {visible.map((item) => (
-                            <WorkCard
-                                key={item.id}
-                                item={item}
-                                staff={staff}
-                                busy={busyId !== null}
-                                onMove={(move) => handleMove(item, move)}
-                                onEdit={() => setPanel({ item })}
-                                onDelete={() => setDeleting(item)}
-                            />
-                        ))}
-                    </div>
-                ))}
+            {showsAi && ai.error && (
+                <div role="alert" className={noteClass}>
+                    The AI team’s jobs did not load. The items below are not affected.
+                    <button type="button" onClick={ai.retry} className={`${adminSecondaryButtonClass} min-h-11`}>
+                        Try again
+                    </button>
+                </div>
+            )}
+            {showsAi && !ai.error && !ai.jobs && (
+                <p role="status" className={noteClass}>
+                    Loading the AI team’s jobs
+                </p>
+            )}
+            {!error && !items && kind !== 'ai' && <BillingLoading />}
+            {hasCards && (
+                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+                    {shownJobs.map((job, index) => (
+                        <AiJobCard
+                            key={job.id}
+                            job={job}
+                            now={now}
+                            cardRef={showAll && done && index === DONE_JOBS ? takeFocus : undefined}
+                        />
+                    ))}
+                    {shownJobs.length < jobs.length && (
+                        <button
+                            type="button"
+                            onClick={showAllJobs}
+                            className={`${adminSecondaryButtonClass} col-span-full min-h-11 justify-center`}
+                        >
+                            Show all {jobs.length} AI jobs
+                        </button>
+                    )}
+                    {visible.map((item) => (
+                        <WorkCard
+                            key={item.id}
+                            item={item}
+                            staff={staff}
+                            busy={busyId !== null}
+                            onMove={(move) => handleMove(item, move)}
+                            onEdit={() => setPanel({ item })}
+                            onDelete={() => setDeleting(item)}
+                        />
+                    ))}
+                </div>
+            )}
+            {empty && <p className={`${adminCardClass} px-4 py-12 text-center text-sm text-admin-body`}>{empty}</p>}
 
             <SlidePanel open={panel !== null} title={panel?.item ? 'Edit item' : 'New item'} onClose={() => setPanel(null)}>
                 {panel && (
