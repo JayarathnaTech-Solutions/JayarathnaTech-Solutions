@@ -81,8 +81,12 @@ const startWatcher = ({ session_id: sessionId, transcript_path: transcript }) =>
 
 const follow = async (state, sessionId, transcript) => {
     clearTimeout(giveUp)
-    // The watcher ends itself after 3 hours; this is in case a pass hangs.
-    setTimeout(() => process.exit(0), 3 * 60 * 60_000 + 5 * 60_000).unref()
+    // The watcher ends itself when the work does; this is in case a pass hangs.
+    const hung = setTimeout(() => process.exit(0), 10 * 60_000).unref()
+    const waitForNext = (milliseconds) => {
+        hung.refresh()
+        return wait(milliseconds)
+    }
     const update = async (target, data) => {
         database ??= await connect()
         await database.update(target, data)
@@ -95,7 +99,7 @@ const follow = async (state, sessionId, transcript) => {
         state,
         sessionId,
         transcript,
-        wait,
+        wait: waitForNext,
         update,
         saveFinished: live.createJobSaver({ save, savePackets }),
         savePackets: SAVES_PACKETS ? replace : undefined,
