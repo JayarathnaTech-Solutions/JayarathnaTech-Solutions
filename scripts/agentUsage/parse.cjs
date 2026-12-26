@@ -24,6 +24,9 @@ const isTeamLaunch = (line) =>
             whoIs(block.input?.subagent_type, block.input?.description) !== null,
     )
 
+// What Claude Code writes when the owner stops a session. No hook runs for it.
+const isInterruption = (line) => line.type === 'user' && textOf(line.message?.content).startsWith('[Request interrupted by user')
+
 const toDay = (date) =>
     [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 
@@ -48,6 +51,7 @@ const createTranscript = ({ isCeo = false, names } = {}) => {
     const replies = new Map()
     let isCounting = !isCeo
     let isFinished = false
+    let interruptedAt = null
 
     const add = (raw) => {
         let line
@@ -65,7 +69,8 @@ const createTranscript = ({ isCeo = false, names } = {}) => {
         const { content, id, model, usage, stop_reason: stopReason } = line.message ?? {}
 
         const isToolResult = blocksOf(content).some((block) => block.type === 'tool_result')
-        const isPrompt = line.type === 'user' && !isToolResult && !line.isCompactSummary && (!line.isMeta || isFinished)
+        const isStop = isInterruption(line)
+        const isPrompt = line.type === 'user' && !isStop && !isToolResult && !line.isCompactSummary && (!line.isMeta || isFinished)
         if (isPrompt) {
             // Until the team is used, only the run in hand is kept.
             if (!isCounting) {
@@ -75,6 +80,7 @@ const createTranscript = ({ isCeo = false, names } = {}) => {
             }
             runs.push({ start: time, end: time })
             isFinished = false
+            interruptedAt = null
         }
 
         // Anything before the first prompt was carried over from the parent.
@@ -83,6 +89,10 @@ const createTranscript = ({ isCeo = false, names } = {}) => {
         if (time > run.end) run.end = time
         if (!isCounting) isCounting = isTeamCommand(line) || isTeamLaunch(line)
         collect(line)
+        if (isStop) {
+            isFinished = true
+            interruptedAt = time.toISOString()
+        }
 
         if (line.type !== 'assistant') return
         isFinished = stopReason === 'end_turn' || blocksOf(content).some((block) => block.name === 'SubagentHandback')
@@ -112,6 +122,7 @@ const createTranscript = ({ isCeo = false, names } = {}) => {
             cacheByDay,
             model,
             finished: isFinished,
+            interruptedAt,
         }
     }
 

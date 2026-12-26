@@ -1,16 +1,10 @@
 // What each hook saves, and whether its process should stay on as the watcher.
 const { agentIdOf, ceoWorkingWrite, jobFromHook, UNTITLED } = require('./jobs.cjs')
 
-/**
- * `state` is changed before anything slow, so the watcher stops writing a job
- * the moment it ends, and a start never saves over a finish.
- */
-const handleHook = async (input, { state, now = new Date(), wait, save, savePackets }) => {
-    if (!state) return false
-    const event = input.hook_event_name
-    const read = () => jobFromHook(input, { now, wait })
-    // The job first: losing its packets must not cost its figures or finish.
-    const saveJob = async ({ packets, ...job }) => {
+/** Saves a job and then its packets: losing those must not cost its figures or finish. */
+const createJobSaver =
+    ({ save, savePackets }) =>
+    async ({ packets, ...job }) => {
         await save([job])
         try {
             await savePackets?.(packets)
@@ -19,6 +13,17 @@ const handleHook = async (input, { state, now = new Date(), wait, save, savePack
         }
     }
 
+/**
+ * `state` is changed before anything slow, so the watcher stops writing a job
+ * the moment it ends, and a start never saves over a finish.
+ */
+const handleHook = async (input, { state, now = new Date(), wait, save, savePackets }) => {
+    if (!state) return false
+    const event = input.hook_event_name
+    const read = () => jobFromHook(input, { now, wait })
+    const saveJob = createJobSaver({ save, savePackets })
+    const since = now.getTime()
+
     if (event === 'SubagentStart') {
         const id = agentIdOf(input)
         state.startAgent(id, {})
@@ -26,7 +31,7 @@ const handleHook = async (input, { state, now = new Date(), wait, save, savePack
         if (!write) state.stopAgent(id)
         // Gone already: it stopped while we were reading.
         if (!write || !state.agent(id)) return false
-        state.startAgent(id, { agent: write.data.agent, agentType: input.agent_type, isUntitled: write.data.title === UNTITLED })
+        state.startAgent(id, { agent: write.data.agent, agentType: input.agent_type, isUntitled: write.data.title === UNTITLED, since })
         await saveJob(write)
 
         // The team's first use can come in the middle of a turn, after the prompt hook.
@@ -34,17 +39,17 @@ const handleHook = async (input, { state, now = new Date(), wait, save, savePack
         if (ceo?.isSaved || ceo?.isWorking === false) return true
         const working = await ceoWorkingWrite(input, { now })
         if (working && state.ceo()?.isWorking !== false) {
-            state.setCeo({ isWorking: true, isSaved: true })
+            state.setCeo({ ...state.ceo(), isWorking: true, isSaved: true })
             await saveJob(working)
         }
         return true
     }
 
     if (event === 'UserPromptSubmit') {
-        state.setCeo({ isWorking: true, isSaved: false })
+        state.setCeo({ isWorking: true, isSaved: false, since })
         const write = await read()
         if (!write || !state.ceo()?.isWorking) return false
-        state.setCeo({ isWorking: true, isSaved: true })
+        state.setCeo({ ...state.ceo(), isSaved: true })
         await saveJob(write)
         return true
     }
@@ -59,4 +64,4 @@ const handleHook = async (input, { state, now = new Date(), wait, save, savePack
     return false
 }
 
-module.exports = { handleHook }
+module.exports = { handleHook, createJobSaver }
