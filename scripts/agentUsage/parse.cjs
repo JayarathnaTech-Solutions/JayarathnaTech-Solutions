@@ -25,7 +25,9 @@ const isTeamLaunch = (line) =>
     )
 
 // What Claude Code writes when the owner stops a session. No hook runs for it.
-const isInterruption = (line) => line.type === 'user' && textOf(line.message?.content).startsWith('[Request interrupted by user')
+// The whole text must match: a message may quote it.
+const INTERRUPTION = /^\[Request interrupted by user( for tool use)?\]\s*$/
+const isInterruption = (line) => line.type === 'user' && INTERRUPTION.test(textOf(line.message?.content))
 
 const toDay = (date) =>
     [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')

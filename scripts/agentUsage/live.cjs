@@ -26,7 +26,7 @@ const handleHook = async (input, { state, now = new Date(), wait, save, savePack
 
     if (event === 'SubagentStart') {
         const id = agentIdOf(input)
-        state.startAgent(id, {})
+        state.startAgent(id, { since })
         const write = await read()
         if (!write) state.stopAgent(id)
         // Gone already: it stopped while we were reading.

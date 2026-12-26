@@ -384,18 +384,18 @@ describe('the watcher', () => {
         expect(session().runningAgents()).toEqual([])
     })
 
-    it('ends after 3 hours at most', async () => {
+    it('goes on past 3 hours while the work does', async () => {
         startAgent()
         let count = 0
-        // Each pass is made to take a minute, to reach the limit in few of them.
+        // Each pass is made to take a minute, to get there in few of them.
         const grow = () => {
             clock += 55_000
             appendFileSync(agentFile, jsonl([reply(10, `n${count++}`, 1)]))
         }
 
-        const passes = await run(Array.from({ length: 1000 }, () => grow))
+        const passes = await run([...Array.from({ length: 200 }, () => grow), stopAll])
 
-        expect(passes).toBe(180)
+        expect(passes).toBe(201)
     })
 
     it('does nothing when another one is watching', async () => {
@@ -526,6 +526,93 @@ describe('work that was cut off', () => {
             [AGENT, 'done', new Date(at(20))],
             [CEO, 'done', new Date(at(10))],
         ])
+    })
+
+    const QUIET_PASSES = 361
+
+    it('tries again when saving a quiet finish failed, and ends once it is saved', async () => {
+        ceoWorks()
+        saveFinished.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+
+        const passes = await run([])
+
+        expect(saveFinished).toHaveBeenCalledTimes(3)
+        expect(passes).toBe(QUIET_PASSES + 2)
+        expect(session().ceo()?.isWorking).toBe(false)
+    })
+
+    it('gives up after 3 quiet hours when a finish can never be saved', async () => {
+        ceoWorks()
+        saveFinished.mockRejectedValue(new Error('offline'))
+
+        const passes = await run([])
+
+        expect(passes).toBe((3 * 60 * 60_000) / 5000 + 1)
+    })
+
+    it('keeps a prompt that comes while a quiet finish is being saved', async () => {
+        ceoWorks()
+        meta()
+        writeFileSync(agentFile, jsonl([prompt(0), reply(20, 'm1', 5)]))
+        session().startAgent('a1', { agentType: QA, since: START })
+        let promptedAt = 0
+        saveFinished.mockImplementationOnce(async () => {
+            promptedAt = clock
+            ceoWorks(promptedAt)
+        })
+        let stillWorking: boolean | undefined
+        const look = () => {
+            stillWorking = session().ceo()?.isWorking
+            session().setCeo({ isWorking: false })
+        }
+
+        await run([...Array.from({ length: QUIET_PASSES }, () => () => {}), look])
+
+        expect(stillWorking).toBe(true)
+        expect(saveFinished.mock.calls.map(([write]) => write.path)).toEqual([AGENT])
+    })
+
+    it('does not count the time the computer slept as quiet', async () => {
+        ceoWorks()
+        const sleep = () => void (clock += 8 * 60 * 60_000)
+
+        const passes = await run([() => {}, sleep])
+
+        expect(passes).toBe(QUIET_PASSES)
+    })
+
+    it('finishes work that is cut off after more than 3 hours', async () => {
+        ceoWorks()
+        let count = 0
+        // Each pass is made to take a minute, to get past 3 hours in few of them.
+        const grow = () => {
+            clock += 55_000
+            appendFileSync(main, jsonl([reply(10, `n${count++}`, 1)]))
+        }
+
+        await run([...Array.from({ length: 200 }, () => grow), () => appendFileSync(main, jsonl([interrupted(12_000)]))])
+
+        expect(saveFinished).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not take a message that quotes a stop for one', async () => {
+        writeFileSync(main, jsonl([teamCommand(0), prompt(20, '[Request interrupted by user] why does it say this?')]))
+
+        const { figures } = await createFollower(main, { isCeo: true }).read()
+
+        expect(figures).toMatchObject({ resumedAt: at(20), interruptedAt: null })
+    })
+
+    it('knows when a resumed agent started before anything slow', async () => {
+        const seen: object[] = []
+        const state = session()
+
+        await handleHook(
+            { hook_event_name: 'SubagentStart', session_id: SESSION, transcript_path: main, ...agentInput },
+            { state, now: new Date(clock), wait: async () => void seen.push(state.agent('a1')!), save: async () => {} },
+        )
+
+        expect(seen[0]).toEqual({ since: START })
     })
 
     it('counts a stop as the end of its run and not as a new prompt', async () => {

@@ -250,7 +250,8 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
   more than 3 running, to stay under the free tier's daily writes (`scripts/agentUsage/watch.cjs`). To `agentJobs` it
   writes figures and a missing title only, never `status` or `endedAt`, so it can't undo a finish. Those hooks must be `async`.
   No hook runs when the owner stops a session or closes it in the middle of work, so the watcher saves that finish itself: at once
-  when the transcript says it was interrupted, else after 30 quiet minutes. What the hooks share is in the system temp folder.
+  when the transcript says it was interrupted, else after 30 quiet minutes, tried again while
+  offline. It lasts as long as the work does. What the hooks share is in the system temp folder.
 - **What an agent received and sent** is in `agentPackets/{jobId}`: the newest 150 and the totals. Never save text,
   contents or a full command there. Names come only from `scripts/agentUsage/names.cjs`: commands and skills from its
   lists, files by their path inside the project, websites by their host. Anything else is saved as "" or "Outside the

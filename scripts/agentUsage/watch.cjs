@@ -13,7 +13,10 @@ const BUSY_EVERY_MS = 10_000
 // Within a minute even with the longest wait before the next pass.
 const HEARTBEAT_MS = 50_000
 const QUIET_MS = 30 * 60_000
-const LIMIT_MS = 3 * 60 * 60_000
+// With a finish that can't be saved, offline.
+const GIVE_UP_MS = 3 * 60 * 60_000
+// A wait that took this much longer than asked: the computer was asleep.
+const SLEEP_MS = 60_000
 const FIGURES = ['tokensByDay', 'cacheByDay', 'activeSeconds']
 
 const watch = async ({ state, sessionId, transcript, now = Date.now, wait, update, saveFinished, savePackets }) => {
@@ -133,28 +136,34 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
     }
 
     if (!state.takeLock()) return
-    const startedAt = now()
-    let changedAt = startedAt
+    let changedAt = now()
+    // A prompt may be newer than anything the transcript shows yet.
+    const quietFor = () => {
+        const starts = [state.ceo(), ...state.runningAgents().map(([, info]) => info)].map((job) => job?.since ?? 0)
+        return now() - Math.max(changedAt, ...starts)
+    }
 
     for (;;) {
         const running = state.runningAgents().length + (state.ceo()?.isWorking ? 1 : 0)
-        await wait(running > BUSY_JOBS ? BUSY_EVERY_MS : EVERY_MS)
+        const every = running > BUSY_JOBS ? BUSY_EVERY_MS : EVERY_MS
+        const waitedFrom = now()
+        await wait(every)
+        const slept = now() - waitedFrom - every
+        if (slept > SLEEP_MS) changedAt += slept
         if (!state.beat()) return
         const isLast = isOver()
         if (await pass()) changedAt = now()
 
-        const isQuiet = now() - changedAt >= QUIET_MS
-        if (!isLast && !isQuiet && now() - startedAt < LIMIT_MS) continue
+        // Quiet this long, whatever is still marked as running was cut off. One that
+        // can't be saved stays marked, for the next pass to try again.
+        const isQuiet = quietFor() >= QUIET_MS
+        if (isQuiet) for (const job of runningJobs()) await finish(job).catch(() => {})
+        const isDone = isLast || (isQuiet && !runningJobs().length)
+        if (!isDone && quietFor() < GIVE_UP_MS) continue
 
-        if (isQuiet) {
-            // Whatever is still marked as running was cut off.
-            for (const job of runningJobs()) await finish(job).catch(() => {})
-            for (const [id] of state.runningAgents()) state.stopAgent(id)
-            state.setCeo({ ...state.ceo(), isWorking: false })
-        }
         state.releaseLock()
         // A hook that saw our lock a moment ago has left the watching to us.
-        if (!isLast || isOver() || !state.takeLock()) return
+        if (isOver() || quietFor() >= QUIET_MS || !state.takeLock()) return
     }
 }
 
