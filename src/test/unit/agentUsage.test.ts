@@ -8,6 +8,7 @@ import { findPastJobs, jobFromHook } from '../../../scripts/agentUsage/jobs.cjs'
 import { createTranscript, parseLimits, whoIs } from '../../../scripts/agentUsage/parse.cjs'
 import { createNames } from '../../../scripts/agentUsage/names.cjs'
 import { createStore } from '../../../scripts/agentUsage/store.cjs'
+import agentSkills from '../../content/agentSkills.json'
 
 // Local times, so the days are the same in any time zone.
 const at = (day: number, hour: number, minute = 0, second = 0) => new Date(2026, 11, day, hour, minute, second).toISOString()
@@ -479,13 +480,41 @@ describe('packets from a transcript', () => {
         expect(packets[1]).toMatchObject({ kind: 'command', name: 'npx jest' })
     })
 
+    const LIBRARY = '/h/.claude/skills/jayarathnatechsolutions/library/tharindu'
+
+    it.each([
+        ['a loop', `for s in api-design-principles codebase-design; do echo "== $s"; cat ${LIBRARY}/$s/SKILL.md; done`],
+        ['a loop after cd', `cd ${LIBRARY} && for s in api-design-principles codebase-design; do sed -n 1,80p "$s/SKILL.md"; done`],
+        ['a folder in a variable', `L=${LIBRARY}; head -c 4000 $L/api-design-principles/SKILL.md; cat $L/codebase-design/SKILL.md`],
+        ['braces', `cat ${LIBRARY}/{api-design-principles,codebase-design}/SKILL.md`],
+        ['more commands before it', `git status; cat a.txt; cat ${LIBRARY}/api-design-principles/SKILL.md ${LIBRARY}/codebase-design/SKILL.md`],
+    ])('finds the skills read by %s', (_what, command) => {
+        const { packets, totals } = read([ask('b'), says('m1', [toolUse('t1', 'Bash', { command })]), back('t1', 'text')])
+
+        expect(packets[1]).toMatchObject({ kind: 'skill', name: 'api-design-principles, codebase-design' })
+        expect(totals.skills).toEqual(['api-design-principles', 'codebase-design'])
+    })
+
+    it.each([
+        ['one that isn’t on the list', `for s in SECRET my-token; do cat ${LIBRARY}/$s/SKILL.md; done`],
+        ['a skill only named, not read', `ls ${LIBRARY}/api-design-principles; echo SKILL.md`],
+        ['the same words elsewhere', 'echo api-design-principles; cat docs/SKILL.md'],
+        ['a whole library being set up', `for s in ${agentSkills.slice(0, 40).map(({ id }) => id).join(' ')}; do cat ${LIBRARY}/$s/SKILL.md; done`],
+    ])('does not count %s as a skill used', (_what, command) => {
+        const { packets, totals } = read([ask('b'), says('m1', [toolUse('t1', 'Bash', { command })]), back('t1', 'text')])
+
+        expect(packets[1].kind).toBe('command')
+        expect(JSON.stringify(packets)).not.toMatch(/SECRET|my-token/)
+        expect(totals.skills).toEqual([])
+    })
+
     it('knows a skill read through the shell, by its id only', () => {
         const file = (id: string) => `/h/.claude/skills/jayarathnatechsolutions/library/tharindu/${id}/SKILL.md`
         const command = `cat ${file('api-design-principles')} ${file('codebase-design')} ${file('SECRET')}`
 
         const { packets, totals } = call('Bash', { command })
 
-        expect(packets[1]).toMatchObject({ kind: 'skill', name: 'api-design-principles' })
+        expect(packets[1]).toMatchObject({ kind: 'skill', name: 'api-design-principles, codebase-design' })
         expect(totals.skills).toEqual(['api-design-principles', 'codebase-design'])
     })
 

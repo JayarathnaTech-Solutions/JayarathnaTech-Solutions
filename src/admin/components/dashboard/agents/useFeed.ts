@@ -18,8 +18,8 @@ interface IFeedOptions {
 
 /**
  * The rows of a packet list. Those there at the start are shown; later ones go
- * in only when the reader is not in the way, and none of a job still shown is
- * ever dropped.
+ * in only when the reader is not in the way. A row of a job still shown goes
+ * only if the script took it back.
  */
 export const useFeed = ({ documents, jobIds, isReady, mayInsert, beforeInsert }: IFeedOptions) => {
     const [known, setKnown] = useState<IPacketRow[]>([])
@@ -66,6 +66,8 @@ export const useFeed = ({ documents, jobIds, isReady, mayInsert, beforeInsert }:
     }, [documents])
 
     return {
+        /** Shown and waiting. */
+        known,
         /** Null until the first packets have been read. */
         rows: shown ? known.filter((row) => shown.has(row.key)) : null,
         waiting,

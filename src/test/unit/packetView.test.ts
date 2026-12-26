@@ -6,10 +6,11 @@ import {
     newestFirst,
     packetLabel,
     packetSource,
-    skillsAndFiles,
+    filesNote,
     sumPacketTotals,
     topPackets,
 } from '../../lib/packetView'
+import type { IAgentPacket } from '../../types'
 import { buildPacket, buildPackets } from '../support/factories'
 
 describe('formatSize', () => {
@@ -98,10 +99,55 @@ describe('rows', () => {
         expect(rows.map((row) => row.key)).toEqual(['job2:a', 'job1:a'])
     })
 
+    // More in the totals than in the list: the oldest were left out.
+    const cut = (packets: IAgentPacket[]) => ({
+        ...first,
+        packets,
+        totals: { ...first.totals, in: { count: 151, size: 1 } },
+    })
+    const at = (id: string, minute: number, overrides: Partial<IAgentPacket> = {}) =>
+        buildPacket({ id, at: `2026-12-26T10:0${minute}:00Z`, ...overrides })
+    const keys = (rows: { key: string }[]) => rows.map((row) => row.key)
+
+    it('takes the newer packet of a known row, in its place', () => {
+        const known = addRows([], [{ ...first, packets: [at('a', 0, { tokens: undefined }), at('b', 1)] }])
+
+        const rows = addRows(known, [{ ...first, packets: [at('a', 0, { tokens: 500 }), at('b', 1)] }])
+
+        expect(rows.map((row) => [row.key, row.packet.tokens])).toEqual([['job1:a', 500], ['job1:b', 9000]])
+        expect(rows[1]).toBe(known[1])
+    })
+
+    it.each([
+        ['newer than the oldest left', cut([at('a', 1)]), at('b', 2)],
+        ['the only one', { ...first, packets: [] }, at('b', 0)],
+        ['older, with nothing left out', { ...first, packets: [at('a', 1)] }, at('b', 0)],
+    ])('drops a row taken back that was %s', (_case, document, takenBack) => {
+        const known = addRows([], [{ ...first, packets: [takenBack] }])
+
+        const rows = addRows(known, [document])
+
+        expect(keys(rows)).not.toContain('job1:b')
+    })
+
+    it('keeps a row left out that is as old as the oldest one kept', () => {
+        const known = addRows([], [{ ...first, packets: [at('b', 1)] }])
+
+        const rows = addRows(known, [cut([at('c', 1)])])
+
+        expect(keys(rows)).toEqual(['job1:b', 'job1:c'])
+    })
+
+    it('leaves the rows of a job whose document it was not given', () => {
+        const known = addRows([], [first, second])
+
+        expect(addRows(known, [first])).toBe(known)
+    })
+
     it('keeps a row the document has dropped', () => {
         const known = addRows([], [first])
 
-        const rows = addRows(known, [{ ...first, packets: [buildPacket({ id: 'b' })] }])
+        const rows = addRows(known, [cut([buildPacket({ id: 'b', at: '2026-12-26T12:00:00Z' })])])
 
         expect(rows.map((row) => row.key)).toEqual(['job1:a', 'job1:b'])
     })
@@ -134,15 +180,32 @@ describe('totals', () => {
             out: { count: 2, size: 10 },
             filesRead: 4,
             filesChanged: 2,
-            skills: 2,
+            skills: ['tdd', 'review'],
         })
     })
 
     it.each([
-        [1, 1, 1, '1 file read, 1 changed, 1 skill used.'],
-        [17, 7, 2, '17 files read, 7 changed, 2 skills used.'],
-    ])('writes %i read, %i changed and %i skills', (filesRead, filesChanged, skills, text) => {
-        expect(skillsAndFiles({ filesRead, filesChanged, skills })).toBe(text)
+        [1, 1, '1 file read, 1 changed.'],
+        [17, 7, '17 files read, 7 changed.'],
+    ])('writes %i read and %i changed', (filesRead, filesChanged, text) => {
+        expect(filesNote({ filesRead, filesChanged })).toBe(text)
+    })
+})
+
+describe('skill packets', () => {
+    const skill = (name: string) => buildPacket({ kind: 'skill', name })
+
+    it.each([
+        ['react-best-practices', 'React best practices'],
+        ['react-best-practices, fix-layout-shift, break-ui', 'React best practices and 2 more'],
+    ])('names %s as %s', (name, main) => {
+        expect(packetLabel(skill(name))).toEqual({ main, kind: 'skill' })
+    })
+
+    it('keeps one read of several skills as one entry of the largest', () => {
+        const top = topPackets([skill('react-best-practices, break-ui')])
+
+        expect(top).toMatchObject([{ main: 'React best practices and 1 more', name: 'React best practices, Break UI', times: 1 }])
     })
 })
 

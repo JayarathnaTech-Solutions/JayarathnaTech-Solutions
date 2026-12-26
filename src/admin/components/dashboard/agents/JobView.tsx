@@ -1,10 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { AGENTS, isWorking, workingSince } from '../../../../lib/agentMetrics'
-import { isCut, oldestFirst, skillsAndFiles, sumPacketTotals, type IPacketRow } from '../../../../lib/packetView'
+import { isCut, oldestFirst, filesNote, sumPacketTotals, type IPacketRow } from '../../../../lib/packetView'
 import { usePacketStates } from '../../../../lib/useAgentPackets'
 import { firstName } from './agentName'
 import { formatDayAndTime, formatDuration, formatSoFar, formatTokens } from './format'
 import { PacketRow } from './PacketRow'
+import { SkillsUsed } from './SkillsUsed'
 import { DataFailed, LiveLine, NoData, PacketTotals, WaitingRows } from './PacketStates'
 import { TopPackets } from './TopPackets'
 import { useFeed } from './useFeed'
@@ -97,7 +98,8 @@ export const JobView = ({ job, now, store, lostSince, bodyRef }: IJobViewProps) 
         return (
             <div className="ai-feed">
                 <PacketTotals totals={totals} />
-                <p className="ai-note">{skillsAndFiles(totals)}</p>
+                <p className="ai-note">{filesNote(totals)}</p>
+                <SkillsUsed ids={totals.skills} isRunning={running} bodyRef={bodyRef} />
                 <TopPackets agent={firstName(agent)} packets={state.data.packets} isCut={cut} bodyRef={bodyRef} />
                 <div ref={bar} className="ai-listbar">
                     <h3>In time order</h3>

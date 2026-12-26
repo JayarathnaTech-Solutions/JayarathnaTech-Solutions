@@ -7,7 +7,7 @@ import { Dashboard } from '../../admin/pages/Dashboard'
 import { useAuth } from '../../admin/AuthContext'
 import { toDay } from '../../lib/invoices'
 import { useAgentTeam } from '../../lib/useAgentTeam'
-import { buildStaffMember } from '../support/factories'
+import { buildPacket, buildStaffMember } from '../support/factories'
 import { fakePacketListeners } from '../support/packetListeners'
 import { mockReducedMotion } from '../support/browserFakes'
 import { renderAtRoute } from '../support/render'
@@ -316,7 +316,7 @@ describe('the Data tab', () => {
 
         expect(within(panel()).getByRole('status')).toHaveTextContent('Live')
         expect(panel()).toHaveTextContent('From the job working now')
-        expect(panel()).toHaveTextContent('2 files read, 0 changed, 0 skills used.')
+        expect(panel()).toHaveTextContent('2 files read, 0 changed.')
         expect(rows()).toHaveLength(2)
         expect(rows()[0]).toHaveTextContent(/file1\.tssrc\/lib 17 KB Received, file 3:30:05\sPM/)
     })
@@ -424,7 +424,9 @@ describe('the Data tab', () => {
     it('never drops a row it has shown', async () => {
         await openWith(['1'])
 
-        send('r1', ['2'])
+        const totals = { in: { count: 151, size: 1 }, out: { count: 0, size: 0 }, filesRead: 2, filesChanged: 0, skills: [] }
+
+        send('r1', ['2'], { fields: { totals, packets: [buildPacket({ id: '2', at: at(15, 39).toISOString() })] } })
 
         expect(rows()).toHaveLength(2)
     })
@@ -522,6 +524,178 @@ describe('the Data tab when the jobs it shows change', () => {
         await jobsBecome([job('alpha', 'kavindu'), job('bravo', 'kavindu'), charlie])
 
         expect(within(panel()).getByRole('tab', { name: 'Data' })).toHaveFocus()
+    })
+})
+
+describe('rows the script changes after saving them', () => {
+    const read = (id: string, overrides = {}) => buildPacket({ id, name: `src/lib/file${id}.ts`, ...overrides })
+    const save = (jobId: string, ...packets: ReturnType<typeof read>[]) =>
+        send(jobId, packets.map(({ id }) => id), { fields: { packets } })
+    const unpriced = read('1', { tokens: undefined })
+
+    const openData1 = async () => {
+        jobsAre([running('r1', 'kavindu')])
+        const user = setup()
+        await renderDashboard()
+        await openData(user)
+        return user
+    }
+
+    it('shows the estimate added later, with the row still open, focused and not new', async () => {
+        const user = await openData1()
+        save('r1', unpriced)
+        await user.click(rows()[0])
+        const row = rows()[0]
+
+        save('r1', read('1', { tokens: 1200 }))
+
+        expect(panel()).toHaveTextContent('TokensAbout 1K')
+        expect(row).toHaveFocus()
+        expect(row).toHaveAttribute('aria-expanded', 'true')
+        expect(panel().querySelector('.ai-line.new')).not.toBeInTheDocument()
+    })
+
+    it('takes away a row taken back, and no longer holds new ones for its details', async () => {
+        const user = await openData1()
+        const brief = read('2', { direction: 'out', at: at(15, 31).toISOString() })
+        save('r1', read('1'), brief)
+        await user.click(rows()[0])
+
+        save('r1', read('1'))
+        const focused = document.activeElement
+        act(() => (document.activeElement as HTMLElement).blur())
+        // The pointer was on the row that went: move it on, then off the list.
+        await user.hover(rows()[0])
+        await user.unhover(rows()[0])
+        save('r1', read('1'), read('3', { at: at(15, 32).toISOString() }))
+
+        expect(focused).toBe(within(panel()).getByRole('list', { name: 'Newest first' }))
+        expect(panel()).not.toHaveTextContent('file2.ts')
+        expect(rows()).toHaveLength(2)
+    })
+
+    it('brings the job view and its largest up to date', async () => {
+        jobsAre([job('d1', 'kavindu')])
+        const user = setup()
+        await renderDashboard()
+        await user.click(card('Kavindu'))
+        await user.click(within(panel()).getByRole('button', { name: /^Job d1/ }))
+        save('d1', unpriced, read('2', { direction: 'out' }))
+
+        save('d1', read('1', { tokens: 1200 }))
+
+        expect(panel()).toHaveTextContent('about 1K')
+        expect(panel()).not.toHaveTextContent('file2.ts')
+    })
+})
+
+describe('skills used', () => {
+    const totals = (skills: string[]) => ({
+        in: { count: 1, size: 1 },
+        out: { count: 0, size: 0 },
+        filesRead: 1,
+        filesChanged: 0,
+        skills,
+    })
+    const save = (jobId: string, skills: string[]) => send(jobId, ['1'], { fields: { totals: totals(skills) } })
+    const nine = [
+        'react-best-practices',
+        'break-ui',
+        'animate',
+        'web-perf',
+        'vue',
+        'shadcn',
+        'fix-layout-shift',
+        'composition-patterns',
+        'gone-skill',
+    ]
+
+    const openWith = async (skills: string[]) => {
+        jobsAre([running('r1', 'kavindu')])
+        const user = setup()
+        await renderDashboard()
+        await openData(user)
+        save('r1', skills)
+        return user
+    }
+
+    const used = () => within(panel()).getByRole('list', { name: 'Skills used' })
+    const skill = (name: string) => within(used()).getByRole('button', { name })
+
+    it('lists each by name, and opens what it is for', async () => {
+        const user = await openWith(['react-best-practices', 'gone-skill'])
+
+        await user.click(skill('React best practices'))
+        await user.click(skill('Gone skill'))
+
+        expect(used()).toHaveTextContent('Vercel’s rules for fast React code'.replace('’', "'"))
+        expect(used()).toHaveTextContent('No description')
+        expect(skill('Gone skill')).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('shows 5, then all of them, with focus on the first one added', async () => {
+        const user = await openWith(nine)
+        const before = within(used()).getAllByRole('button')
+
+        await user.click(within(panel()).getByRole('button', { name: 'Show all 9' }))
+
+        expect(before).toHaveLength(5)
+        expect(within(used()).getAllByRole('button')).toHaveLength(9)
+        expect(skill('Shadcn')).toHaveFocus()
+    })
+
+    it('takes new ones live, leaving an open one open and focused', async () => {
+        const user = await openWith(['break-ui'])
+        await user.click(skill('Break UI'))
+
+        save('r1', ['break-ui', 'vue'])
+
+        expect(within(used()).getAllByRole('button')).toHaveLength(2)
+        expect(skill('Break UI')).toHaveFocus()
+        expect(skill('Break UI')).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('says there are none yet while the job runs', async () => {
+        await openWith([])
+
+        expect(panel()).toHaveTextContent('No skills used yet')
+    })
+
+    it('says there were none after the job ended, in its view', async () => {
+        jobsAre([job('d1', 'kavindu')])
+        const user = setup()
+        await renderDashboard()
+        await user.click(card('Kavindu'))
+        await user.click(within(panel()).getByRole('button', { name: /^Job d1/ }))
+
+        save('d1', [])
+
+        expect(panel()).toHaveTextContent('No skills used in this job')
+    })
+
+    it('says nothing of skills for a job without data', async () => {
+        jobsAre([job('d1', 'kavindu')])
+        const user = setup()
+        await renderDashboard()
+        await openData(user)
+
+        send('d1', null)
+
+        expect(panel()).not.toHaveTextContent('Skills used')
+    })
+
+    it('names a skill row in full in its details', async () => {
+        jobsAre([running('r1', 'kavindu')])
+        const user = setup()
+        await renderDashboard()
+        await openData(user)
+        const packets = [buildPacket({ kind: 'skill', name: 'break-ui, web-perf' })]
+        send('r1', ['1'], { fields: { packets } })
+
+        await user.click(rows()[0])
+
+        expect(rows()[0]).toHaveTextContent('Break UI and 1 more')
+        expect(panel()).toHaveTextContent('NameBreak UI, Web performance')
     })
 })
 

@@ -147,6 +147,12 @@ export interface ILiveLineProps {
     className?: string
 }
 
+export interface ISkillsUsedProps {
+    ids: string[]
+    isRunning: boolean
+    bodyRef: RefObject<HTMLDivElement | null>
+}
+
 export interface IPacketTotalsProps {
     /** Null while loading. */
     totals: ReturnType<typeof sumPacketTotals> | null
