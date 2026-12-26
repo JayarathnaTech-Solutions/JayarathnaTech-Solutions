@@ -90,10 +90,12 @@ const hasFailed = async (run, repo, runId) => {
 /** The answer once there is one; null while the review is still on its way. */
 const lookForReview = async ({ repo, runId, where, findPosted }, run) => {
     // Asked first: a run that has just finished has its review by the next read.
-    const isFailed = await hasFailed(run, repo, runId)
+    const [status] = await Promise.allSettled([hasFailed(run, repo, runId)])
     const posted = await findPosted()
     if (posted) return { ok: true, message: posted.html_url }
-    return isFailed ? { ok: false, message: `The workflow run failed:${where}` } : null
+    // Told only now: no answer about the run must not hide a review that is there.
+    if (status.reason) throw status.reason
+    return status.value ? { ok: false, message: `The workflow run failed:${where}` } : null
 }
 
 const startAndWait = async ({ repo, pr, review }, { run, wait, now }) => {

@@ -217,7 +217,21 @@ describe('post', () => {
         expect(result).toEqual({ ok: true, message: REVIEW_URL })
     })
 
-    it('says GitHub did not answer, and that the review may still appear, when it never does', async () => {
+    it('finds the review even when the run’s status never answers', async () => {
+        const real = run.getMockImplementation()!
+        run.mockImplementation(async (program, args, options) => {
+            if (args[0] === 'run') throw new Error('HTTP 502')
+            return real(program, args, options)
+        })
+
+        const result = await send()
+
+        run.mockImplementation(real)
+        expect(result).toEqual({ ok: true, message: REVIEW_URL })
+    })
+
+    it('says GitHub did not answer when the review never shows', async () => {
+        reviewsAfter = 99
         const real = run.getMockImplementation()!
         run.mockImplementation(async (program, args, options) => {
             if (args[0] === 'run') throw new Error('HTTP 502')
