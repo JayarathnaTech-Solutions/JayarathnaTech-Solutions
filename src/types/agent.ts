@@ -20,7 +20,7 @@ export interface IAgentJob {
     model: string
 }
 
-/** Claude's plan limits as they stood when a team job last ended. */
+/** Claude's plan limits as they stood when a figure last moved. */
 export interface IAgentLimits {
     fiveHourPercent: number
     weeklyPercent: number

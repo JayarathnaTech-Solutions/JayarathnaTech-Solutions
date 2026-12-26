@@ -19,7 +19,7 @@ export const agentJobFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IAgen
     }
 }
 
-/** Null until a team job has ended and saved them. */
+/** Null until they have been saved once. */
 export const agentLimitsFromDoc = (doc: DocumentSnapshot<DocumentData>): IAgentLimits | null => {
     const data = doc.data()
     if (!data) return null

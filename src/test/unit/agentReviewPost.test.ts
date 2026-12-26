@@ -73,6 +73,12 @@ describe('checkReview', () => {
         expect(checkReview(value, FILES)).toEqual([expect.stringContaining('APPROVE')])
     })
 
+    it('refuses to approve when the review’s own text names a blocker', () => {
+        const body = 'Reviewed by Ruwan, AI code reviewer\n\n**Blocker** a file outside the diff breaks.'
+
+        expect(checkReview(review({ event: 'APPROVE', body }), FILES)).toEqual([expect.stringContaining('APPROVE')])
+    })
+
     it('lets changes be requested for a blocker', () => {
         const value = { ...comment({ body: '**Blocker** x' }), event: 'REQUEST_CHANGES' }
 
@@ -192,6 +198,37 @@ describe('post', () => {
 
         expect(result).toEqual({ ok: false, message: expect.stringContaining('actions/runs/99') })
         expect(time).toBeLessThan(30_000)
+    })
+
+    it('keeps waiting when GitHub does not answer once', async () => {
+        const real = run.getMockImplementation()!
+        let isDown = true
+        run.mockImplementation(async (program, args, options) => {
+            if (args[0] === 'run' && isDown) {
+                isDown = false
+                throw new Error('HTTP 502')
+            }
+            return real(program, args, options)
+        })
+
+        const result = await send()
+
+        run.mockImplementation(real)
+        expect(result).toEqual({ ok: true, message: REVIEW_URL })
+    })
+
+    it('says GitHub did not answer, and that the review may still appear, when it never does', async () => {
+        const real = run.getMockImplementation()!
+        run.mockImplementation(async (program, args, options) => {
+            if (args[0] === 'run') throw new Error('HTTP 502')
+            return real(program, args, options)
+        })
+
+        const result = await send()
+
+        run.mockImplementation(real)
+        expect(result).toEqual({ ok: false, message: expect.stringMatching(/90 s.*HTTP 502/s) })
+        expect(time).toBe(90_000)
     })
 
     it('gives up after 90 s', async () => {
