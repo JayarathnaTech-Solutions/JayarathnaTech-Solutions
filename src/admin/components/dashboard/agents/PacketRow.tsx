@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { formatSize, OUTSIDE, packetLabel, packetSource } from '../../../../lib/packetView'
+import { formatSize, OUTSIDE, packetLabel, packetSource, skillNames } from '../../../../lib/packetView'
 import { formatClock, formatDayAndTime, formatTokens } from './format'
 import { PacketMark } from './PacketMark'
 import type { IPacketRowProps } from './props'
@@ -29,7 +29,7 @@ const Details = ({ row, now, jobTitle, onOpenJob }: IPacketRowProps) => {
             {packet.name && packet.name !== OUTSIDE && (
                 <>
                     <dt>Name</dt>
-                    <dd>{breakable(packet.name)}</dd>
+                    <dd>{packet.kind === 'skill' ? skillNames(packet.name).join(', ') : breakable(packet.name)}</dd>
                 </>
             )}
             <dt>Size</dt>

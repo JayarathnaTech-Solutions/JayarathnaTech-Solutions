@@ -1,10 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { dataJobs, isWorking } from '../../../../lib/agentMetrics'
-import { isCut, newestFirst, skillsAndFiles, sumPacketTotals, type IPacketRow } from '../../../../lib/packetView'
+import { isCut, newestFirst, filesNote, sumPacketTotals, type IPacketRow } from '../../../../lib/packetView'
 import { usePacketStates } from '../../../../lib/useAgentPackets'
 import { firstName } from './agentName'
 import { PacketRow } from './PacketRow'
+import { SkillsUsed } from './SkillsUsed'
 import { DataFailed, LiveLine, NoData, PacketTotals, WaitingRows } from './PacketStates'
 import { useFeed } from './useFeed'
 import type { IDataViewProps } from './props'
@@ -34,12 +35,6 @@ export const DataView = ({ summary, index, now, store, lostSince, bodyRef, isOnT
     const focusedRow = useRef<string | null>(null)
 
     const jobsKey = ids.join(' ')
-    const isShownRow = (key: string) => ids.some((id) => key.startsWith(`${id}:`))
-    const [openFor, setOpenFor] = useState(jobsKey)
-    if (openFor !== jobsKey) {
-        setOpenFor(jobsKey)
-        setOpen(new Set([...open].filter(isShownRow)))
-    }
 
     /** How far the top of the list has gone up under the filter bar. */
     const hiddenAbove = () =>
@@ -57,6 +52,10 @@ export const DataView = ({ summary, index, now, store, lostSince, bodyRef, isOnT
             heightBefore.current = list.current?.offsetHeight ?? null
         },
     })
+
+    const isKnown = (key: string) => feed.known.some((row) => row.key === key)
+    // A row that is gone takes its details with it.
+    if (![...open].every(isKnown)) setOpen(new Set([...open].filter(isKnown)))
 
     const matches = ({ packet }: IPacketRow) => filter === 'all' || packet.direction === filter
     const rows = feed.rows && newestFirst(feed.rows.filter(matches))
@@ -80,17 +79,21 @@ export const DataView = ({ summary, index, now, store, lostSince, bodyRef, isOnT
         }
     })
 
-    // Rows of a job that left are gone, and with them whatever was on them.
+    // A list that went away never said that the pointer left it.
     useLayoutEffect(() => {
         isPointed.current = false
+    }, [jobsKey])
+
+    // Focus on a row that is gone must not fall to the page.
+    useLayoutEffect(() => {
         const key = focusedRow.current
-        if (!key || isShownRow(key)) return
+        if (!key || isKnown(key)) return
         focusedRow.current = null
         if (!isOnTop || (document.activeElement && document.activeElement !== document.body)) return
         const target = list.current ?? document.getElementById('ai-tab-data')
         target?.focus({ preventScroll: true })
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of jobs drops rows.
-    }, [jobsKey])
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of rows removes one.
+    }, [feed.known])
 
     const toggle = useCallback(
         (key: string) =>
@@ -179,7 +182,8 @@ export const DataView = ({ summary, index, now, store, lostSince, bodyRef, isOnT
             <LiveLine {...line} />
             {source}
             <PacketTotals totals={totals} />
-            <p className="ai-note">{skillsAndFiles(totals)}</p>
+            <p className="ai-note">{filesNote(totals)}</p>
+            <SkillsUsed ids={totals.skills} isRunning={isRunning} bodyRef={bodyRef} />
             <div ref={bar} className="ai-listbar">
                 <div className="ai-filter" role="group" aria-label="Show">
                     {FILTERS.map(([key, word]) => (

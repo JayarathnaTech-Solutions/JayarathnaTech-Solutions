@@ -247,11 +247,12 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
   `~/.claude/settings.json`. It uses the owner's firebase-tools sign-in, which rules don't apply to, so
   `scripts/agentUsage/store.cjs` refuses every other path. It must never block a session or save chat content.
 - The hook that starts work stays on as the session's one watcher and updates running jobs every 5 s, or 10 s with
-  more than 3 running, to stay under the free tier's daily writes (`scripts/agentUsage/watch.cjs`). It writes figures and a missing title only, never `status` or `endedAt`, so it
-  can't undo a finish. Those hooks must be `async`. What the hooks share is in the system temp folder.
+  more than 3 running, to stay under the free tier's daily writes (`scripts/agentUsage/watch.cjs`). To `agentJobs` it
+  writes figures and a missing title only, never `status` or `endedAt`, so it can't undo a finish. Those hooks must be `async`. What the hooks share is in the system temp folder.
 - **What an agent received and sent** is in `agentPackets/{jobId}`: the newest 150 and the totals. Never save text,
-  contents or a full command there. Every name comes from the allow lists in `scripts/agentUsage/names.cjs`; what
-  isn't on one is saved as "" or "Outside the project". Tokens per packet are an estimate and always say "about".
+  contents or a full command there. Names come only from `scripts/agentUsage/names.cjs`: commands and skills from its
+  lists, files by their path inside the project, websites by their host. Anything else is saved as "" or "Outside the
+  project". Tokens per packet are an estimate and always say "about".
 - `updatedAt` there is written at least once a minute while a job runs. "Live" needs it to be under 2 minutes old.
 - A moving dot on the ring is always one real packet that arrived after loading. Don't add decorative ones.
 - The Data tab listens through one store, one listener per job (`src/lib/useAgentPackets.ts`). If those reads are

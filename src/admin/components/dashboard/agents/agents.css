@@ -494,6 +494,8 @@ button.ai-mid:active strong { transform: scale(0.97); }
 /* One job */
 .ai-job-head h3 { font-size: 16px; line-height: 22px; overflow-wrap: anywhere; }
 .ai-job-head .ai-meta { margin: 4px 0 16px; }
+/* Holds the list's margins, so its height is all that the rows below move by. */
+.ai-top-box { display: flow-root; }
 .ai-top { margin: 4px 0 20px; }
 .ai-top li { padding: 8px 0; }
 .ai-top p { display: flex; justify-content: space-between; gap: 16px; line-height: 20px; }
@@ -527,6 +529,18 @@ button.ai-mid:active strong { transform: scale(0.97); }
 }
 /* Rows slide down to make room; --by is the height of what came in. */
 @keyframes ai-shift { from { transform: translateY(calc(-1 * var(--by))); } }
+
+/* Skills used: rows like the data's, with the name alone. */
+.ai-used { margin-bottom: 20px; }
+.ai-used li { border-bottom: 1px solid var(--color-admin-line-strong); }
+.ai-used .ai-line { display: flex; align-items: center; min-height: 44px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.ai-used .ai-details { display: block; padding-left: 12px; }
+.ai-used .ai-none { margin-top: 4px; }
+.ai-used .ai-more { margin-top: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ai-used .ai-details { animation: ai-view-in 0.16s ease-out; }
+}
 
 /* The panel's own scroll is kept by hand, so the browser must not move it too. */
 .ai-panel { overflow-anchor: none; }

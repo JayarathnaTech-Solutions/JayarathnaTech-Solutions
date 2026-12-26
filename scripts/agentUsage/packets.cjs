@@ -10,7 +10,10 @@ const BYTES_PER_TOKEN = 3
 // About what the largest picture costs: that goes by its width and height, not its file size.
 const TOKENS_PER_PICTURE = 5000
 const SKILL_FILE = /[/\\]skills[/\\]jayarathnatechsolutions[/\\]library[/\\][a-z]+[/\\]([A-Za-z0-9_-]+)[/\\]SKILL\.md$/
-const SKILL_FILES = /\/library\/[a-z]+\/([A-Za-z0-9_-]+)\/SKILL\.md/g
+const SKILL_LIBRARY = /[/\\]skills[/\\]jayarathnatechsolutions[/\\]library[/\\]/
+const READS_SKILL_FILE = /\b(cat|sed|head|tail|awk|less)\b[^\n;|&]*\/SKILL\.md/
+// More at once is the library being set up or checked, not an agent reading.
+const MOST_SKILLS_AT_ONCE = 15
 const CHANGES = { Edit: 'new_string', Write: 'content', NotebookEdit: 'new_source' }
 // The harness's own bookkeeping, which would crowd out the real work.
 const BOOKKEEPING = /^(TodoWrite$|mcp__ccd_turn__)/
@@ -102,12 +105,18 @@ const createCollector = ({ isCeo = false, names = createNames() } = {}) => {
         return { kind: tool === 'Read' ? 'file' : 'change', name, key }
     }
 
-    // Agents often read their skills with `cat`.
+    // Agents often read several skills in one loop, so the ids stand apart from
+    // the path. Only whole words that are on the list of skills are taken.
+    const skillsRead = (command) => {
+        if (typeof command !== 'string' || !SKILL_LIBRARY.test(command) || !READS_SKILL_FILE.test(command)) return []
+        const words = new Set(command.match(/[A-Za-z0-9_-]+/g))
+        const skills = [...words].filter((word) => names.skill(word))
+        return skills.length > MOST_SKILLS_AT_ONCE ? [] : skills
+    }
+
     const shellCall = (command) => {
-        const name = names.command(command)
-        const isReading = name === 'cat' && command.includes('/skills/jayarathnatechsolutions/library/')
-        const skills = isReading ? [...command.matchAll(SKILL_FILES)].map((found) => names.skill(found[1])).filter(Boolean) : []
-        return skills.length ? { kind: 'skill', name: skills[0], skills } : { kind: 'command', name }
+        const skills = skillsRead(command)
+        return skills.length ? { kind: 'skill', name: skills.join(', '), skills } : { kind: 'command', name: names.command(command) }
     }
 
     const browserAddress = (input) =>

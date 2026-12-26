@@ -1,5 +1,6 @@
 // What the data view shows, worked out from the saved packets. Pure.
 import { AGENTS } from './agentMetrics'
+import { skillName } from './skillName'
 import type { AgentKey, IAgentPacket, IAgentPackets, PacketKind } from '../types'
 
 export interface IPacketLabel {
@@ -87,12 +88,19 @@ export const formatSize = (bytes: number) => {
 const agentName = (key: AgentKey | 'owner') =>
     key === 'owner' ? 'You' : (AGENTS.find((agent) => agent.key === key)?.name.split(' ')[0] ?? key)
 
+/** One read can take in several skills; their ids are then joined by ", ". */
+export const skillNames = (ids: string) => ids.split(', ').map(skillName)
+
 export const packetLabel = ({ kind, name, with: other, direction }: IAgentPacket): IPacketLabel => {
     if (other) {
         const who = other === 'owner' ? 'you' : agentName(other)
         return { main: `${capital(kindWord(kind))} ${direction === 'in' ? 'from' : 'to'} ${who}` }
     }
     if (!name) return { main: NAMELESS[kind] ?? 'Name not saved' }
+    if (kind === 'skill') {
+        const [first, ...others] = skillNames(name)
+        return { main: others.length ? `${first} and ${others.length} more` : first, kind: kindWord(kind) }
+    }
     const plain = kind === 'command' ? plainName(name) : undefined
     if (plain) return { main: plain, kind: `${kindWord(kind)}, ${name}` }
     const slash = name.lastIndexOf('/')
@@ -109,15 +117,45 @@ export const packetSource = ({ kind, name, with: other }: IAgentPacket) => {
     return PLACES[kind] ?? 'Not known'
 }
 
-/** Adds what is new. A row once known stays, also when its document drops it. */
+const FIELDS = ['at', 'direction', 'kind', 'name', 'with', 'size', 'tokens'] as const
+
+const isSame = (a: IAgentPacket, b: IAgentPacket) => FIELDS.every((field) => a[field] === b[field])
+
+const oldestFirstAt = (packets: IAgentPacket[]) =>
+    packets.reduce((oldest, { at }) => (at < oldest ? at : oldest), packets[0].at)
+
+/**
+ * Whether the script took a packet back. One missing from a document may also
+ * only be past the newest it keeps, which is the case for the oldest ones.
+ */
+const isTakenBack = (packet: IAgentPacket, document: IAgentPackets) =>
+    !isCut(document) || (document.packets.length > 0 && packet.at > oldestFirstAt(document.packets))
+
+/**
+ * The rows brought up to date: new ones are added, changed ones are replaced in
+ * their place, and those taken back go. The same array if nothing differs.
+ */
 export const addRows = (known: IPacketRow[], documents: IAgentPackets[]): IPacketRow[] => {
-    const keys = new Set(known.map((row) => row.key))
-    const added = documents.flatMap(({ id, packets }) =>
-        packets
-            .map((packet) => ({ key: `${id}:${packet.id}`, jobId: id, packet }))
-            .filter((row) => !keys.has(row.key)),
+    const saved = new Map(
+        documents.flatMap(({ id, packets }) =>
+            packets.map((packet) => [`${id}:${packet.id}`, { key: `${id}:${packet.id}`, jobId: id, packet }]),
+        ),
     )
-    return added.length ? [...known, ...added] : known
+    let isChanged = false
+    const rows = known.flatMap((row) => {
+        const newer = saved.get(row.key)
+        saved.delete(row.key)
+        if (newer) {
+            if (isSame(row.packet, newer.packet)) return [row]
+            isChanged = true
+            return [newer]
+        }
+        const document = documents.find(({ id }) => id === row.jobId)
+        if (!document || !isTakenBack(row.packet, document)) return [row]
+        isChanged = true
+        return []
+    })
+    return isChanged || saved.size ? [...rows, ...saved.values()] : known
 }
 
 export const newestFirst = (rows: IPacketRow[]) => [...rows].sort((a, b) => b.packet.at.localeCompare(a.packet.at))
@@ -133,21 +171,12 @@ export const sumPacketTotals = (documents: IAgentPackets[]) => {
         out: { count: sum((totals) => totals.out.count), size: sum((totals) => totals.out.size) },
         filesRead: sum((totals) => totals.filesRead),
         filesChanged: sum((totals) => totals.filesChanged),
-        skills: new Set(documents.flatMap(({ totals }) => totals.skills)).size,
+        skills: [...new Set(documents.flatMap(({ totals }) => totals.skills))],
     }
 }
 
-const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`
-
-export const skillsAndFiles = ({
-    filesRead,
-    filesChanged,
-    skills,
-}: {
-    filesRead: number
-    filesChanged: number
-    skills: number
-}) => `${plural(filesRead, 'file')} read, ${filesChanged} changed, ${plural(skills, 'skill')} used.`
+export const filesNote = ({ filesRead, filesChanged }: { filesRead: number; filesChanged: number }) =>
+    `${filesRead} ${filesRead === 1 ? 'file' : 'files'} read, ${filesChanged} changed.`
 
 /** Whether a job has had more packets than its document holds. */
 export const isCut = ({ totals, packets }: IAgentPackets) => totals.in.count + totals.out.count > packets.length
@@ -159,7 +188,12 @@ export const topPackets = (packets: IAgentPacket[]): ITopPacket[] => {
         if (packet.direction !== 'in' || !packet.tokens) return
         const { main } = packetLabel(packet)
         // Commands are joined by what they were for, so `cat` and `sed` are one.
-        const name = packet.kind === 'command' ? main : packet.name || main
+        const name =
+            packet.kind === 'command'
+                ? main
+                : packet.kind === 'skill' && packet.name
+                  ? skillNames(packet.name).join(', ')
+                  : packet.name || main
         const key = `${packet.kind}:${packet.with ?? name}`
         const entry = joined.get(key) ?? {
             key,
