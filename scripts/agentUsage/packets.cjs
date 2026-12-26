@@ -12,12 +12,14 @@ const TOKENS_PER_PICTURE = 5000
 const SKILL_FILE = /[/\\]skills[/\\]jayarathnatechsolutions[/\\]library[/\\][a-z]+[/\\]([A-Za-z0-9_-]+)[/\\]SKILL\.md$/
 const SKILL_LIBRARY = /[/\\]skills[/\\]jayarathnatechsolutions[/\\]library[/\\]/
 const READS_SKILL_FILE = /\b(cat|sed|head|tail|awk|less)\b[^\n;|&]*\/SKILL\.md/
-const NAMED_FOLDER = /([A-Za-z0-9_-]+)\/SKILL\.md/g
+const NAMED_FOLDER = /([A-Za-z0-9_-]{1,80})\/SKILL\.md/g
 const BRACED_FOLDERS = /\{([^{}]*)\}\/SKILL\.md/g
-const LOOP = /\bfor\s+(\w+)\s+in\s+([^;]*?)\s*[;\n]\s*do\b/g
+const LOOP = /\bfor\s+(\w+)\s+in\s([^;]*?)[;\n]\s*do\b/g
 const LOOPED_FOLDER = /\$\{?(\w+)\}?["']?\/SKILL\.md/g
 // More at once is the library being set up or checked, not an agent reading.
 const MOST_SKILLS_AT_ONCE = 15
+// The searches above slow down with length, and a slow one would hold up the hook.
+const LONGEST_SEARCHED = 30_000
 const CHANGES = { Edit: 'new_string', Write: 'content', NotebookEdit: 'new_source' }
 // The harness's own bookkeeping, which would crowd out the real work.
 const BOOKKEEPING = /^(TodoWrite$|mcp__ccd_turn__)/
@@ -112,7 +114,8 @@ const createCollector = ({ isCeo = false, names = createNames() } = {}) => {
     // Agents often read several skills in one loop, so the ids can stand apart from
     // the path. Any other word of the command may be a skill's id by chance.
     const skillsRead = (command) => {
-        if (typeof command !== 'string' || !SKILL_LIBRARY.test(command) || !READS_SKILL_FILE.test(command)) return []
+        if (typeof command !== 'string' || command.length > LONGEST_SEARCHED) return []
+        if (!SKILL_LIBRARY.test(command) || !READS_SKILL_FILE.test(command)) return []
         const looped = new Set([...command.matchAll(LOOPED_FOLDER)].map((found) => found[1]))
         const folders = [
             ...[...command.matchAll(LOOP)].filter((found) => looped.has(found[1])).map((found) => found[2]),

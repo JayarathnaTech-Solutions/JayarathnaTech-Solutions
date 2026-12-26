@@ -511,6 +511,19 @@ describe('packets from a transcript', () => {
         expect(totals.skills).toEqual([])
     })
 
+    it.each([
+        ['blank lines in a loop', `for s in x${'\n'.repeat(1500)}`],
+        ['one unbroken word', 'a'.repeat(100_000)],
+        ['the same word over and over', 'cat '.repeat(25_000)],
+    ])('is not held up by a long command with %s', (_what, filler) => {
+        const command = `cat ${LIBRARY}/api-design-principles/SKILL.md; ${filler}`
+        const startedAt = performance.now()
+
+        read([ask('b'), says('m1', [toolUse('t1', 'Bash', { command })]), back('t1', 'text')])
+
+        expect(performance.now() - startedAt).toBeLessThan(500)
+    })
+
     it('knows a skill read through the shell, by its id only', () => {
         const file = (id: string) => `/h/.claude/skills/jayarathnatechsolutions/library/tharindu/${id}/SKILL.md`
         const command = `cat ${file('api-design-principles')} ${file('codebase-design')} ${file('SECRET')}`
