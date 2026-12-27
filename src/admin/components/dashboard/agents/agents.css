@@ -183,9 +183,11 @@
     border-top-color: var(--color-admin-accent-light);
     border-radius: 50%;
 }
-/* How many copies are at work. On the edge, clear of the initials, above the turning ring. */
+/* How many copies are at work. On the edge, clear of the initials, above the moving dots and
+   the slices, so nothing crosses the number and a click on it opens its agent. */
 .ai-count {
     position: absolute;
+    z-index: 3;
     top: -8px;
     right: -11px;
     min-width: 20px;
@@ -197,7 +199,6 @@
     font-size: 11px;
     line-height: 14px;
     font-weight: 700;
-    pointer-events: none;
 }
 
 .ai-mid { position: absolute; top: 220px; left: 200px; width: 152px; transform: translate(-50%, -50%); text-align: center; }
