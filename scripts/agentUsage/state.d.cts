@@ -4,6 +4,8 @@ export interface ICeoState {
     isSaved?: boolean
     /** When the newest prompt came, in milliseconds. */
     since?: number
+    /** The Claude process the work runs in. */
+    claudePid?: number
 }
 export interface ISessionState {
     startAgent: (id: string, info: object) => void

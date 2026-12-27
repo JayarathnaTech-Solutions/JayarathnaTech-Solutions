@@ -10,5 +10,6 @@ export function watch(options: {
     update: (path: string, data: Record<string, unknown>) => Promise<unknown>
     /** Saves a job that was cut off as done. Rejects if it couldn't, to be tried again. */
     saveFinished?: (write: IJobWrite) => Promise<unknown>
+    isAlive?: (pid: number) => boolean
     savePackets?: (path: string, data: Record<string, unknown>) => Promise<unknown>
 }): Promise<void>

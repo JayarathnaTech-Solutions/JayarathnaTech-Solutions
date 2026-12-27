@@ -520,5 +520,7 @@ Replaces engagements and the customer portal (section 18).
 - [x] Installer that puts the agents, skills, hooks and `/team` on that computer; update, check and remove commands
 - [x] Each computer has its own sign-in and may write only its own jobs, data and limits
 - [x] Plan limits kept and shown for each Claude account
-- [ ] Switch on anonymous sign-in in the Firebase console and deploy the rules before the site
-- [ ] Publish the team's files and connect a first real computer
+- [x] Switch on anonymous sign-in in the Firebase console and deploy the rules before the site
+- [x] Publish the team's files
+- [ ] Connect a first real computer
+- [x] Show agents as idle at once when Claude Code itself stops

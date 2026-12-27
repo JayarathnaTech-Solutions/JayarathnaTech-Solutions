@@ -114,7 +114,7 @@ const commands = {
     hook: async () => {
         const input = JSON.parse(await text(process.stdin))
         const state = sessionState.openSession(STATE, input.session_id)
-        const shouldWatch = await live.handleHook(input, { state, wait, save, savePackets })
+        const shouldWatch = await live.handleHook(input, { state, wait, save, savePackets, claudePid: process.env.CLAUDE_PID })
         if (shouldWatch && !isDryRun) startWatcher(input)
     },
     watch: async () => {
