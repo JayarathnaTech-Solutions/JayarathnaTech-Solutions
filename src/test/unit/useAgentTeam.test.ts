@@ -29,7 +29,7 @@ beforeEach(() => {
 })
 
 const jobs = { empty: false, metadata: { fromCache: false }, docs: [{ id: 'a1', data: () => ({ agent: 'ashen', status: 'working', startedAt: null }) }] }
-const limitsDoc = (data?: object) => ({ id: 'latest', data: () => data })
+const limitsDocs = (...all: object[]) => ({ docs: all.map((data) => ({ data: () => data })) })
 
 describe('useAgentTeam', () => {
     it('is loading until the jobs arrive', () => {
@@ -51,22 +51,39 @@ describe('useAgentTeam', () => {
         act(() => {
             listeners.agentJobs.next(jobs)
             listeners.agentJobs.next(jobs)
-            listeners['agentLimits/latest'].next(limitsDoc({ fiveHourPercent: 1, weeklyPercent: 2 }))
+            listeners.agentLimits.next(limitsDocs({ fiveHourPercent: 1, weeklyPercent: 2 }))
         })
 
         expect(result.current.jobs?.map(({ id }) => id)).toEqual(['a1'])
-        expect(result.current.limits).toMatchObject({ fiveHourPercent: 1, weeklyPercent: 2 })
+        expect(result.current.limits).toMatchObject([{ fiveHourPercent: 1, weeklyPercent: 2 }])
     })
 
     it('takes missing limits as none, not as an error', () => {
         const { result } = renderHook(() => useAgentTeam())
 
-        act(() => listeners['agentLimits/latest'].next(limitsDoc()))
+        act(() => listeners.agentLimits.next(limitsDocs()))
 
         expect(result.current).toMatchObject({ limits: null, error: false })
     })
 
-    it.each(['agentJobs', 'agentLimits/latest'])('reports a refused read of %s', (target) => {
+    it('keeps the newest reading of each account, and drops the unnamed one', () => {
+        const { result } = renderHook(() => useAgentTeam())
+        const reading = (savedAt: string, account?: string) => ({ savedAt, account })
+
+        act(() => listeners.agentLimits.next(limitsDocs(
+            reading('2026-12-20T00:00:00Z', 'a@example.com'),
+            reading('2026-12-27T00:00:00Z'),
+            reading('2026-12-22T00:00:00Z', 'b@example.com'),
+            reading('2026-12-24T00:00:00Z', 'a@example.com'),
+        )))
+
+        expect(result.current.limits?.map(({ account, savedAt }) => [account, savedAt])).toEqual([
+            ['a@example.com', '2026-12-24T00:00:00Z'],
+            ['b@example.com', '2026-12-22T00:00:00Z'],
+        ])
+    })
+
+    it.each(['agentJobs', 'agentLimits'])('reports a refused read of %s', (target) => {
         const { result } = renderHook(() => useAgentTeam())
 
         act(() => listeners[target].fail(new Error('permission-denied')))

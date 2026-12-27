@@ -24,14 +24,20 @@
 .ai-head p { color: var(--color-admin-body); font-size: 13px; line-height: 18px; }
 
 /* 164px holds a limit's name and the longest words for its figure on one line, 8px apart. */
-.ai-limits { display: grid; grid-template-columns: 164px 164px auto; gap: 6px 24px; align-items: end; }
+.ai-limits { display: grid; grid-template-columns: 164px 164px minmax(0, auto); gap: 6px 24px; align-items: end; }
 .ai-limit { color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
 .ai-limit div:first-child { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; white-space: nowrap; }
 .ai-limit b { color: #fff; font-weight: 600; }
 .ai-bar { height: 4px; border-radius: 2px; background: var(--color-admin-line-strong); overflow: hidden; }
 .ai-bar i { display: block; height: 100%; background: var(--color-admin-accent); }
 .ai-bar.high i { background: var(--color-admin-warning); }
-.ai-as-of { min-height: 16px; white-space: nowrap; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-as-of { display: flex; gap: 8px; min-width: 0; min-height: 16px; white-space: nowrap; color: var(--color-admin-body); font-size: 12px; line-height: 16px; }
+.ai-account { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ai-accounts { margin-top: 16px; }
+.ai-accounts ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr)); gap: 16px 24px; }
+.ai-accounts li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; min-width: 0; }
+.ai-accounts .ai-as-of { grid-column: 1 / -1; justify-content: space-between; }
+.ai-accounts button { margin-top: 12px; color: var(--color-admin-accent-light); font-size: 12px; line-height: 16px; cursor: pointer; }
 
 /*
  * The card columns take the spare width and the ring column stays fixed, so the

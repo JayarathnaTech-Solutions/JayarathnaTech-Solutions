@@ -72,6 +72,17 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/staff/$(staffId)).data.role in ['admin', 'finance', 'ceo'];
     }
 
+    // A computer the owner connected from Settings: an anonymous sign-in that has
+    // an agentComputers document. Removing the document takes all access away.
+    function isAnonymous() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isConnectedComputer() {
+      return isAnonymous()
+        && exists(/databases/$(database)/documents/agentComputers/$(request.auth.uid));
+    }
+
     match /staff/{staffId} {
       allow get: if hasVerifiedEmail() && request.auth.token.email == staffId;
       allow list: if isAdmin() || isHr() || isCeo();
@@ -145,6 +156,7 @@ service cloud.firestore {
     // The ids of the AI agents' skills that are switched off. No delete.
     match /settings/agentSkills {
       allow get: if isAdmin();
+      allow get: if isConnectedComputer();
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['off', 'updatedAt'])
         && request.resource.data.off is list
@@ -518,22 +530,158 @@ service cloud.firestore {
     }
 
     // What the AI agents did and what it cost, for the owner's Dashboard. Only
-    // scripts/agent-usage.mjs writes these, with the owner's Firebase sign-in,
-    // which rules don't apply to.
+    // scripts/agent-usage.mjs writes these: on the owner's computer with the
+    // owner's Firebase sign-in, which rules don't apply to, and on a connected
+    // computer as that computer, which may only touch what carries its uid.
+    // Rules can't look inside the values of a map or list, only at their size.
     match /agentJobs/{jobId} {
+      function isOwnJob() {
+        return resource.data.get('computer', '') == request.auth.uid;
+      }
+
+      function isValidJob() {
+        let job = request.resource.data;
+        return job.keys().hasOnly(['agent', 'title', 'status', 'startedAt', 'endedAt', 'activeSeconds',
+            'tokensByDay', 'cacheByDay', 'model', 'resumedAt', 'computer'])
+          && job.keys().hasAll(['agent', 'title', 'status', 'startedAt', 'endedAt', 'activeSeconds',
+            'tokensByDay', 'cacheByDay', 'model', 'computer'])
+          && job.computer == request.auth.uid
+          && job.agent is string && job.agent.size() > 0 && job.agent.size() <= 40
+          && job.title is string && job.title.size() <= 200
+          && job.status in ['working', 'done']
+          && job.startedAt is timestamp
+          && (job.endedAt == null || job.endedAt is timestamp)
+          && (!('resumedAt' in job) || job.resumedAt is timestamp)
+          && job.activeSeconds is int && job.activeSeconds >= 0
+          && job.tokensByDay is map && job.tokensByDay.size() <= 400
+          && job.cacheByDay is map && job.cacheByDay.size() <= 400
+          && job.model is string && job.model.size() <= 100;
+      }
+
       allow get, list: if isAdmin();
-      allow create, update, delete: if false;
+      allow get: if isConnectedComputer() && isOwnJob();
+      allow create: if isConnectedComputer() && isValidJob();
+      allow update: if isConnectedComputer() && isOwnJob() && isValidJob();
+      allow delete: if false;
     }
 
     // What each job received and sent, as names and sizes, written the same way.
     match /agentPackets/{jobId} {
+      function isOwnPackets() {
+        return resource.data.get('computer', '') == request.auth.uid;
+      }
+
+      function isValidPackets() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['agent', 'updatedAt', 'packets', 'totals', 'computer'])
+          && data.keys().hasAll(['agent', 'updatedAt', 'packets', 'totals', 'computer'])
+          && data.computer == request.auth.uid
+          && data.agent is string && data.agent.size() > 0 && data.agent.size() <= 40
+          && data.updatedAt is timestamp
+          && data.packets is list && data.packets.size() <= 150
+          && data.totals is map
+          && data.totals.keys().hasOnly(['in', 'out', 'kinds', 'filesRead', 'filesChanged', 'skills']);
+      }
+
       allow get, list: if isAdmin();
-      allow create, update, delete: if false;
+      allow get: if isConnectedComputer() && isOwnPackets();
+      allow create: if isConnectedComputer() && isValidPackets();
+      allow update: if isConnectedComputer() && isOwnPackets() && isValidPackets();
+      allow delete: if false;
     }
 
+    // One document for each computer and Claude account: `<uid>_<16 hex>`.
     match /agentLimits/{limitId} {
+      function isValidLimits() {
+        let data = request.resource.data;
+        return limitId.matches('^' + request.auth.uid + '_[0-9a-f]{16}$')
+          && data.keys().hasOnly(['fiveHourPercent', 'weeklyPercent', 'fiveHourResetsAt',
+            'weeklyResetsAt', 'savedAt', 'account', 'computer'])
+          && data.keys().hasAll(['fiveHourPercent', 'weeklyPercent', 'savedAt', 'account', 'computer'])
+          && data.computer == request.auth.uid
+          && data.fiveHourPercent is number && data.fiveHourPercent >= 0 && data.fiveHourPercent <= 100
+          && data.weeklyPercent is number && data.weeklyPercent >= 0 && data.weeklyPercent <= 100
+          && (!('fiveHourResetsAt' in data) || data.fiveHourResetsAt is timestamp)
+          && (!('weeklyResetsAt' in data) || data.weeklyResetsAt is timestamp)
+          && data.savedAt is timestamp
+          && data.account is string && data.account.size() <= 120;
+      }
+
       allow get, list: if isAdmin();
-      allow create, update, delete: if false;
+      allow create, update: if isConnectedComputer() && isValidLimits();
+      allow delete: if false;
+    }
+
+    // A one-time code the admin makes to connect a computer. Creating that
+    // computer's document must delete the code in the same commit.
+    match /agentConnectCodes/{code} {
+      function isValidCode() {
+        let data = request.resource.data;
+        return code.matches('^[0-9a-f]{32}$')
+          && data.keys().hasOnly(['name', 'createdAt', 'expiresAt'])
+          && data.keys().hasAll(['name', 'createdAt', 'expiresAt'])
+          && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+          && data.createdAt == request.time
+          && data.expiresAt is timestamp
+          && data.expiresAt <= request.time + duration.value(15, 'm');
+      }
+
+      function isUsedByCaller() {
+        let computer = /databases/$(database)/documents/agentComputers/$(request.auth.uid);
+        return isAnonymous()
+          && !exists(computer)
+          && existsAfter(computer)
+          && getAfter(computer).data.code == code;
+      }
+
+      allow get, list, delete: if isAdmin();
+      allow create: if isAdmin() && isValidCode();
+      allow delete: if isUsedByCaller();
+    }
+
+    match /agentComputers/{computerId} {
+      function isSelf() {
+        return isAnonymous() && request.auth.uid == computerId;
+      }
+
+      function isSeen(data) {
+        return data.lastSeenAt is timestamp
+          && data.version is string && data.version.size() > 0 && data.version.size() <= 40;
+      }
+
+      function spendsCode(data) {
+        let code = /databases/$(database)/documents/agentConnectCodes/$(data.code);
+        return data.code is string && data.code.matches('^[0-9a-f]{32}$')
+          && exists(code)
+          && !existsAfter(code)
+          && get(code).data.expiresAt > request.time
+          && data.name == get(code).data.name;
+      }
+
+      function isValidComputer() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['name', 'code', 'system', 'connectedAt', 'lastSeenAt', 'version'])
+          && data.keys().hasAll(['name', 'code', 'system', 'connectedAt', 'lastSeenAt', 'version'])
+          && data.system in ['linux', 'mac', 'windows']
+          && data.connectedAt == request.time
+          && isSeen(data)
+          && spendsCode(data);
+      }
+
+      allow get, list, delete: if isAdmin();
+      allow get: if isSelf() && isConnectedComputer();
+      allow create: if isSelf() && isValidComputer();
+      allow update: if isSelf()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeenAt', 'version'])
+        && isSeen(request.resource.data);
+    }
+
+    // The published team files a connected computer installs. Only the owner's
+    // publish script writes them, with a sign-in rules don't apply to.
+    match /agentBundle/{partId} {
+      allow get: if isAdmin();
+      allow get: if isConnectedComputer();
+      allow write: if false;
     }
 
     match /{document=**} {

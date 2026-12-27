@@ -69,8 +69,8 @@ const dayOne = () => [
 
 const retry = jest.fn()
 
-const teamIs = (jobs: IAgentJob[] | null, { limits = null as IAgentLimits | null | undefined, error = false } = {}) =>
-    jest.mocked(useAgentTeam).mockReturnValue({ jobs, limits, error, retry })
+const teamIs = (jobs: IAgentJob[] | null, { limits = null as IAgentLimits | IAgentLimits[] | null | undefined, error = false } = {}) =>
+    jest.mocked(useAgentTeam).mockReturnValue({ jobs, limits: limits && [limits].flat(), error, retry })
 
 const limitsSavedAt = (saved: Date): IAgentLimits => ({ fiveHourPercent: 84, weeklyPercent: 41, savedAt: saved.toISOString() })
 
@@ -470,6 +470,32 @@ describe('AI team on the Dashboard', () => {
 
         expect(card('Isuru')).toHaveTextContent('Check the build')
         expect(card('Isuru')).toHaveTextContent('Idle')
+    })
+
+    const accountsReadOn = (...days: number[]) =>
+        days.map((day, index) => ({ ...limitsSavedAt(at(14, 31, day)), account: `claude${index}@example.com` }))
+
+    it('shows the newest three accounts, then all of them', async () => {
+        teamIs(dayOne(), { limits: accountsReadOn(0, 0, 0, 0) })
+        const user = setup()
+        await renderDashboard()
+        const list = screen.getByRole('list', { name: 'Plan limits by account' })
+        const before = within(list).getAllByRole('listitem').length
+
+        await user.click(screen.getByRole('button', { name: 'Show all' }))
+
+        expect(before).toBe(3)
+        expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+    })
+
+    it('leaves out an account with no reading for 14 days', async () => {
+        const [fresh, old] = accountsReadOn(0, 0)
+        teamIs(dayOne(), { limits: [fresh, { ...old, savedAt: '2020-01-01T00:00:00Z' }] })
+
+        await renderDashboard()
+
+        expect(screen.getByTitle('claude0@example.com')).toBeInTheDocument()
+        expect(screen.queryByTitle('claude1@example.com')).not.toBeInTheDocument()
     })
 
     it('shows the limits with the time they were read', async () => {

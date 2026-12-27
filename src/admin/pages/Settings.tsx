@@ -4,6 +4,7 @@ import { db } from '../../firebase/config'
 import { useBankDetails } from '../../lib/useBankDetails'
 import { Field } from '../../components/FormField'
 import { Skeleton } from '../../components/Skeleton'
+import { ComputersSection } from '../components/computers/ComputersSection'
 
 export function AdminSettings() {
     const bankDetails = useBankDetails()
@@ -72,6 +73,8 @@ export function AdminSettings() {
                     </form>
                 )}
             </div>
+
+            <ComputersSection />
         </div>
     )
 }
