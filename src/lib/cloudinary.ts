@@ -38,3 +38,10 @@ export function uploadImage(file: File, onProgress?: (percent: number) => void, 
 export function toDownloadUrl(url: string): string {
   return url.replace('/upload/', '/upload/fl_attachment/')
 }
+
+// A smaller copy for the page. c_limit keeps the whole picture and never
+// enlarges it. Pictures from anywhere else are left as they are.
+export const toResizedUrl = (url: string, width: number): string =>
+  url.startsWith('https://res.cloudinary.com/')
+    ? url.replace('/upload/', `/upload/c_limit,w_${width},q_auto,f_auto/`)
+    : url

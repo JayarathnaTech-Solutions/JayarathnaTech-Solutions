@@ -10,7 +10,9 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Field, TextAreaField } from '../../components/FormField'
 import { EditIcon, DeleteIcon } from '../../components/icons'
 import { Skeleton } from '../../components/Skeleton'
-import type { Project } from '../../types'
+import { ScreenshotsUpload } from '../components/ScreenshotsUpload'
+import { useScreenshotDrafts } from '../useScreenshotDrafts'
+import type { IProjectScreenshot, Project } from '../../types'
 
 function useProjects() {
     const { data: projects, reload } = useFirestoreCollection(
@@ -119,9 +121,14 @@ function ProjectForm({
     const [coverImageUrl, setCoverImageUrl] = useState(project?.coverImageUrl ?? '')
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(false)
+    const shots = useScreenshotDrafts(project?.screenshots)
+    // Which group the "not added" message belongs under.
+    const [addedTo, setAddedTo] = useState<IProjectScreenshot['view']>('web')
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
+        // Enter in a field submits even while the button is disabled.
+        if (saving || shots.uploading) return
         setSaving(true)
         setError(false)
 
@@ -145,6 +152,7 @@ function ProjectForm({
             solution: String(formData.get('solution') ?? '').trim(),
             ...(technologies.length > 0 ? { technologies } : {}),
             ...(keyFeatures.length > 0 ? { keyFeatures } : {}),
+            ...(shots.changed ? { screenshots: shots.screenshots } : {}),
         }
 
         try {
@@ -171,6 +179,21 @@ function ProjectForm({
                 defaultValue={project?.description}
             />
             <CoverImageUpload value={coverImageUrl} onChange={setCoverImageUrl} />
+            {(['web', 'mobile'] as const).map((view) => (
+                <ScreenshotsUpload
+                    key={view}
+                    view={view}
+                    drafts={shots.drafts.filter((draft) => draft.view === view)}
+                    skipped={addedTo === view ? shots.skipped : 0}
+                    onAdd={(files) => {
+                        setAddedTo(view)
+                        shots.add(view, files)
+                    }}
+                    onCaption={shots.setCaption}
+                    onMove={shots.move}
+                    onRemove={shots.remove}
+                />
+            ))}
             <Field label="Category" name="category" placeholder="Web Application" defaultValue={project?.category} />
             <Field label="Client" name="client" placeholder="Client name" defaultValue={project?.client} />
             <Field
@@ -200,10 +223,10 @@ function ProjectForm({
                 </button>
                 <button
                     type="submit"
-                    disabled={saving}
+                    disabled={saving || shots.uploading}
                     className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
                 >
-                    {saving ? 'Saving…' : 'Save Project'}
+                    {saving ? 'Saving…' : shots.uploading ? 'Uploading…' : 'Save Project'}
                 </button>
             </div>
         </form>

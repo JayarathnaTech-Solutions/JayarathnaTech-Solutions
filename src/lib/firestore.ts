@@ -27,6 +27,7 @@ import type {
     Testimonial,
     TestimonialInvite,
 } from '../types'
+import { screenshotsFrom } from './screenshots'
 
 export function toIsoString(value: unknown): string {
     if (value instanceof Timestamp) return value.toDate().toISOString()
@@ -51,6 +52,7 @@ export function projectFromDoc(
         challenge: data.challenge,
         solution: data.solution,
         keyFeatures: data.keyFeatures,
+        screenshots: screenshotsFrom(data.screenshots),
     }
 }
 

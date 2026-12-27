@@ -1,4 +1,4 @@
-import type { BankDetails, Customer, IAgentPacket, IAgentPackets, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, IWorkItem, Project, Quote, StaffMember } from '../../types'
+import type { BankDetails, Customer, IProjectScreenshot, IAgentPacket, IAgentPackets, IAgreement, IBillingContact, IExpense, IInvoice, IReceipt, IWorkItem, Project, Quote, StaffMember } from '../../types'
 
 // Test data builders: set only the fields a test's assertion depends on and
 // let the rest default.
@@ -172,5 +172,12 @@ export const buildPackets = (overrides: Partial<IAgentPackets> = {}): IAgentPack
         filesChanged: 0,
         skills: [],
     },
+    ...overrides,
+})
+
+export const buildScreenshot = (overrides: Partial<IProjectScreenshot> = {}): IProjectScreenshot => ({
+    url: 'https://res.cloudinary.com/demo/image/upload/v1/shot.webp',
+    view: 'web',
+    caption: 'Home page',
     ...overrides,
 })

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { BlogPost } from './blog'
-import type { Project } from './project'
+import type { IProjectScreenshot, IScreenshotDraft, Project } from './project'
 import type { Testimonial } from './testimonial'
 
 /** A photo from `src/assets/photos`, in both generated widths. */
@@ -68,4 +68,31 @@ export interface IRelatedPostsProps {
 
 export interface IProjectViewProps {
     project: Project
+}
+
+export interface IProjectScreenshotsProps {
+    title: string
+    screenshots: IProjectScreenshot[]
+}
+
+export interface IScreenshotViewerProps {
+    pictures: IProjectScreenshot[]
+    index: number
+    onSelect: (index: number) => void
+    onClose: () => void
+}
+
+export interface IViewerPictureProps {
+    src: string
+    alt: string
+}
+
+export interface IScreenshotsUploadProps {
+    view: IProjectScreenshot['view']
+    drafts: IScreenshotDraft[]
+    skipped: number
+    onAdd: (files: File[]) => void
+    onCaption: (key: string, caption: string) => void
+    onMove: (key: string, step: -1 | 1) => void
+    onRemove: (key: string) => void
 }
