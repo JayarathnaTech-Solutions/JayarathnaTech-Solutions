@@ -19,11 +19,23 @@ const GIVE_UP_MS = 3 * 60 * 60_000
 const SLEEP_MS = 60_000
 const FIGURES = ['tokensByDay', 'cacheByDay', 'activeSeconds']
 
-const watch = async ({ state, sessionId, transcript, now = Date.now, wait, update, saveFinished, savePackets }) => {
+// EPERM means it is there but not ours.
+const isRunningProcess = (pid) => {
+    try {
+        process.kill(pid, 0)
+        return true
+    } catch (error) {
+        return error.code !== 'ESRCH'
+    }
+}
+
+const watch = async ({ state, sessionId, transcript, now = Date.now, wait, update, saveFinished, savePackets, isAlive = isRunningProcess }) => {
     const followers = new Map()
     // What each job was last sent. A new job's figures are all empty.
     const sent = new Map()
     const sentPackets = new Map()
+    // Jobs whose Claude process was gone at the last look.
+    const orphans = new Map()
     const session = transcript.replace(/\.jsonl$/, '')
 
     const isOver = () => !state.ceo()?.isWorking && !state.runningAgents().length
@@ -104,7 +116,11 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
             agent: info.agent ?? whoIs(info.agentType)?.agent,
             file: subagentFiles(session, id).transcript,
             since: info.since,
-            isStillWorking: () => Boolean(state.agent(id)) && state.agent(id).since === info.since,
+            claudePid: info.claudePid,
+            isStillWorking: () => {
+                const current = state.agent(id)
+                return Boolean(current) && current.since === info.since && current.claudePid === info.claudePid
+            },
             title: info.isUntitled ? () => titleOf(id, info) : undefined,
             hook: { hook_event_name: 'SubagentStop', agent_id: id, agent_type: info.agentType },
             stop: () => state.stopAgent(id),
@@ -117,7 +133,11 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
                 file: transcript,
                 options: { isCeo: true },
                 since: ceo.since,
-                isStillWorking: () => Boolean(state.ceo()?.isWorking) && state.ceo().since === ceo.since,
+                claudePid: ceo.claudePid,
+                isStillWorking: () => {
+                    const current = state.ceo()
+                    return Boolean(current?.isWorking) && current.since === ceo.since && current.claudePid === ceo.claudePid
+                },
                 hook: { hook_event_name: 'Stop' },
                 stop: () => state.setCeo({ ...state.ceo(), isWorking: false }),
             })
@@ -133,6 +153,17 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
             isChanged = (await send(job)) || isChanged
         }
         return isChanged
+    }
+
+    /** A Claude process that ends runs no hook. One more pass lets a last Stop hook land. */
+    const finishOrphans = async () => {
+        for (const job of runningJobs()) {
+            const { path, claudePid, since } = job
+            if (!Number.isSafeInteger(claudePid) || claudePid <= 0 || isAlive(claudePid)) continue
+            const run = `${since}:${claudePid}`
+            if (orphans.get(path) !== run) orphans.set(path, run)
+            else if (state.beat()) await finish(job).catch(() => {})
+        }
     }
 
     if (!state.takeLock()) return
@@ -153,6 +184,7 @@ const watch = async ({ state, sessionId, transcript, now = Date.now, wait, updat
         if (!state.beat()) return
         const isLast = isOver()
         if (await pass()) changedAt = now()
+        if (saveFinished) await finishOrphans()
 
         // Quiet this long, whatever is still marked as running was cut off. One that
         // can't be saved stays marked, for the next pass to try again.

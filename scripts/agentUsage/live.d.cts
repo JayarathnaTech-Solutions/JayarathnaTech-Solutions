@@ -13,5 +13,7 @@ export function handleHook(
         wait: (milliseconds: number) => unknown
         save: (writes: IJobWrite[]) => Promise<unknown>
         savePackets?: (write: IJobWrite) => Promise<unknown>
+        /** CLAUDE_PID as the hook got it. */
+        claudePid?: string
     },
 ): Promise<boolean>

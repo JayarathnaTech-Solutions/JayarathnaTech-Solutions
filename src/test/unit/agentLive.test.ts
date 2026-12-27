@@ -824,3 +824,136 @@ describe('updating part of a job', () => {
         expect(patch).not.toHaveBeenCalled()
     })
 })
+
+describe('a Claude process that is gone', () => {
+    const CLAUDE = 500
+    const saveFinished = jest.fn<(write: IWrite) => Promise<void>>()
+    const running = new Set<number>()
+    const ceoWorks = (claudePid: unknown = CLAUDE) =>
+        session().setCeo({ isWorking: true, isSaved: true, since: START, claudePid: claudePid as number })
+    const startAgent = () => {
+        meta()
+        writeFileSync(agentFile, jsonl([prompt(0), reply(20, 'm1', 5)]))
+        session().startAgent('a1', { agentType: QA, since: START, claudePid: CLAUDE })
+    }
+    const die = () => running.delete(CLAUDE)
+    const finished = () => saveFinished.mock.calls.map(([{ path: target, data }]) => [target, data.status, data.endedAt])
+    const QUIET_PASSES = 360
+
+    beforeEach(() => {
+        saveFinished.mockReset().mockResolvedValue(undefined)
+        running.clear()
+        running.add(CLAUDE)
+        writeFileSync(main, jsonl([teamCommand(0), reply(10, 'c1', 9)]))
+    })
+
+    const run = async (steps: Array<() => unknown>) => {
+        let passes = 0
+        await watch({
+            state: session(),
+            sessionId: SESSION,
+            transcript: main,
+            now: () => clock,
+            wait: async (ms: number) => {
+                clock += ms
+                await steps[passes++]?.()
+                if (passes > 3000) throw new Error('never ended')
+            },
+            update: async () => {},
+            saveFinished,
+            isAlive: (pid: number) => running.has(pid),
+        })
+        return passes
+    }
+
+    it('has its work set done a pass later, dated by the last message', async () => {
+        ceoWorks()
+        startAgent()
+
+        const passes = await run([die])
+
+        expect(passes).toBeLessThanOrEqual(3)
+        expect(finished()).toEqual([
+            [AGENT, 'done', new Date(at(20))],
+            [CEO, 'done', new Date(at(10))],
+        ])
+    })
+
+    it('leaves the finish to a last stop hook that lands before the next pass', async () => {
+        ceoWorks()
+
+        await run([die, () => session().setCeo({ isWorking: false })])
+
+        expect(saveFinished).not.toHaveBeenCalled()
+    })
+
+    it('does not finish a job that a new process has prompted since', async () => {
+        ceoWorks()
+        running.add(600)
+
+        await run([die, () => session().setCeo({ isWorking: true, isSaved: true, since: START + 1, claudePid: 600 }), () => {}, () => session().setCeo({ isWorking: false })])
+
+        expect(saveFinished).not.toHaveBeenCalled()
+    })
+
+    it('judges each job by its own process', async () => {
+        running.add(600)
+        ceoWorks(600)
+        startAgent()
+
+        await run([die, () => {}, () => {}, () => session().setCeo({ isWorking: false })])
+
+        expect(finished().map(([target]) => target)).toEqual([AGENT])
+    })
+
+    it('tries again when saving failed', async () => {
+        ceoWorks()
+        saveFinished.mockRejectedValueOnce(new Error('offline'))
+
+        const passes = await run([die])
+
+        expect(saveFinished).toHaveBeenCalledTimes(2)
+        expect(passes).toBeLessThanOrEqual(5)
+    })
+
+    it.each([undefined, 0, -1, 'x', 1.5])('waits the 30 quiet minutes when the process id is %p', async (claudePid) => {
+        ceoWorks(claudePid ?? null)
+
+        const passes = await run([die])
+
+        expect(passes).toBeGreaterThanOrEqual(QUIET_PASSES)
+        expect(saveFinished).toHaveBeenCalledTimes(1)
+    })
+
+    const hookIn = (claudePid: string | undefined, event: string, extra: object = {}) =>
+        handleHook(
+            { hook_event_name: event, session_id: SESSION, transcript_path: main, ...extra },
+            { state: session(), now: new Date(clock), wait: async () => {}, save: async () => {}, claudePid },
+        )
+
+    it('is kept with each job by the hooks that start it', async () => {
+        writeFileSync(main, jsonl([teamCommand(0), launch(5)]))
+        meta()
+
+        await hookIn('500', 'UserPromptSubmit', { prompt: 'x' })
+        await hookIn('500', 'SubagentStart', agentInput)
+
+        expect(session().ceo()).toMatchObject({ claudePid: 500 })
+        expect(session().agent('a1')).toMatchObject({ claudePid: 500 })
+    })
+
+    it('moves Ashen to the new process when an agent starts in it', async () => {
+        ceoWorks()
+        meta()
+
+        await hookIn('600', 'SubagentStart', agentInput)
+
+        expect(session().ceo()).toMatchObject({ claudePid: 600, since: START })
+    })
+
+    it.each([undefined, '', '0', '-5', '12abc'])('is not kept when it is %p', async (value) => {
+        await hookIn(value, 'UserPromptSubmit', { prompt: '/team' })
+
+        expect(session().ceo()).not.toHaveProperty('claudePid')
+    })
+})

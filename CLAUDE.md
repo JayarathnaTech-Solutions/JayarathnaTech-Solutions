@@ -260,7 +260,7 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
   more than 3 running, to stay under the free tier's daily writes (`scripts/agentUsage/watch.cjs`). To `agentJobs` it
   writes figures and a missing title only, never `status` or `endedAt`, so it can't undo a finish. Those hooks must be `async`.
   No hook runs when the owner stops a session or closes it in the middle of work, so the watcher saves that finish itself: at once
-  when the transcript says it was interrupted, else after 30 quiet minutes, tried again while
+  when the transcript says it was interrupted or the Claude Code process that ran it is gone, else after 30 quiet minutes, tried again while
   offline. It lasts as long as the work does. What the hooks share is in the system temp folder.
 - **What an agent received and sent** is in `agentPackets/{jobId}`: the newest 150 and the totals. Never save text,
   contents or a full command there. Names come only from `scripts/agentUsage/names.cjs`: commands and skills from its
@@ -293,7 +293,7 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - Each computer signs in as its own **anonymous** Firebase user, never with the owner's Firebase login. The command
   holds a code that works once and for 10 minutes (the rules allow 15 at most); using it creates `agentComputers/{uid}` and deletes the code in one
   commit. Deleting that document in Settings ends all its access. Anonymous sign-in must stay switched on in the
-  Firebase console.
+  Firebase console, with its "auto clean-up" off: that would delete every computer's sign-in after 30 days.
 - A connected computer may write only its own `agentJobs`, `agentPackets` and `agentLimits` (they carry its uid in
   `computer`) and read `settings/agentSkills` and `agentBundle`. The owner's own computer writes no `computer` field
   on jobs and is `main` in `agentLimits`.
