@@ -13,6 +13,7 @@
   {"id": "risk-assessment", "agent": "ashen", "about": "See risks before they cost money", "repo": "anthropics/knowledge-work-plugins", "stars": 38624},
   {"id": "business-pulse", "agent": "ashen", "about": "One-page view of the business", "repo": "anthropics/knowledge-work-plugins", "stars": 38624},
   {"id": "pinterest-references", "agent": "senuri", "about": "Find ideas on Pinterest, then make our own design from them, never a copy"},
+  {"id": "ui-skills", "agent": "senuri", "about": "Search about 1,000 design skills on ui-skills.com for what her own do not cover"},
   {"id": "frontend-design", "agent": "senuri", "about": "Distinctive visual design that avoids the usual AI look", "repo": "anthropics/skills", "stars": 212215},
   {"id": "impeccable", "agent": "senuri", "about": "Critique, audit and polish a screen until it looks finished", "repo": "pbakaus/impeccable", "stars": 130891},
   {"id": "taste-skill", "agent": "senuri", "about": "Art direction for websites, landing pages and portfolios", "repo": "Leonxlnx/taste-skill", "stars": 133555},

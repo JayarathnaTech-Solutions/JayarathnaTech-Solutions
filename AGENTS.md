@@ -273,7 +273,7 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
 - The plan limits come from a Claude Code mod on the owner's computer (`session.measure`), which runs
   `agent-usage.mjs limits` when a figure moves. `planLimitsAt` turns a window to 0% once its reset time passes.
-- An agent's panel has a Skills tab. The 367 skills are listed in `src/content/agentSkills.json`; only the ids
+- An agent's panel has a Skills tab. The 368 skills are listed in `src/content/agentSkills.json`; only the ids
   switched **off** are stored, in `settings/agentSkills` (admin only), so a missing document means all on.
 - `node scripts/agent-skills.mjs list <agent>` prints the ones that are on; each agent runs it before a job. It
   can only read that one document (`scripts/agentSkills/reader.cjs`). The skill texts are on the owner's
