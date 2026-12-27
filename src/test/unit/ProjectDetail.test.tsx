@@ -175,6 +175,30 @@ describe('ProjectDetail screenshots and the Back button', () => {
         expect(screen.getByText('Previous page')).toBeInTheDocument()
     })
 
+    it('stays open when the opening click was a double click', async () => {
+        await openViewer('Web home')
+
+        // The second click of a double click lands on the view that has just opened.
+        fireEvent.click(within(viewer()).getByTestId('viewer-backdrop'), { detail: 2 })
+
+        expect(viewer()).toBeInTheDocument()
+    })
+
+    it('closes at once after being opened with a double click', async () => {
+        const user = await openViewer('Web home')
+        await user.keyboard('{Escape}')
+        const thumbnail = screen.getByRole('button', { name: 'View larger: Web home' })
+        // Both clicks arrive before the large view is on screen.
+        act(() => {
+            thumbnail.click()
+            thumbnail.click()
+        })
+
+        await user.keyboard('{Escape}')
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
     it('adds no history entry when stepping through pictures', async () => {
         const user = await openViewer('Web home')
         await user.keyboard('{ArrowRight}{ArrowRight}')

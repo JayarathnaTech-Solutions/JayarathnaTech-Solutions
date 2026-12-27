@@ -130,7 +130,8 @@ export const ScreenshotViewer = ({ pictures, index, onSelect, onClose }: IScreen
                     data-testid="viewer-backdrop"
                     className="absolute inset-0 flex items-center justify-center"
                     onClick={(event) => {
-                        if (event.target === event.currentTarget) onClose()
+                        // The second click of a double click on the thumbnail lands here.
+                        if (event.target === event.currentTarget && event.detail < 2) onClose()
                     }}
                 >
                     <ViewerPicture key={picture.url} src={toResizedUrl(picture.url, 2400)} alt={picture.caption} />
