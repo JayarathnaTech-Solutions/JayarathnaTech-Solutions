@@ -30,15 +30,15 @@ describe('agentComputers', () => {
         expect(isComputerName(name)).toBe(false)
     })
 
-    it('saves a 32 character hex code that lasts no more than 15 minutes', async () => {
+    it('saves a 32 character hex code that lasts 10 minutes', async () => {
         const before = Date.now()
 
         const created = await createConnectCode('Laptop')
 
         expect(created.code).toMatch(/^[0-9a-f]{32}$/)
         expect(jest.mocked(setDoc).mock.calls[0]).toEqual([`agentConnectCodes/${created.code}`, { name: 'Laptop', createdAt: 'now', expiresAt: new Date(created.expiresAt) }])
-        expect(created.expiresAt - before).toBeLessThanOrEqual(15 * 60_000)
-        expect(created.expiresAt - before).toBeGreaterThan(13 * 60_000)
+        expect(created.expiresAt - before).toBeLessThanOrEqual(10 * 60_000 + 1000)
+        expect(created.expiresAt - before).toBeGreaterThanOrEqual(10 * 60_000)
     })
 
     it('deletes only the codes that have expired', async () => {

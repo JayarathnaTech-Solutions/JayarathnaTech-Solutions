@@ -41,7 +41,7 @@ describe('a job’s present stretch', () => {
     it('is read as an ISO time when saved', () => {
         const job = agentJobFromDoc(docOf({ ...stored, resumedAt: stored.endedAt }))
 
-        expect(job.resumedAt).toBe('2026-12-25T19:22:59.000Z')
+        expect(job?.resumedAt).toBe('2026-12-25T19:22:59.000Z')
     })
 
     it('is left off an older job', () => {
@@ -80,5 +80,33 @@ describe('agentLimitsFromDoc with reset times', () => {
         const limits = agentLimitsFromDoc(snapshot({}))
 
         expect(Object.keys(limits!)).toEqual(['fiveHourPercent', 'weeklyPercent', 'savedAt'])
+    })
+})
+
+describe('agentJobFromDoc with a bad document', () => {
+    it('keeps only finite, non-negative figures under day keys', () => {
+        const byDay = { '2026-12-26': 5, '2026-12-27': '9', '2026-12-28': -1, '2026-12-29': NaN, '2026-12-30': Infinity, total: 4 }
+
+        const job = agentJobFromDoc(docOf({ ...stored, tokensByDay: byDay, cacheByDay: null }))
+
+        expect(job).toMatchObject({ tokensByDay: { '2026-12-26': 5 }, cacheByDay: {} })
+    })
+
+    it.each([{ agent: 'mallory' }, { agent: undefined }, { startedAt: undefined }, { startedAt: 'soon' }])(
+        'leaves out a job that cannot be shown: %o',
+        (bad) => {
+            const job = agentJobFromDoc(docOf({ ...stored, ...bad }))
+
+            expect(job).toBeNull()
+        },
+    )
+
+    it('defaults other wrong values', () => {
+        const bad = { title: {}, model: 4, activeSeconds: -3, endedAt: 'later', resumedAt: 5 }
+
+        const job = agentJobFromDoc(docOf({ ...stored, ...bad }))
+
+        expect(job).toMatchObject({ title: '', model: '', activeSeconds: 0, endedAt: null })
+        expect(job).not.toHaveProperty('resumedAt')
     })
 })

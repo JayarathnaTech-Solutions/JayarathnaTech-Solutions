@@ -7,7 +7,7 @@ import type { ComputerSystem, IAgentComputer, IConnectCode, ShellKind } from '..
 export const MAX_COMPUTER_NAME = 60
 
 // The rules allow 15 minutes past the server's time; this computer's clock may run a little fast.
-const CODE_LIFE_MS = 14 * 60_000
+const CODE_LIFE_MS = 10 * 60_000
 
 // The name goes inside double quotes in a shell command, so nothing a shell reads there.
 // Marks and joiners are part of Sinhala and other scripts' letters.
@@ -21,7 +21,7 @@ const INSTALLING = 'installing'
 const INSTALL_LIMIT_MS = 3 * 60_000
 
 /** Null once installed; 'stalled' when it has taken too long. */
-export const useInstallState = (computer: (IAgentComputer & { connectedAt?: string }) | undefined) => {
+export const useInstallState = (computer: IAgentComputer | undefined) => {
   const isInstalling = computer?.version === INSTALLING
   const deadline = isInstalling && computer.connectedAt ? Date.parse(computer.connectedAt) + INSTALL_LIMIT_MS : null
   const [passed, setPassed] = useState<number | null>(null)
@@ -36,7 +36,7 @@ export const useInstallState = (computer: (IAgentComputer & { connectedAt?: stri
   return deadline !== null && passed === deadline ? 'stalled' : 'installing'
 }
 
-export const agentComputerFromDoc = (snapshot: { id: string; data: () => unknown }): IAgentComputer & { connectedAt?: string } => {
+export const agentComputerFromDoc = (snapshot: { id: string; data: () => unknown }): IAgentComputer => {
   const data = (snapshot.data() ?? {}) as Record<string, unknown>
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
   const seen = data.lastSeenAt as { toDate?: () => Date } | undefined

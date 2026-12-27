@@ -62,6 +62,24 @@ describe('a connected computer’s client', () => {
         expect(readdirSync(root)).toEqual(['computer.json'])
     })
 
+    it.each([
+        ['keeps what was changed meanwhile', { ...SAVED, version: '2' }, { ...SAVED, version: '2', refreshToken: 'refresh-2' }],
+        ['leaves another user’s file alone', { ...SAVED, uid: 'uid2' }, { ...SAVED, uid: 'uid2' }],
+    ])('when saving a new token, %s', async (_, meanwhile, expected) => {
+        saveComputer()
+        const fetch = fakeFetch()
+        fetch.mockImplementationOnce(async () => {
+            saveComputer(meanwhile)
+            return tokens('refresh-2')
+        })
+        fetch.mockResolvedValueOnce(answer(200, {}))
+        const { client } = await connect({ root, project: 'demo', fetch })
+
+        await client.get('/x')
+
+        expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual(expected)
+    })
+
     it('returns a refused request when asked to, and otherwise throws without any token', async () => {
         saveComputer()
         const fetch = fakeFetch(tokens(), answer(404, {}), answer(403, { error: 'id-1' }))

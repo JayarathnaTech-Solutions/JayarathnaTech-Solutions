@@ -26,10 +26,13 @@ const fileIn = (root) => path.join(root, 'computer.json')
 const readComputer = (root) => (existsSync(fileIn(root)) ? { uid: readSaved(fileIn(root)).uid } : null)
 
 // Renamed into place, so another session never reads half a file.
-const keep = (file, saved) => {
+const keep = (file, uid, refreshToken) => {
     const temporary = `${file}.${process.pid}.tmp`
     try {
-        writeFileSync(temporary, JSON.stringify(saved), { mode: 0o600 })
+        // Read again: it may have been changed, or connected anew, while signing in.
+        const latest = readSaved(file)
+        if (latest.uid !== uid) return
+        writeFileSync(temporary, JSON.stringify({ ...latest, refreshToken }), { mode: 0o600 })
         chmodSync(temporary, 0o600)
         renameSync(temporary, file)
     } catch {
@@ -53,7 +56,7 @@ const createComputerClient = (file, fetch) => {
         if (!response.ok) throw new Error(`Could not sign in: ${response.status}`)
         const body = await response.json()
         if (body.refresh_token && body.refresh_token !== saved.refreshToken) {
-            keep(file, { ...saved, refreshToken: body.refresh_token })
+            keep(file, saved.uid, body.refresh_token)
         }
         return { token: body.id_token, until: Date.now() + (Number(body.expires_in) - 60) * 1000 }
     }

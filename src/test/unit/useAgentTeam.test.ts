@@ -28,7 +28,7 @@ beforeEach(() => {
     }) as never)
 })
 
-const jobs = { empty: false, metadata: { fromCache: false }, docs: [{ id: 'a1', data: () => ({ agent: 'ashen', status: 'working', startedAt: null }) }] }
+const jobs = { empty: false, metadata: { fromCache: false }, docs: [{ id: 'a1', data: () => ({ agent: 'ashen', status: 'working', startedAt: '2026-12-28T00:00:00.000Z' }) }] }
 const limitsDocs = (...all: object[]) => ({ docs: all.map((data) => ({ data: () => data })) })
 
 describe('useAgentTeam', () => {

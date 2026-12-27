@@ -475,17 +475,36 @@ describe('AI team on the Dashboard', () => {
     const accountsReadOn = (...days: number[]) =>
         days.map((day, index) => ({ ...limitsSavedAt(at(14, 31, day)), account: `claude${index}@example.com` }))
 
-    it('shows the newest three accounts, then all of them', async () => {
+    it('keeps the newest account above the team, with its email', async () => {
+        teamIs(dayOne(), { limits: accountsReadOn(0, 1) })
+
+        await renderDashboard()
+
+        const newest = screen.getByTitle('claude0@example.com')
+        expect(screen.getByRole('list', { name: 'Plan limits by account' })).not.toContainElement(newest)
+        expect(newest.compareDocumentPosition(card('Isuru'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('lists two other accounts under the team, then all of them', async () => {
         teamIs(dayOne(), { limits: accountsReadOn(0, 0, 0, 0) })
         const user = setup()
         await renderDashboard()
         const list = screen.getByRole('list', { name: 'Plan limits by account' })
-        const before = within(list).getAllByRole('listitem').length
+        const before = within(list).getAllByRole('listitem').map((item) => item.getAttribute('aria-label'))
 
         await user.click(screen.getByRole('button', { name: 'Show all' }))
 
-        expect(before).toBe(3)
-        expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+        expect(before).toEqual(['claude1@example.com', 'claude2@example.com'])
+        expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+        expect(screen.getByRole('heading', { name: 'Other accounts' })).toBeInTheDocument()
+    })
+
+    it('lists no other accounts when there is only one', async () => {
+        teamIs(dayOne(), { limits: accountsReadOn(0) })
+
+        await renderDashboard()
+
+        expect(screen.queryByRole('heading', { name: 'Other accounts' })).not.toBeInTheDocument()
     })
 
     it('leaves out an account with no reading for 14 days', async () => {

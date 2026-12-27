@@ -19,10 +19,38 @@ const BROAD = [
     ['a secret key', /\bsk-[A-Za-z0-9_-]{20,}/],
     ['a sign-in token', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.|\bya29\.[A-Za-z0-9_-]{20,}|\b1\/\/0[A-Za-z0-9_-]{30,}/],
     // A quoted value in code or JSON; a variable or a placeholder is not one.
-    ['a written-out password or token', new RegExp(`${NAME}["']?\\s*[:=]\\s*(["'])(?!\\{\\{|<|\\$)[^"'\\s]{8,}\\1`, 'i')],
     ['a password or token in a setting', /^\s*(?:export )?[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)=["']?(?![<$"'{])\S{8,}/m],
 ]
 
-const secretIn = (content, isLibrary) => (isLibrary ? NARROW : BROAD).find(([, pattern]) => pattern.test(content))?.[0]
+const WORD = '(?:password|passwd|secret|token|api[ _-]?key|private[ _-]?key)s?'
+// In quotes or backticks, after `:`, `=` or "is".
+const QUOTED = new RegExp(`${WORD}["'*_\\]]*\\s*(?:[:=]|\\bis\\b)[*_]*\\s*(["'\`])([^"'\`\\s]{6,})\\1`, 'gi')
+// Bare, which only notes and settings do: in code it is a variable.
+const BARE = new RegExp(`${WORD}[*_]*[ \\t]*[:=][*_]*[ \\t]*([^\\s"'\`|,;]{6,})(.*)`, 'gi')
+const CODE_FILE = /\.([cm]?[jt]sx?|json)$/i
+
+const PLACEHOLDER = /^[<$%{[(]|^x{3,}|^\*+$|\.\.\.|…|your|example|placeholder|change[_-]?me|dummy|redacted/i
+const TYPE_OR_NAME = /^(string|number|boolean|undefined|required|optional|password|secret|token)$/i
+// A call, a property, a constant's name or an address.
+const REFERENCE = /\(|^[A-Za-z_$][A-Za-z_$]*(\??\.[A-Za-z_$]+)+$|^[A-Z]+(_[A-Z0-9]+)+$|^https?:/
+
+const isValue = (value) => !PLACEHOLDER.test(value) && !TYPE_OR_NAME.test(value)
+
+const isWrittenOut = (content, name) => {
+    if ([...content.matchAll(QUOTED)].some(([, , value]) => isValue(value))) return true
+    if (CODE_FILE.test(name)) return false
+    return [...content.matchAll(BARE)].some(([, found, rest]) => {
+        const value = found.replace(/[.:)\]}*_]+$/, '')
+        if (value.length < 6 || !isValue(value) || REFERENCE.test(value)) return false
+        // A lone word is a value; in a sentence it needs a digit or a symbol.
+        return /\d|[!@#$%^&*+=?~]/.test(value) || /^[\s.*_]*$/.test(rest)
+    })
+}
+
+const secretIn = (content, isLibrary, name = '') => {
+    const kind = (isLibrary ? NARROW : BROAD).find(([, pattern]) => pattern.test(content))?.[0]
+    if (kind || isLibrary) return kind
+    return isWrittenOut(content, name) ? 'a written-out password or token' : undefined
+}
 
 module.exports = { secretIn }

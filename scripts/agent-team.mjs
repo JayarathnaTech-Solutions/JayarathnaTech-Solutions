@@ -17,12 +17,11 @@ const PROJECT = 'jayarathnatech-solutions'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CONFIG = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude')
 
-const build = () =>
-    bundles.buildBundle({
-        pluginDir: path.join(CONFIG, 'skills/jayarathnatechsolutions'),
-        teamDir: path.join(CONFIG, 'skills/team'),
-        repoDir: ROOT,
-    })
+const FOLDERS = {
+    pluginDir: path.join(CONFIG, 'skills/jayarathnatechsolutions'),
+    teamDir: path.join(CONFIG, 'skills/team'),
+    repoDir: ROOT,
+}
 
 // firebase-tools is already signed in on this computer. Its token stays inside it.
 const connect = async () => {
@@ -40,7 +39,7 @@ const connect = async () => {
 }
 
 const publish = async (isDryRun) => {
-    const bundle = build()
+    const bundle = bundles.buildBundle(FOLDERS)
     console.log(`${bundle.fileCount} files, ${bundle.size} bytes, ${bundle.compressed.length} compressed, ${bundle.parts.length} part(s)`)
     console.log(`Version ${bundle.version}`)
     if (isDryRun) return console.log('Dry run: nothing was read from or written to Firebase.')
@@ -58,7 +57,7 @@ const check = async () => {
         },
         isGhSignedIn: () => spawnSync('gh', ['auth', 'status'], { stdio: 'ignore', timeout: 15_000 }).status === 0,
         publishedVersion: async () => (await connect()).publishedVersion(),
-        localVersion: () => build().version,
+        localVersion: () => bundles.bundleVersion(FOLDERS),
     })
     console.log(lines.join('\n'))
     if (!isReady) process.exitCode = 1

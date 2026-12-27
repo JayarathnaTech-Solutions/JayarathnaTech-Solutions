@@ -36,9 +36,15 @@ let version = 'v1'
 let isHashWrong = false
 let isRegistered = false
 let commits: { writes: IWrite[] }[] = []
+let signUps = 0
+let tokenRefusal: [number, unknown] | undefined
+let computerRefusal: [number, unknown] | undefined
 
 const answer = (url: string, method: string, body: string): [number, unknown] => {
     const bundle = brotliCompressSync(JSON.stringify({ version, files }))
+    if (url.startsWith('/identity/')) signUps++
+    if (url.startsWith('/token/') && tokenRefusal) return tokenRefusal
+    if (url.includes('/agentComputers/uid1') && computerRefusal) return computerRefusal
     if (url.startsWith('/identity/')) return [200, { idToken: 'SECRET-ID', refreshToken: 'SECRET-REFRESH', localId: 'uid1' }]
     if (url.startsWith('/token/')) return [200, { id_token: 'SECRET-ID', refresh_token: 'SECRET-REFRESH', user_id: 'uid1' }]
     if (url.endsWith('documents:commit')) {
@@ -57,9 +63,9 @@ const answer = (url: string, method: string, body: string): [number, unknown] =>
     return [404, { method }]
 }
 
-const run = (args: string[], env: Record<string, string> = {}) =>
+const run = (args: string[], env: Record<string, string> = {}, script = SCRIPT) =>
     new Promise<{ code: number | null; output: string }>((resolve) => {
-        const child = spawn(process.execPath, [SCRIPT, ...args], {
+        const child = spawn(process.execPath, [script, ...args], {
             env: {
                 PATH: path.dirname(process.execPath),
                 HOME: root,
@@ -95,6 +101,9 @@ beforeEach(async () => {
     isHashWrong = false
     isRegistered = false
     commits = []
+    signUps = 0
+    tokenRefusal = undefined
+    computerRefusal = undefined
     root = mkdtempSync(path.join(tmpdir(), 'jt-connect-'))
     config = path.join(root, 'my config')
     mkdirSync(config)
@@ -230,12 +239,75 @@ describe('connect.mjs', () => {
         expect(code).toBe(1)
     })
 
-    it('asks for the name when the code cannot be read', async () => {
+    it('asks for the name before signing up', async () => {
         const { code, output } = await run([CODE, KEY])
 
         expect(code).toBe(1)
-        expect(output).toContain('name')
+        expect(output).toContain('name is missing')
+        expect(signUps).toBe(0)
         expect(commits).toEqual([])
+    })
+
+    it('leaves no placeholder after the installed copy updates itself', async () => {
+        const installer = file('jayarathnatech-team/connect.mjs', readFileSync(SCRIPT, 'utf8'))
+        files = [...goodFiles(), installer]
+        await install()
+        version = 'v2'
+
+        const { code } = await run(['update'], {}, inConfig('jayarathnatech-team/connect.mjs'))
+
+        const installed = readdirSync(config, { recursive: true, encoding: 'utf8' })
+            .filter((name) => statSync(inConfig(name)).isFile())
+        expect(code).toBe(0)
+        expect(installed.filter((name) => /\{\{(TEAM|NODE_BIN)\}\}/.test(readText(name)))).toEqual([])
+        expect(readText('jayarathnatech-team/connect.mjs')).toBe(readFileSync(SCRIPT, 'utf8'))
+    })
+
+    it.each([
+        ['token', 429, 'TOO_MANY_ATTEMPTS_TRY_LATER'],
+        ['token', 500, 'INTERNAL'],
+        ['token', 400, 'API key not valid.'],
+        ['computer', 429, 'RESOURCE_EXHAUSTED'],
+        ['computer', 500, 'INTERNAL'],
+    ])('does not register again when the %s check answers %i %s', async (which, status, message) => {
+        await install()
+        const before = readText('jayarathnatech-team/computer.json')
+        const refusal: [number, unknown] = [status, { error: { message } }]
+        if (which === 'token') tokenRefusal = refusal
+        else computerRefusal = refusal
+
+        const { code, output } = await install()
+
+        expect(code).toBe(1)
+        expect(output).toContain('Nothing was changed')
+        expect(signUps).toBe(1)
+        expect(readText('jayarathnatech-team/computer.json')).toBe(before)
+    })
+
+    it.each([
+        ['token', 400, 'TOKEN_EXPIRED'],
+        ['token', 400, 'INVALID_REFRESH_TOKEN'],
+        ['computer', 403, 'PERMISSION_DENIED'],
+        ['computer', 404, 'NOT_FOUND'],
+    ])('registers again when the %s check answers %i %s', async (which, status, message) => {
+        await install()
+        const refusal: [number, unknown] = [status, { error: { message } }]
+        if (which === 'token') tokenRefusal = refusal
+        else computerRefusal = refusal
+
+        await install()
+
+        expect(signUps).toBe(2)
+    })
+
+    it('replaces computer.json by renaming a finished file over it', async () => {
+        await install()
+        const before = statSync(inConfig('jayarathnatech-team/computer.json')).ino
+
+        await run(['update'])
+
+        expect(statSync(inConfig('jayarathnatech-team/computer.json')).ino).not.toBe(before)
+        expect(readdirSync(inConfig('jayarathnatech-team')).filter((name) => name.endsWith('.tmp'))).toEqual([])
     })
 
     it('check says what works and what is missing', async () => {

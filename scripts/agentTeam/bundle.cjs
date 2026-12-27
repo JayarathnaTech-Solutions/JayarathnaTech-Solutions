@@ -65,7 +65,8 @@ const teamRootIn = (files) => {
     return [...roots][0]
 }
 
-const buildBundle = (folders) => {
+// Everything but the compressing, which `check` has no need of.
+const pack = (folders) => {
     const files = sourcesOf(folders).map(([name, source]) => {
         const data = readFileSync(source)
         return { name, data, content: textOf(data) }
@@ -77,7 +78,7 @@ const buildBundle = (folders) => {
     const packed = files.map(({ name, data, content }) => {
         const isLibrary = name.startsWith(LIBRARY)
         // latin1 reads any bytes, so a key inside a binary file is still seen.
-        const kind = secretIn(content ?? data.toString('latin1'), isLibrary)
+        const kind = secretIn(content ?? data.toString('latin1'), isLibrary, name)
         if (kind) found.push(`${name}: ${kind}`)
         const bytes =
             isLibrary || content === undefined
@@ -88,8 +89,17 @@ const buildBundle = (folders) => {
     if (found.length) throw new Error(`Nothing was published. These look like they hold a secret:\n${found.join('\n')}`)
 
     const version = createHash('sha256').update(JSON.stringify(packed)).digest('hex').slice(0, 40)
-    const json = Buffer.from(JSON.stringify({ version, files: packed }))
-    const compressed = brotliCompressSync(json, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: json.length } })
+    return { version, files: packed, teamRoot }
+}
+
+const bundleVersion = (folders) => pack(folders).version
+
+const buildBundle = (folders) => {
+    const { version, files, teamRoot } = pack(folders)
+    const json = Buffer.from(JSON.stringify({ version, files }))
+    // Top quality takes about two minutes, for little gain.
+    const params = { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: json.length }
+    const compressed = brotliCompressSync(json, { params })
     const parts = []
     for (let at = 0; at < compressed.length; at += PART_BYTES) parts.push(compressed.subarray(at, at + PART_BYTES))
     if (parts.length > MAX_PARTS) throw new Error(`The bundle needs ${parts.length} parts and only ${MAX_PARTS} are allowed`)
@@ -99,10 +109,10 @@ const buildBundle = (folders) => {
         compressed,
         parts,
         sha256: createHash('sha256').update(compressed).digest('hex'),
-        fileCount: packed.length,
+        fileCount: files.length,
         size: json.length,
         teamRoot,
     }
 }
 
-module.exports = { buildBundle, PART_BYTES }
+module.exports = { buildBundle, bundleVersion, PART_BYTES }
