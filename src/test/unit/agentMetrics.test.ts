@@ -58,7 +58,7 @@ describe('summariseTeam', () => {
         expect(team).toMatchObject({ tokensToday: 0, cacheToday: 0, tokensWeek: 0, jobsWeek: 0, lastJob: null })
         expect(team.agents).toHaveLength(9)
         expect(team.agents.find(({ agent }) => agent === 'ashen')).toEqual({
-            agent: 'ashen', isWorking: false, tokensToday: 0, tokensWeek: 0, cacheToday: 0, latestJob: null,
+            agent: 'ashen', isWorking: false, workingCount: 0, tokensToday: 0, tokensWeek: 0, cacheToday: 0, latestJob: null,
             jobs: [], jobsDone: 0, averageTokens: null, averageSeconds: null, cacheTotal: 0, sentBack: 0,
         })
     })
@@ -112,6 +112,15 @@ describe('summariseTeam', () => {
 
         expect(summary).toMatchObject({ isWorking: false, jobsDone: 1, latestJob: { id: 'done' } })
         expect(summary.jobs.map(({ id }) => id)).toEqual(['stale', 'done'])
+    })
+
+    it('counts the agent’s copies at work, without the stale and the finished ones', () => {
+        const running = (id: string, hour: number) =>
+            job({ id, status: 'working', endedAt: null, startedAt: local(26, hour) })
+
+        const summary = summaryOf([running('a', 8), running('b', 9), running('stale', 1), job({ id: 'done' })])
+
+        expect(summary).toMatchObject({ isWorking: true, workingCount: 2 })
     })
 
     it('counts a resumed job’s six hours from when it was resumed', () => {

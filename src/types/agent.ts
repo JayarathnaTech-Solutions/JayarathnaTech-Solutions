@@ -83,6 +83,8 @@ export interface IPlanLimitsNow {
 export interface IAgentSummary {
     agent: AgentKey
     isWorking: boolean
+    /** How many of the agent's jobs are running at once. */
+    workingCount: number
     tokensToday: number
     tokensWeek: number
     cacheToday: number

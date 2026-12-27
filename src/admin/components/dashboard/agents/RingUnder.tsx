@@ -8,7 +8,10 @@ const headline = (team: IAgentTeamSummary, hasJobs: boolean) => {
     if (!hasJobs) return 'No jobs recorded yet'
     const working = team.agents.filter((summary) => summary.isWorking)
     if (working.length === 0) return 'Nobody is working now'
-    return working.length === 1 ? `${firstName(working[0].agent)} is working` : `${working.length} agents are working`
+    const copies = working.reduce((total, summary) => total + summary.workingCount, 0)
+    if (working.length > 1) return `${copies} agents are working`
+    const name = firstName(working[0].agent)
+    return copies === 1 ? `${name} is working` : `${copies} ${name}s are working`
 }
 
 const secondLine = ({ team, hasJobs, now, lostSince, hint }: IRingUnderProps) => {

@@ -231,6 +231,39 @@ describe('AI team on the Dashboard', () => {
         expect(within(team()).getByRole('status')).toHaveTextContent('3 agents are working')
     })
 
+    const copies = (agent: AgentKey, count: number) =>
+        Array.from({ length: count }, (_, index) => runningJob(agent, at(15, index)))
+
+    it.each([
+        [1, /developer Working /, 'Tharindu is working'],
+        [4, /developer 4 working /, '4 Tharindus are working'],
+        [20, /developer 20 working /, '20 Tharindus are working'],
+    ])('shows %i copies of one agent on the card and under the ring', async (count, name, headline) => {
+        teamIs(copies('tharindu', count))
+
+        await renderDashboard()
+
+        expect(card('Tharindu')).toHaveAccessibleName(name)
+        expect(within(team()).getByRole('status')).toHaveTextContent(headline)
+    })
+
+    it('badges the circle of an agent with several copies at work, and no other', async () => {
+        teamIs([...copies('tharindu', 4), ...copies('kavindu', 1)])
+
+        await renderDashboard()
+
+        expect(within(team()).getByText('×4')).toHaveClass('ai-count')
+        expect(within(team()).queryByText('×1')).not.toBeInTheDocument()
+    })
+
+    it('counts every copy when several agents are at work', async () => {
+        teamIs([...copies('tharindu', 4), ...copies('nethmi', 2)])
+
+        await renderDashboard()
+
+        expect(within(team()).getByRole('status')).toHaveTextContent('6 agents are working')
+    })
+
     it('starts a new day at midnight without a reload', async () => {
         jest.setSystemTime(at(23, 59))
         teamIs(dayOne())

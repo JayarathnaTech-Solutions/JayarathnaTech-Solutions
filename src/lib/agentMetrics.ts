@@ -66,10 +66,12 @@ const summariseAgent = (agent: AgentKey, all: IAgentJob[], workItems: IWorkItem[
     const done = jobs.filter((job) => job.status === 'done')
     const days = weekEnding(now)
     const email = `${agent}@jayarathnatechsolutions.com`
+    const workingCount = jobs.filter((job) => isWorking(job, now)).length
 
     return {
         agent,
-        isWorking: jobs.some((job) => isWorking(job, now)),
+        isWorking: workingCount > 0,
+        workingCount,
         tokensToday: sum(jobs.map((job) => onDays(job.tokensByDay, [days[0]]))),
         tokensWeek: sum(jobs.map((job) => onDays(job.tokensByDay, days))),
         cacheToday: sum(jobs.map((job) => onDays(job.cacheByDay, [days[0]]))),

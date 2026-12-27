@@ -264,6 +264,8 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
   contents or a full command there. Names come only from `scripts/agentUsage/names.cjs`: commands and skills from its
   lists, files by their path inside the project, websites by their host. Anything else is saved as "" or "Outside the
   project". Tokens per packet are an estimate and always say "about".
+- One agent can run several copies at once. Cards, circles and the line under the ring count its running jobs
+  (`workingCount`), so "agents working" there counts copies.
 - `updatedAt` there is written at least once a minute while a job runs. "Live" needs it to be under 2 minutes old.
 - A moving dot on the ring is always one real packet that arrived after loading. Don't add decorative ones.
 - The Data tab listens through one store, one listener per job (`src/lib/useAgentPackets.ts`). If those reads are
