@@ -7,6 +7,7 @@ import { Seo } from '../components/Seo'
 import { JsonLd } from '../components/JsonLd'
 import { Reveal } from '../components/motion'
 import { PageHero } from '../components/PageHero'
+import { ProjectScreenshots } from '../components/ProjectScreenshots'
 import { buildBreadcrumbSchema } from '../lib/siteInfo'
 import { containerClass, primaryButtonClass } from '../lib/ui'
 import type { IProjectViewProps, Project } from '../types'
@@ -163,6 +164,10 @@ const ProjectView = ({ project }: IProjectViewProps) => (
                     <QuoteCta />
                 </Reveal>
             </div>
+
+            {project.screenshots && project.screenshots.length > 0 && (
+                <ProjectScreenshots key={project.id} title={project.title} screenshots={project.screenshots} />
+            )}
         </section>
     </>
 )

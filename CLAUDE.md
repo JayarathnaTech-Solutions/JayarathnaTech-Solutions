@@ -174,6 +174,14 @@ dark look in the logo's blue (next section).
   framing rule replacements must keep. Page photos go through `src/lib/sitePhotos.ts`.
 - Buttons, links and inputs use the class constants in `src/lib/ui.ts`.
 
+## Project screenshots
+
+- `projects.screenshots` is optional: `{ url, view: 'web' | 'mobile', caption }[]`, array order = display order,
+  at most 24 (`MAX_SCREENSHOTS`). `screenshotsFrom` (`src/lib/screenshots.ts`) drops bad entries on read.
+- The admin form writes the field only when the list changed, so editing something else never touches it.
+- Show pictures through `toResizedUrl` (`src/lib/cloudinary.ts`), with `object-contain`: they are never cropped.
+- Visitors' large view is `ScreenshotViewer` (no download). The open picture is in history state, so Back closes it. `ImageLightbox` is the admin's, with Download.
+
 ## Admin look
 
 Dark surfaces, the logo's blue as the one accent, borders instead of shadows, General Sans. Colours are the
