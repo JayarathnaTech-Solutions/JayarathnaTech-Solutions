@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { AGENTS } from '../../../../lib/agentMetrics'
 import { firstName } from './agentName'
-import { formatTokens } from './format'
+import { formatTokens, formatWorking } from './format'
 import type { ITodayViewProps } from './props'
 
 export const TodayView = ({ team, onOpen }: ITodayViewProps) => {
@@ -38,7 +38,7 @@ export const TodayView = ({ team, onOpen }: ITodayViewProps) => {
                         >
                             {order.map((key) => {
                                 const index = AGENTS.findIndex((agent) => agent.key === key)
-                                const { tokensToday, cacheToday, isWorking } = team.agents[index]
+                                const { tokensToday, cacheToday, isWorking, workingCount } = team.agents[index]
                                 const quiet = tokensToday ? '' : 'zero'
                                 return (
                                     <li key={key}>
@@ -52,7 +52,7 @@ export const TodayView = ({ team, onOpen }: ITodayViewProps) => {
                                                 <span className="ai-day-row">
                                                     <span className="ai-day-name">
                                                         {firstName(key)}
-                                                        {isWorking && <small>Working</small>}
+                                                        {isWorking && <small>{formatWorking(workingCount)}</small>}
                                                     </span>{' '}
                                                     <b className={quiet}>
                                                         {formatTokens(tokensToday)}

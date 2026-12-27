@@ -7,7 +7,7 @@ import { DataView } from './DataView'
 import { JobView } from './JobView'
 import { TodayView } from './TodayView'
 import { AgentTabs } from './AgentTabs'
-import { formatDayAndTime, formatDuration, formatSoFar, formatTokens } from './format'
+import { formatDayAndTime, formatDuration, formatSoFar, formatTokens, formatWorking } from './format'
 import { SkillsView } from './SkillsView'
 import { useSkillSaves } from './useSkillSaves'
 import type { IAgentJob } from '../../../../types'
@@ -142,7 +142,7 @@ const AgentBody = (props: IAgentBodyProps) => {
     return (
         <div className="ai-panel">
             <p className="ai-panel-role">
-                {role}, {summary.isWorking ? 'working now' : 'idle'}
+                {role}, {summary.isWorking ? `${formatWorking(summary.workingCount).toLowerCase()} now` : 'idle'}
             </p>
             <AgentTabs label={firstName(summary.agent)} selected={view} onSelect={onTab} />
             <div ref={workRef} {...viewProps('work')}>

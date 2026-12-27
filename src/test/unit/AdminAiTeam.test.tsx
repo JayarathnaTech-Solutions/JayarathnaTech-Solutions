@@ -252,8 +252,31 @@ describe('AI team on the Dashboard', () => {
 
         await renderDashboard()
 
-        expect(within(team()).getByText('×4')).toHaveClass('ai-count')
-        expect(within(team()).queryByText('×1')).not.toBeInTheDocument()
+        expect(within(team()).getByText('TH')).toHaveTextContent(/^TH×4$/)
+        expect(within(team()).getByText('KA')).toHaveTextContent(/^KA$/)
+    })
+
+    it('says how many copies are at work in the agent’s panel', async () => {
+        teamIs(copies('tharindu', 4))
+        const user = setup()
+        await renderDashboard()
+
+        await user.click(card('Tharindu'))
+
+        expect(screen.getByRole('dialog', { name: 'Tharindu' })).toHaveTextContent(/Backend developer, 4 working now/i)
+    })
+
+    it('says how many copies are at work in today by agent', async () => {
+        // The list is only there on a day with tokens, which finished jobs bring.
+        teamIs([...dayOne(), ...copies('tharindu', 4), ...copies('kavindu', 1)])
+        const user = setup()
+        await renderDashboard()
+
+        await user.click(within(team()).getByRole('button', { name: /^\S+ tokens today/ }))
+
+        const today = screen.getByRole('dialog')
+        expect(within(today).getByRole('button', { name: /^Tharindu/ })).toHaveTextContent('4 working')
+        expect(within(today).getByRole('button', { name: /^Kavindu/ })).toHaveTextContent('Working')
     })
 
     it('counts every copy when several agents are at work', async () => {

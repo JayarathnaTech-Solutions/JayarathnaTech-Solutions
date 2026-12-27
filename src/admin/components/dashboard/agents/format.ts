@@ -7,6 +7,9 @@ export const formatTokens = (tokens: number) => {
     return thousands < 1000 ? `${thousands}K` : `${(tokens / 1_000_000).toFixed(1)}M`
 }
 
+/** `Working`, from two copies `4 working`. */
+export const formatWorking = (count: number) => (count > 1 ? `${count} working` : 'Working')
+
 /** `41 min`, from an hour `1 h 12 min`. */
 export const formatMinutes = (minutes: number) => {
     if (minutes < 60) return `${minutes} min`
