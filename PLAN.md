@@ -512,4 +512,5 @@ Replaces engagements and the customer portal (section 18).
 - [x] Figures and data every 5 s while agents work, with a sign when the script stops
 - [x] Click an agent, line, moving dot, job or the middle of the ring to see the data behind it
 - [x] List the skills each job used, by name, also when several are read in one command
-- [ ] Deploy the rules, switch the saving on and add the data of older jobs
+- [x] Deploy the rules, switch the saving on and add the data of older jobs
+- [x] Show how many copies of each agent are working: on its card, its circle and under the ring

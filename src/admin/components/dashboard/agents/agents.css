@@ -183,6 +183,22 @@
     border-top-color: var(--color-admin-accent-light);
     border-radius: 50%;
 }
+/* How many copies are at work. On the edge, clear of the initials, above the turning ring. */
+.ai-count {
+    position: absolute;
+    top: -8px;
+    right: -11px;
+    min-width: 20px;
+    padding: 0 4px;
+    border: 1px solid var(--color-admin-surface);
+    border-radius: 8px;
+    background: var(--color-admin-accent-fill);
+    color: #fff;
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 700;
+    pointer-events: none;
+}
 
 .ai-mid { position: absolute; top: 220px; left: 200px; width: 152px; transform: translate(-50%, -50%); text-align: center; }
 .ai-mid strong { display: block; color: #fff; font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; }

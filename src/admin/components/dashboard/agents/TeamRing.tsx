@@ -81,6 +81,7 @@ export const TeamRing = (props: ITeamRingProps) => {
                                 onMouseLeave={() => onPoint(null)}
                             >
                                 {AGENTS[index].initials}
+                                {summary.workingCount > 1 && <b className="ai-count">×{summary.workingCount}</b>}
                             </span>
                         )
                     })}
