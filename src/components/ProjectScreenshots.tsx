@@ -29,10 +29,11 @@ export const ProjectScreenshots = ({ title, screenshots }: IProjectScreenshotsPr
     // The open picture lives in the history entry, so the Back button closes the large view.
     const location = useLocation()
     const navigate = useNavigate()
-    const closing = useRef(false)
+    // Opening or closing has been asked for and has not landed yet.
+    const moving = useRef(false)
 
     useEffect(() => {
-        closing.current = false
+        moving.current = false
     }, [location.key])
 
     const groups = GROUPS.map((group) => ({
@@ -55,10 +56,17 @@ export const ProjectScreenshots = ({ title, screenshots }: IProjectScreenshotsPr
     const show = (index: number, replace: boolean) =>
         navigate(location, { replace, state: { ...location.state, screenshot: index } })
 
+    // The second click of a double click would add a second entry.
+    const open = (index: number) => {
+        if (moving.current) return
+        moving.current = true
+        show(index, false)
+    }
+
     const close = () => {
         // A second Escape before the first has landed would leave the page.
-        if (closing.current) return
-        closing.current = true
+        if (moving.current) return
+        moving.current = true
         navigate(-1)
     }
 
@@ -83,7 +91,7 @@ export const ProjectScreenshots = ({ title, screenshots }: IProjectScreenshotsPr
                                             onClick={(event) => {
                                                 // Safari does not focus a clicked button, and the viewer returns focus to it.
                                                 event.currentTarget.focus()
-                                                show(start + index, false)
+                                                open(start + index)
                                             }}
                                             aria-label={`View larger: ${caption}`}
                                             className={`block w-full cursor-zoom-in rounded-2xl p-2 transition-transform duration-200 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris ${group.frameClass}`}

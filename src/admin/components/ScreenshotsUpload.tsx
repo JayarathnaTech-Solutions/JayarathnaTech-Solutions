@@ -2,6 +2,7 @@ import { useId, useRef, useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react'
 import { toResizedUrl } from '../../lib/cloudinary'
+import { MAX_SCREENSHOTS } from '../../lib/screenshots'
 import { inputClass } from '../../lib/ui'
 import type { IScreenshotsUploadProps } from '../../types'
 
@@ -173,7 +174,7 @@ export const ScreenshotsUpload = ({
 
             {skipped > 0 && (
                 <p role="alert" className="mt-2 text-sm text-red-600">
-                    A project holds at most 24 screenshots. {skipped} {skipped === 1 ? 'file was' : 'files were'} not added.
+                    A project holds at most {MAX_SCREENSHOTS} screenshots. {skipped} {skipped === 1 ? 'file was' : 'files were'} not added.
                 </p>
             )}
         </div>

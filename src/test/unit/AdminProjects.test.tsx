@@ -96,6 +96,19 @@ describe('AdminProjects screenshots', () => {
         expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
     })
 
+    it('leaves out a picture removed while it was uploading', async () => {
+        let finish: (url: string) => void = () => {}
+        mockedUpload.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+        const user = await openForm(buildProject({ screenshots: SHOTS }))
+        await user.upload(webInput(), png('a.png'))
+        await user.click(screen.getByRole('button', { name: 'Remove web screenshot 3' }))
+        await act(async () => finish('https://example.com/a.png'))
+
+        await user.click(save())
+
+        expect(savedData()).not.toHaveProperty('screenshots')
+    })
+
     it('names the file that failed and saves the others', async () => {
         mockedUpload.mockImplementation(async (file) => {
             if (file.name === 'bad.png') throw new Error('network')
