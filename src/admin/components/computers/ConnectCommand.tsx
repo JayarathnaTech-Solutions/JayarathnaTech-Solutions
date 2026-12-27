@@ -73,7 +73,8 @@ export const ConnectCommand = ({ code, name }: IConnectCommandProps) => {
         <li>Run it on that computer in a terminal{shell === 'windows' && ' (PowerShell)'}.</li>
         <li>Keep this panel open until it connects.</li>
         <li>Claude Code (signed in) and Node.js 20 or newer are needed there first.</li>
-        <li>It works once and for about 15 minutes.</li>
+        <li>It works once and for about 10 minutes.</li>
+        <li>A computer already in the list will not use it: run the update command there, or remove it from the list first.</li>
       </ul>
     </div>
   )

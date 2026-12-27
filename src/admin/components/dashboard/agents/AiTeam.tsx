@@ -5,7 +5,7 @@ import { useFollowedJobs } from '../../../../lib/useFollowedJobs'
 import { useWork } from '../../../../lib/useWork'
 import { AgentPanel } from './AgentPanel'
 import { formatTokens } from './format'
-import { PlanLimits } from './PlanLimits'
+import { OtherAccounts, PlanLimits } from './PlanLimits'
 import { TeamBoard } from './TeamBoard'
 import { TeamFailed, TeamLoading } from './TeamStates'
 import { useIntro } from './useIntro'
@@ -41,8 +41,8 @@ export const AiTeam = () => {
     const lostSince = useLostSince(store)
     const first = panel.stack[0]
     const accounts = limits && recentLimits(limits, now)
-    // Several don't fit in the head without moving the ring, so they go under the team.
-    const hasSeveral = (accounts?.length ?? 0) > 1
+    // Only the newest fits in the head without moving the ring; the rest go under the team.
+    const others = accounts?.slice(1) ?? []
 
     const tryAgain = () => {
         retry()
@@ -59,7 +59,7 @@ export const AiTeam = () => {
                         {team && <p>{subtitle(team, hasJobs)}</p>}
                         {!team && !error && <p role="status">Loading the AI team</p>}
                     </div>
-                    {!error && !hasSeveral && <PlanLimits limits={accounts} now={now} />}
+                    {!error && <PlanLimits limits={accounts} now={now} />}
                 </div>
                 {error && <TeamFailed onRetry={tryAgain} />}
                 {!error && !team && <TeamLoading />}
@@ -76,7 +76,7 @@ export const AiTeam = () => {
                         onOpenToday={() => panel.open({ type: 'today' })}
                     />
                 )}
-                {!error && hasSeveral && <PlanLimits limits={accounts} now={now} />}
+                {!error && others.length > 0 && <OtherAccounts accounts={others} now={now} />}
             </section>
             <AgentPanel
                 team={team}

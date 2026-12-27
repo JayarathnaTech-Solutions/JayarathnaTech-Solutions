@@ -27,7 +27,7 @@ export const useAgentTeam = () => {
                 // looks just like having no jobs. It answers again once connected.
                 const isGuess = snapshot.empty && snapshot.metadata.fromCache
                 setIsUnreachable(isGuess)
-                if (!isGuess) setJobs(snapshot.docs.map(agentJobFromDoc))
+                if (!isGuess) setJobs(snapshot.docs.flatMap((document) => agentJobFromDoc(document) ?? []))
             },
             fail,
         )

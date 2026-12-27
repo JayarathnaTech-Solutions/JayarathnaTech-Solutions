@@ -12,6 +12,8 @@ export interface IAgentComputer {
   version: string
   /** Empty when the document has none. */
   lastSeenAt: string
+  /** Absent when the document has none. */
+  connectedAt?: string
 }
 
 export interface IAgentComputersState {

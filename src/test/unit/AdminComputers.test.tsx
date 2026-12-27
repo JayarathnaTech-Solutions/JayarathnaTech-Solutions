@@ -222,6 +222,59 @@ describe('ComputersSection', () => {
         expect(screen.getByRole('dialog')).toHaveTextContent('Node.js 20 or newer')
     })
 
+    it('asks to check the date and time when the code is refused', async () => {
+        jest.mocked(setDoc).mockRejectedValue(new Error('permission-denied'))
+        const user = userEvent.setup()
+        render(<ComputersSection />)
+        await user.click(screen.getByRole('button', { name: 'Connect a computer' }))
+        await user.type(screen.getByLabelText('Computer name'), 'Laptop')
+
+        await user.click(screen.getByRole('button', { name: 'Create command' }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(/date and time are right.*try again/i)
+        expect(screen.getByRole('button', { name: 'Create command' })).toBeEnabled()
+    })
+
+    it('deletes a code that is saved after the panel was closed', async () => {
+        let save = () => {}
+        jest.mocked(setDoc).mockReturnValue(new Promise<void>((resolve) => { save = resolve }))
+        const user = userEvent.setup()
+        render(<ComputersSection />)
+        await user.click(screen.getByRole('button', { name: 'Connect a computer' }))
+        await user.type(screen.getByLabelText('Computer name'), 'Laptop')
+        await user.click(screen.getByRole('button', { name: 'Create command' }))
+        await user.click(screen.getByRole('button', { name: 'Close' }))
+
+        await act(async () => save())
+
+        expect(deleteDoc).toHaveBeenCalledWith(`agentConnectCodes/${savedCode()}` as never)
+    })
+
+    it('says what a computer already in the list needs, in the steps and when time runs out', async () => {
+        jest.useFakeTimers()
+        render(<ComputersSection />)
+        fireEvent.click(screen.getByRole('button', { name: 'Connect a computer' }))
+        fireEvent.change(screen.getByLabelText('Computer name'), { target: { value: 'Laptop' } })
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Create command' }))
+        })
+        expect(screen.getByRole('dialog')).toHaveTextContent(/already in the list.*update command.*remove it/i)
+        expect(screen.getByRole('dialog')).toHaveTextContent('about 10 minutes')
+
+        act(() => jest.advanceTimersByTime(10 * 60_000))
+
+        expect(screen.getByText(/time ran out.*already in the list.*update command.*remove it/i)).toBeInTheDocument()
+    })
+
+    it('moves focus to the status line when the computer connects', async () => {
+        render(<ComputersSection />)
+        await createCommand('Laptop')
+
+        arrive([computer({ name: 'Laptop', code: savedCode() })])
+
+        expect(screen.getByText(/Laptop is connected/)).toHaveFocus()
+    })
+
     it('deletes the code when closed before use', async () => {
         render(<ComputersSection />)
         const user = await createCommand('Laptop')

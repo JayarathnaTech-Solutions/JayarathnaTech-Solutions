@@ -291,7 +291,7 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - Settings has "Connect a computer": the owner names it, copies one command and runs it on any computer with Claude
   Code. `public/connect.mjs` installs the team there: agents, skills, `/team` and the hooks.
 - Each computer signs in as its own **anonymous** Firebase user, never with the owner's Firebase login. The command
-  holds a code that works once and for 15 minutes; using it creates `agentComputers/{uid}` and deletes the code in one
+  holds a code that works once and for 10 minutes (the rules allow 15 at most); using it creates `agentComputers/{uid}` and deletes the code in one
   commit. Deleting that document in Settings ends all its access. Anonymous sign-in must stay switched on in the
   Firebase console.
 - A connected computer may write only its own `agentJobs`, `agentPackets` and `agentLimits` (they carry its uid in

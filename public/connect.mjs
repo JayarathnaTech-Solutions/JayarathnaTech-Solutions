@@ -33,6 +33,9 @@ const SETTINGS = inConfig('settings.json')
 
 /** A problem to show the person as it is, without a stack. */
 class Stop extends Error {}
+/** The sign-in itself is no longer valid, so trying again will not help. */
+class Refused extends Stop {}
+const REVOKED = /^(TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN)/
 
 // The sign-in goes to these addresses, so only this computer may stand in for them.
 const baseUrl = (name, fallback) => {
@@ -91,9 +94,15 @@ const signUp = async (apiKey) => {
 const saveComputer = (computer) => {
     const target = inConfig(COMPUTER)
     mkdirSync(path.dirname(target), { recursive: true })
-    writeFileSync(target, `${JSON.stringify(computer, null, 2)}\n`, { mode: 0o600 })
-    // The mode above only counts when the file is new.
-    chmodSync(target, 0o600)
+    // Renamed into place, so another session never reads half a file.
+    const temporary = `${target}.${process.pid}.tmp`
+    try {
+        writeFileSync(temporary, `${JSON.stringify(computer, null, 2)}\n`, { mode: 0o600 })
+        chmodSync(temporary, 0o600)
+        renameSync(temporary, target)
+    } finally {
+        rmSync(temporary, { force: true })
+    }
 }
 
 const readComputer = () => {
@@ -109,28 +118,28 @@ const signIn = async (computer) => {
         method: 'POST',
         form: { grant_type: 'refresh_token', refresh_token: computer.refreshToken },
     })
-    if (!response.ok) throw failed('Signing in', response)
+    if (REVOKED.test(response.data.error?.message ?? '')) throw new Refused(failed('Signing in', response).message)
+    if (!response.ok) throw new Stop(`${failed('Signing in', response).message} Nothing was changed. Try again later.`)
     saveComputer({ ...computer, refreshToken: response.data.refresh_token })
     return response.data.id_token
 }
 
-const isStillConnected = async (computer, token) =>
-    (await request(documentUrl(`agentComputers/${computer.uid}`), { token })).ok
+// Only a definite answer counts: taking a busy server for "no" would register a second computer.
+const isStillConnected = async (computer, token) => {
+    const response = await request(documentUrl(`agentComputers/${computer.uid}`), { token })
+    if (response.ok) return true
+    if (response.status === 403 || response.status === 404) return false
+    throw new Stop(`${failed('Checking this computer', response).message} Nothing was changed. Try again later.`)
+}
 
 const commit = (token, writes) =>
     request(`${firestoreUrl()}/v1/${DOCUMENTS}:commit`, { method: 'POST', token, json: { writes } })
 
 const serverTime = (fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' })
 
-const register = async (code, apiKey, givenName) => {
+const register = async (code, apiKey, name) => {
+    if (!name) throw new Stop('The computer name is missing. Copy the whole command from the admin panel again.')
     const { token, refreshToken, uid } = await signUp(apiKey)
-
-    let name = givenName
-    if (!name) {
-        const response = await request(documentUrl(`agentConnectCodes/${code}`), { token })
-        name = response.data.fields?.name?.stringValue
-        if (!name) throw new Stop('The computer name is missing. Copy the whole command from the admin panel again.')
-    }
 
     const system = { win32: 'windows', darwin: 'mac' }[platform()] ?? 'linux'
     const fields = Object.fromEntries(
@@ -193,8 +202,11 @@ const downloadBundle = async (current, token) => {
     return files
 }
 
+// Built from pieces: this file is in the download too, and must never be filled in.
+const slot = (key) => `{{${key}}}`
+
 const fillPlaceholders = (name, buffer) => {
-    if (name.includes('/library/') || !buffer.includes('{{')) return buffer
+    if (name === INSTALLER || name.includes('/library/') || !buffer.includes('{{')) return buffer
     const isScript = /\.[cm]?[jt]s$|\.json$/.test(name)
     // limits.js hands this to sh, where "C:/..." would be read as two PATH entries.
     let nodeBin = forward(path.dirname(process.execPath)).replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`)
@@ -206,9 +218,9 @@ const fillPlaceholders = (name, buffer) => {
         nodeBin = escape(nodeBin)
     } else if (team.includes(' ')) {
         // A command written in the instructions has to stay one argument.
-        text = text.replace(/(?<!["'])\{\{TEAM\}\}([^\s`"')]*)/g, '"{{TEAM}}$1"')
+        text = text.replace(/(?<!["'])\{\{TEAM\}\}([^\s`"')]*)/g, `"${slot('TEAM')}$1"`)
     }
-    return text.replaceAll('{{TEAM}}', () => team).replaceAll('{{NODE_BIN}}', () => nodeBin)
+    return text.replaceAll(slot('TEAM'), () => team).replaceAll(slot('NODE_BIN'), () => nodeBin)
 }
 
 const listFiles = (folder) => {
@@ -418,8 +430,9 @@ const connect = async (code, apiKey, name) => {
         try {
             const current = await signIn(computer)
             if (await isStillConnected(computer, current)) token = current
-        } catch {
-            // Its old sign-in no longer works, so it connects as new.
+        } catch (error) {
+            // Its old sign-in is revoked, so it connects as new.
+            if (!(error instanceof Refused)) throw error
         }
     }
     if (!token) ({ computer, token } = await register(code, apiKey, name))

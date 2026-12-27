@@ -548,7 +548,8 @@ describe('work that was cut off', () => {
         const passes = await run([])
 
         expect(passes).toBe((3 * 60 * 60_000) / 5000 + 1)
-    })
+        // Over 2,000 passes on real files: slow while other suites run.
+    }, 30_000)
 
     it('keeps a prompt that comes while a quiet finish is being saved', async () => {
         ceoWorks()

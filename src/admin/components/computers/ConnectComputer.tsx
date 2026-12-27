@@ -22,6 +22,7 @@ export const ConnectComputer = ({ open, computers, onClose }: IConnectComputerPr
   const pending = useRef<string | null>(null)
   /** Goes up on close, so a code that is saved afterwards is thrown away. */
   const attempt = useRef(0)
+  const statusRef = useRef<HTMLParagraphElement>(null)
 
   const connected = created && computers.find((computer) => computer.code === created.code)
   const install = useInstallState(connected || undefined)
@@ -38,6 +39,12 @@ export const ConnectComputer = ({ open, computers, onClose }: IConnectComputerPr
   useEffect(() => {
     if (connected) pending.current = null
   }, [connected])
+
+  // The Copy button that may have had focus is gone once the computer connects.
+  const isConnected = Boolean(connected)
+  useEffect(() => {
+    if (isConnected) statusRef.current?.focus()
+  }, [isConnected])
 
   useEffect(() => {
     if (!created || connected) return
@@ -65,7 +72,7 @@ export const ConnectComputer = ({ open, computers, onClose }: IConnectComputerPr
       setIsExpired(false)
       setCreated(next)
     } catch {
-      if (current === attempt.current) setProblem("Couldn't create the command. Please try again.")
+      if (current === attempt.current) setProblem("Couldn't create the command. Check that this computer's date and time are right and try again.")
     } finally {
       if (current === attempt.current) setIsCreating(false)
     }
@@ -123,12 +130,12 @@ export const ConnectComputer = ({ open, computers, onClose }: IConnectComputerPr
       {isWaiting && created && <ConnectCommand key={created.code} code={created.code} name={name} />}
 
       {/* Always in the page, so that what appears in it is read out. */}
-      <p role="status" className="mt-5 text-sm break-words text-white">
+      <p ref={statusRef} tabIndex={-1} role="status" className="mt-5 text-sm break-words text-white">
         {isWaiting && 'Waiting for that computer'}
         {connected && install === 'installing' && `Installing the team on ${connected.name}…`}
         {connected && install === 'stalled' && `The install on ${connected.name} did not finish. Run the same connect command again on that computer.`}
         {connected && !install && `${connected.name} is connected. Open a new Claude Code session there and type /team.`}
-        {isExpired && !connected && 'The time ran out, and that command no longer works.'}
+        {isExpired && !connected && 'The time ran out, and that command no longer works. A computer already in the list needs the update command instead, or remove it from the list first.'}
       </p>
 
       {isExpired && !connected && (

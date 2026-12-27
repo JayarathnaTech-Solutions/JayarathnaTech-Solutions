@@ -5,7 +5,7 @@ import type { ILimitBarProps, IPlanLimitsProps } from './props'
 import type { IAgentLimits } from '../../../../types'
 
 const HIGH_PERCENT = 80
-const SHOWN_ACCOUNTS = 3
+const SHOWN_ACCOUNTS = 2
 
 const LimitBar = ({ name, shortName = name, percent, missing }: ILimitBarProps) => {
     const shown = percent === null ? null : Math.round(percent)
@@ -43,11 +43,12 @@ const AccountLimits = ({ reading, now }: { reading: IAgentLimits; now: Date }) =
     )
 }
 
-const AccountList = ({ accounts, now }: { accounts: IAgentLimits[]; now: Date }) => {
+export const OtherAccounts = ({ accounts, now }: { accounts: IAgentLimits[]; now: Date }) => {
     const [showsAll, setShowsAll] = useState(false)
 
     return (
         <div className="ai-accounts">
+            <h3>Other accounts</h3>
             <ul aria-label="Plan limits by account">
                 {(showsAll ? accounts : accounts.slice(0, SHOWN_ACCOUNTS)).map((reading) => (
                     <AccountLimits key={reading.account} reading={reading} now={now} />
@@ -62,10 +63,8 @@ const AccountList = ({ accounts, now }: { accounts: IAgentLimits[]; now: Date })
     )
 }
 
-/** With one account it keeps its size without a reading, so nothing moves when one arrives. */
+/** The newest account. It keeps its size without a reading, so nothing moves when one arrives. */
 export const PlanLimits = ({ limits, now }: IPlanLimitsProps) => {
-    if (limits && limits.length > 1) return <AccountList accounts={limits} now={now} />
-
     const reading = limits?.[0]
     const { fiveHourPercent, weeklyPercent } = reading
         ? planLimitsAt(reading, now)

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { brotliDecompressSync } from 'node:zlib'
-import { buildBundle, PART_BYTES } from '../../../scripts/agentTeam/bundle.cjs'
+import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib'
+import { buildBundle, bundleVersion, PART_BYTES } from '../../../scripts/agentTeam/bundle.cjs'
 
 const TEAM = '/home/someone/Agency-Site'
 
@@ -21,8 +21,9 @@ const put = (file: string, content: string | Uint8Array) => {
     writeFileSync(target, content)
 }
 
-const build = () =>
-    buildBundle({ pluginDir: path.join(root, 'plugin'), teamDir: path.join(root, 'team'), repoDir: path.join(root, 'repo') })
+const folders = () => ({ pluginDir: path.join(root, 'plugin'), teamDir: path.join(root, 'team'), repoDir: path.join(root, 'repo') })
+
+const build = () => buildBundle(folders())
 
 const filesOf = (compressed: Buffer): Record<string, string> =>
     Object.fromEntries(
@@ -128,6 +129,59 @@ describe('buildBundle', () => {
 
         expect(build).toThrow('skills/jayarathnatechsolutions/reference/notes.md')
         expect(build).not.toThrow(new RegExp(`hunter2|AIza|MIIE|x9x9`))
+    })
+
+    // Made up, and put together at run time.
+    const MADE_UP = 'Kp7' + 'vQ2mz9'
+
+    it.each([
+        `Password: ${MADE_UP}`,
+        `password = ${MADE_UP}`,
+        `- **Password:** ${MADE_UP} (admin)`,
+        `DB_PASSWD: ${'sun' + 'flowers'}`,
+        `the password is \`${MADE_UP}\``,
+        `token: ${MADE_UP.toLowerCase()}`,
+        `The secret: "${MADE_UP}"`,
+        `API key: ${MADE_UP}`,
+        `private key = \`${MADE_UP}\``,
+    ])('stops on a secret written in a note, case %#', (content) => {
+        put('plugin/reference/notes.md', content)
+
+        expect(build).toThrow(/reference\/notes\.md: a written-out password or token$/)
+    })
+
+    it.each([
+        'Never type passwords, card numbers, bank numbers, API keys or one-time codes.',
+        'The password is hashed before it is saved.',
+        'Secrets: keep them in environment variables.',
+        'password: <your password>',
+        'token: ${TOKEN}',
+        'api key = {{API_KEY}}',
+        'password: xxxxxxxx',
+        'password = "your password"',
+        'secret: example-secret-1',
+        'token: string',
+        'API key: GEMINI_API_KEY',
+        'token = process.env.TOKEN',
+        'token: await getToken()',
+    ])('lets a note say "%s"', (content) => {
+        put('plugin/reference/notes.md', content)
+
+        expect(build).not.toThrow()
+    })
+
+    it('compresses at a quality that takes seconds, not minutes', () => {
+        const bundle = build()
+
+        const json = brotliDecompressSync(bundle.compressed)
+        const params = { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: json.length }
+        expect(bundle.compressed.equals(brotliCompressSync(json, { params }))).toBe(true)
+    })
+
+    it('works out the same version without building the bundle', () => {
+        const version = bundleVersion(folders())
+
+        expect(version).toBe(build().version)
     })
 
     it('accepts code that only reads a secret from somewhere', () => {
