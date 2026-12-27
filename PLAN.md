@@ -514,3 +514,11 @@ Replaces engagements and the customer portal (section 18).
 - [x] List the skills each job used, by name, also when several are read in one command
 - [x] Deploy the rules, switch the saving on and add the data of older jobs
 - [x] Show how many copies of each agent are working: on its card, its circle and under the ring
+
+## 30. Admin — Claude on Any Account or Computer
+- [x] Settings: connect a computer with one command, see when it was last used, remove it
+- [x] Installer that puts the agents, skills, hooks and `/team` on that computer; update, check and remove commands
+- [x] Each computer has its own sign-in and may write only its own jobs, data and limits
+- [x] Plan limits kept and shown for each Claude account
+- [ ] Switch on anonymous sign-in in the Firebase console and deploy the rules before the site
+- [ ] Publish the team's files and connect a first real computer

@@ -204,13 +204,13 @@ describe('createStore', () => {
     })
 
     it('writes the limits', async () => {
-        await store.write('agentLimits/latest', { weeklyPercent: 1.5 })
+        await store.write('agentLimits/main_0123456789abcdef', { weeklyPercent: 1.5 })
 
         expect(patch).toHaveBeenCalledTimes(1)
     })
 
     it.each([
-        'staff/a@example.com', 'agentJobs', 'agentJobs/a1/more/b', 'agentJobs/../staff', 'agentLimits/other',
+        'staff/a@example.com', 'agentJobs', 'agentJobs/a1/more/b', 'agentJobs/../staff', 'agentLimits/other', 'agentLimits/latest', 'agentLimits/uid1_0123456789abcdef',
         'workItems/w1', 'xagentJobs/a1', 'agentJobs/a1?x=1',
     ])('refuses to write %s', async (target) => {
         await expect(store.write(target, {})).rejects.toThrow('Refused')

@@ -1,5 +1,5 @@
 // Saves what the AI agents did, for the owner's Dashboard. Run by Claude Code
-// hooks on the owner's computer, so it must never block or break a session:
+// hooks on the owner's computer or a connected one, so it must never block or break a session:
 // it prints nothing, always exits 0 and stops by itself. A hook that starts
 // work leaves the session's watcher running, a process of its own, as closing
 // the session ends the hook's.
@@ -10,13 +10,14 @@
 //   node scripts/agent-usage.mjs backfill [--save]        (run by hand; lists past jobs)
 //   --dry-run on any of them prints what would be written and sends nothing.
 import { spawn } from 'node:child_process'
-import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { text } from 'node:stream/consumers'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import connection from './agentConnect/client.cjs'
 import jobs from './agentUsage/jobs.cjs'
+import planLimits from './agentUsage/limits.cjs'
 import live from './agentUsage/live.cjs'
 import parse from './agentUsage/parse.cjs'
 import sessionState from './agentUsage/state.cjs'
@@ -41,29 +42,22 @@ if (!isByHand && !isDryRun) {
     process.stderr.write = () => true
 }
 
-// firebase-tools is already signed in on this computer. Its token stays inside it.
-const connect = async () => {
-    const require = createRequire(import.meta.url)
-    const lib = path.join(ROOT, 'node_modules/firebase-tools/lib')
-    const auth = require(path.join(lib, 'auth'))
-    const { requireAuth } = require(path.join(lib, 'requireAuth'))
-    const { Client } = require(path.join(lib, 'apiv2'))
-
-    const options = { project: PROJECT }
-    auth.setActiveAccount(options, auth.selectAccount(undefined, ROOT))
-    await requireAuth(options)
-    const client = new Client({ urlPrefix: 'https://firestore.googleapis.com', apiVersion: 'v1', auth: true })
-    return store.createStore(client, PROJECT)
+let database
+const openStore = async () => {
+    const { client, computer } = await connection.connect({ root: ROOT, project: PROJECT })
+    return store.createStore(client, PROJECT, computer)
 }
 
-let database
+const print = (write) => process.stdout.write(`${JSON.stringify(write)}\n`)
+
 const save = async (writes) => {
     if (!writes.length) return
     if (isDryRun) {
-        for (const write of writes) process.stdout.write(`${JSON.stringify(write)}\n`)
+        const computer = connection.readComputer(ROOT)
+        for (const write of writes) print({ ...write, data: store.stamp(write.path, write.data, computer) })
         return
     }
-    database ??= await connect()
+    database ??= await openStore()
     for (const write of writes) await database.write(write.path, write.data)
 }
 
@@ -88,11 +82,11 @@ const follow = async (state, sessionId, transcript) => {
         return wait(milliseconds)
     }
     const update = async (target, data) => {
-        database ??= await connect()
+        database ??= await openStore()
         await database.update(target, data)
     }
     const replace = async (target, data) => {
-        database ??= await connect()
+        database ??= await openStore()
         await database.write(target, data)
     }
     await watcher.watch({
@@ -108,6 +102,14 @@ const follow = async (state, sessionId, transcript) => {
 
 const sum = (byDay) => Object.values(byDay).reduce((total, value) => total + value, 0)
 
+// Tells the panel a connected computer is still there, without writing each time.
+const touch = async (computer, now) => {
+    if (!computer || !planLimits.isSeenDue(STATE, now.getTime())) return
+    if (isDryRun) print({ path: `agentComputers/${computer.uid}`, data: { lastSeenAt: now } })
+    else await database.seen(now)
+    planLimits.markSeen(STATE, now.getTime())
+}
+
 const commands = {
     hook: async () => {
         const input = JSON.parse(await text(process.stdin))
@@ -122,7 +124,12 @@ const commands = {
     },
     limits: async () => {
         const limits = parse.parseLimits(...rest)
-        await save(limits ? [{ path: 'agentLimits/latest', data: { ...limits, savedAt: new Date() } }] : [])
+        const account = planLimits.accountOf(process.env, homedir())
+        if (!limits || !account) return
+        const computer = connection.readComputer(ROOT)
+        const now = new Date()
+        await save([planLimits.limitsWrite(limits, account, computer, now)])
+        await touch(computer, now)
     },
     backfill: async () => {
         const config = process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), '.claude')

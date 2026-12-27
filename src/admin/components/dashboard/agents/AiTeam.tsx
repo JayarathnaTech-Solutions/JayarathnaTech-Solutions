@@ -1,4 +1,4 @@
-import { dataJobs, summariseTeam } from '../../../../lib/agentMetrics'
+import { dataJobs, recentLimits, summariseTeam } from '../../../../lib/agentMetrics'
 import { useAgentPackets, useLostSince } from '../../../../lib/useAgentPackets'
 import { useAgentTeam } from '../../../../lib/useAgentTeam'
 import { useFollowedJobs } from '../../../../lib/useFollowedJobs'
@@ -40,6 +40,9 @@ export const AiTeam = () => {
     const store = useAgentPackets(error ? [] : [...followed.ids, ...open], followed.startedHere)
     const lostSince = useLostSince(store)
     const first = panel.stack[0]
+    const accounts = limits && recentLimits(limits, now)
+    // Several don't fit in the head without moving the ring, so they go under the team.
+    const hasSeveral = (accounts?.length ?? 0) > 1
 
     const tryAgain = () => {
         retry()
@@ -56,7 +59,7 @@ export const AiTeam = () => {
                         {team && <p>{subtitle(team, hasJobs)}</p>}
                         {!team && !error && <p role="status">Loading the AI team</p>}
                     </div>
-                    {!error && <PlanLimits limits={limits} now={now} />}
+                    {!error && !hasSeveral && <PlanLimits limits={accounts} now={now} />}
                 </div>
                 {error && <TeamFailed onRetry={tryAgain} />}
                 {!error && !team && <TeamLoading />}
@@ -73,6 +76,7 @@ export const AiTeam = () => {
                         onOpenToday={() => panel.open({ type: 'today' })}
                     />
                 )}
+                {!error && hasSeveral && <PlanLimits limits={accounts} now={now} />}
             </section>
             <AgentPanel
                 team={team}

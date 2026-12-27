@@ -1,5 +1,5 @@
-// The only way the skills script reaches Firestore. The sign-in it uses is the
-// owner's, which rules don't apply to, so the path is fixed here: it takes none
+// The only way the skills script reaches Firestore. On the owner's computer the
+// sign-in it uses is the owner's, which rules don't apply to, so the path is fixed here: it takes none
 // from the caller and only ever gets.
 const createReader = (client, project) => ({
     readOff: async () => {

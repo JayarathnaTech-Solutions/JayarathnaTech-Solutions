@@ -68,6 +68,8 @@ export interface IAgentLimits {
     fiveHourPercent: number
     weeklyPercent: number
     savedAt: string
+    /** The Claude account's email; the old single document has none. */
+    account?: string
     /** ISO times each window starts again; not always known. */
     fiveHourResetsAt?: string
     weeklyResetsAt?: string

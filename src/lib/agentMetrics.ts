@@ -102,6 +102,27 @@ export const planLimitsAt = (limits: IAgentLimits, now: Date): IPlanLimitsNow =>
     weeklyPercent: hasPassed(limits.weeklyResetsAt, now) ? 0 : limits.weeklyPercent,
 })
 
+const newestReadingFirst = (a: IAgentLimits, b: IAgentLimits) => Date.parse(b.savedAt) - Date.parse(a.savedAt)
+
+/**
+ * One reading per Claude account, the newest first. The old document names no
+ * account, so it counts only while there is no other.
+ */
+export const limitsByAccount = (readings: IAgentLimits[]): IAgentLimits[] => {
+    const sorted = [...readings].sort(newestReadingFirst)
+    const named = sorted.filter((reading) => reading.account)
+    if (!named.length) return sorted.slice(0, 1)
+    return named.filter((reading, index) => named.findIndex((other) => other.account === reading.account) === index)
+}
+
+const STALE_ACCOUNT_MS = 14 * 24 * 60 * 60 * 1000
+
+/** Leaves out accounts not heard from for 14 days, unless that would leave none. */
+export const recentLimits = (accounts: IAgentLimits[], now: Date) => {
+    const recent = accounts.filter((reading) => now.getTime() - Date.parse(reading.savedAt) < STALE_ACCOUNT_MS)
+    return recent.length ? recent : accounts
+}
+
 export const summariseTeam = (jobs: IAgentJob[], workItems: IWorkItem[], now: Date): IAgentTeamSummary => {
     const agents = AGENTS.map(({ key }) => summariseAgent(key, jobs, workItems, now))
     const days = weekEnding(now)

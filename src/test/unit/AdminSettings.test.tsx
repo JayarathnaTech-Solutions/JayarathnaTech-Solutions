@@ -8,6 +8,9 @@ import { bankDetailsSnapshot } from '../support/firestoreFakes'
 jest.mock('firebase/firestore', () => ({
     ...jest.requireActual<typeof import('firebase/firestore')>('firebase/firestore'),
     getDoc: jest.fn(),
+    // The computers section under the form has its own tests.
+    getDocs: jest.fn(() => Promise.resolve({ docs: [] })),
+    onSnapshot: jest.fn(() => () => {}),
 }))
 
 const mockedGetDoc = jest.mocked(getDoc)

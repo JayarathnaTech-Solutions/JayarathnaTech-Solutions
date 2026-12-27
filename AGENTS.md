@@ -14,7 +14,7 @@ route trees in `src/App.tsx`:
   Projects, Companies, Testimonials, Work, Accounts (Quotes with AI requirement refinement,
   optional 50/50 split and bank details on the PDF; Invoices; Receipts; Expenses; Reports),
   Customers (contact records, no login), Agreements, Staff, Settings (the one
-  company bank account).
+  company bank account; the computers whose Claude has the AI team).
 
 There is no customer login. The old engagements feature and `/portal` were removed; see
 "Invoices and receipts" for what is left of their data.
@@ -81,7 +81,8 @@ line is a separate behavior-neutral refactoring commit (see Known gaps).
   - AI agents are on the same list. Those that work in the panel have a password login, made in
     the Firebase console and then marked email-verified; the rest have a doc id that is not an
     email (`ashen-perera`), so nobody can sign in as them
-  - Nobody else signs in; `customers` holds contact records
+  - Connected computers sign in anonymously (see Claude computers). Nobody else signs in; `customers` holds
+    contact records
 - **Cloudinary** — unsigned client-side uploads (`src/lib/cloudinary.ts`), with
   separate presets for public images and staff NIC images
 - **Vercel** — hosting (live at `www.jayarathnatechsolutions.com` +
@@ -250,8 +251,9 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 ## AI team on the Dashboard
 
 - The admin's Dashboard opens with what the AI agents did (`src/admin/components/dashboard/agents/`), from
-  `agentJobs`, `agentPackets` and `agentLimits/latest`. Only an admin may read them and no client may write them.
-- `scripts/agent-usage.mjs` writes them from the owner's computer, run by Claude Code hooks in the owner's
+  `agentJobs`, `agentPackets` and `agentLimits`. Only an admin may read them all; besides the script below, only
+  connected computers write there, each its own (see Claude computers).
+- `scripts/agent-usage.mjs` writes them from the owner's computer and connected ones, run by Claude Code hooks in the owner's
   `~/.claude/settings.json`. It uses the owner's firebase-tools sign-in, which rules don't apply to, so
   `scripts/agentUsage/store.cjs` refuses every other path. It must never block a session or save chat content.
 - The hook that starts work starts the session's one watcher, a process of its own that outlives the session, which updates running jobs every 5 s, or 10 s with
@@ -276,13 +278,32 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - The plan limits come from a Claude Code mod on the owner's computer (`session.measure`), which runs
   `agent-usage.mjs limits` when a figure moves. `planLimitsAt` turns a window to 0% once its reset time passes.
 - An agent's panel has a Skills tab. The 368 skills are listed in `src/content/agentSkills.json`; only the ids
-  switched **off** are stored, in `settings/agentSkills` (admin only), so a missing document means all on.
+  switched **off** are stored, in `settings/agentSkills` (admin; connected computers read it), so a missing document means all on.
 - `node scripts/agent-skills.mjs list <agent>` prints the ones that are on; each agent runs it before a job. It
   can only read that one document (`scripts/agentSkills/reader.cjs`). The skill texts are on the owner's
   computer, in `~/.claude/skills/jayarathnatechsolutions/library/`, never in this repo: they are other people's work.
   Rows with `"only": "laravel"` are left out unless a `composer.json` in the project, or in a folder at its root,
   requires Laravel.
 - `workItems.sentBack` goes up by one when a QA login fails a task or bug; the rules allow no other change to it.
+
+## Claude computers
+
+- Settings has "Connect a computer": the owner names it, copies one command and runs it on any computer with Claude
+  Code. `public/connect.mjs` installs the team there: agents, skills, `/team` and the hooks.
+- Each computer signs in as its own **anonymous** Firebase user, never with the owner's Firebase login. The command
+  holds a code that works once and for 15 minutes; using it creates `agentComputers/{uid}` and deletes the code in one
+  commit. Deleting that document in Settings ends all its access. Anonymous sign-in must stay switched on in the
+  Firebase console.
+- A connected computer may write only its own `agentJobs`, `agentPackets` and `agentLimits` (they carry its uid in
+  `computer`) and read `settings/agentSkills` and `agentBundle`. The owner's own computer writes no `computer` field
+  on jobs and is `main` in `agentLimits`.
+- `node scripts/agent-team.mjs publish` puts the team's files in `agentBundle`; run it after changing a skill, an agent
+  or an agent script, or other computers keep the old ones. `--dry-run` shows the size, `check` looks over the
+  owner's computer. The files run as hooks on those computers, so only the owner's script may write there.
+- `computer.json` beside `scripts/` is what makes the scripts use the computer's own sign-in
+  (`scripts/agentConnect/client.cjs`); without it they use firebase-tools.
+- Plan limits are saved per Claude account (a hash of its id) and shown by its email, so changing account never mixes
+  two accounts' figures. The desktop app and the terminal can be signed in to different accounts.
 
 ## Pull requests and the code reviewer
 
@@ -347,7 +368,7 @@ a role or page, update both, plus the rules tests.
   - The public site's content (projects, companies, testimonials) is changed by admin and editor only
   - HR opens `staffRecords` one at a time; a list would include the admin's
   - Counters only go up by one, and a new document must use the number just taken
-  - `agentJobs`, `agentPackets` and `agentLimits` are read by admin and written by no client
+  - `agentJobs`, `agentPackets` and `agentLimits` are read by admin; a connected computer writes only its own
   - Voiding is one-way and needs a reason; invoices and receipts are never deleted
   - URL fields must be `https://`
   - Catch-all `match /{document=**}` denies everything not listed

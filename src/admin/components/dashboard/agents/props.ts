@@ -263,13 +263,15 @@ export interface ITeamFailedProps {
 }
 
 export interface IPlanLimitsProps {
-    /** Undefined while loading, null when none are saved. */
-    limits: IAgentLimits | null | undefined
+    /** One per account, newest first. Undefined while loading, null when none are saved. */
+    limits: IAgentLimits[] | null | undefined
     now: Date
 }
 
 export interface ILimitBarProps {
     name: string
+    /** Shown instead of the name where there is little room. */
+    shortName?: string
     /** Null when there is no figure to show. */
     percent: number | null
     /** Said in place of a missing figure. */

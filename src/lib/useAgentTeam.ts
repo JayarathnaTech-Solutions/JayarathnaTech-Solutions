@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
+import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { agentJobFromDoc, agentLimitsFromDoc } from './agentJobs'
+import { limitsByAccount } from './agentMetrics'
 import type { IAgentJob, IAgentLimits } from '../types'
 
 /**
  * The newest AI agent jobs and the plan limits, live. `jobs` is null while
- * loading; `limits` is undefined while loading and null when none are saved.
+ * loading; `limits` holds one reading per Claude account, and is undefined while
+ * loading and null when none are saved.
  */
 export const useAgentTeam = () => {
     const [jobs, setJobs] = useState<IAgentJob[] | null>(null)
-    const [limits, setLimits] = useState<IAgentLimits | null | undefined>(undefined)
+    const [limits, setLimits] = useState<IAgentLimits[] | null | undefined>(undefined)
     const [error, setError] = useState(false)
     const [isUnreachable, setIsUnreachable] = useState(false)
     // A listener that failed is dead: retrying means opening new ones.
@@ -30,8 +32,11 @@ export const useAgentTeam = () => {
             fail,
         )
         const stopLimits = onSnapshot(
-            doc(db, 'agentLimits', 'latest'),
-            (snapshot) => setLimits(agentLimitsFromDoc(snapshot)),
+            collection(db, 'agentLimits'),
+            (snapshot) => {
+                const readings = limitsByAccount(snapshot.docs.flatMap((document) => agentLimitsFromDoc(document) ?? []))
+                setLimits(readings.length ? readings : null)
+            },
             fail,
         )
         return () => {
