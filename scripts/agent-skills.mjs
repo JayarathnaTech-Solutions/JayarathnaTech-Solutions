@@ -4,6 +4,7 @@
 //
 //   node scripts/agent-skills.mjs hook            (hook JSON on stdin)
 //   node scripts/agent-skills.mjs list <agent>    (the same text, as plain text)
+//   node scripts/agent-skills.mjs list <agent> <group>    (what each skill in a group is for)
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'

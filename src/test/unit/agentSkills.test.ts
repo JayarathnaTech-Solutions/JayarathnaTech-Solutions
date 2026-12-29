@@ -21,10 +21,10 @@ describe('the skill catalogue', () => {
         expect(unknown).toEqual([])
     })
 
-    it.each(AGENTS)('has at least 10 skills for %s', (agent) => {
+    it.each(AGENTS)('has at least 100 skills for %s', (agent) => {
         const skills = skillsOf(agent)
 
-        expect(skills.length).toBeGreaterThanOrEqual(10)
+        expect(skills.length).toBeGreaterThanOrEqual(100)
     })
 
     it('marks only Laravel skills as needing a kind of project', () => {

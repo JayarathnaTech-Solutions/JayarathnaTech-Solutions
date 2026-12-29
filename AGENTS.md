@@ -277,9 +277,10 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - "Tokens" is new input plus output. Cache reads are about ten times larger, so they are always shown apart.
 - The plan limits come from a Claude Code mod on the owner's computer (`session.measure`), which runs
   `agent-usage.mjs limits` when a figure moves. `planLimitsAt` turns a window to 0% once its reset time passes.
-- An agent's panel has a Skills tab. The 368 skills are listed in `src/content/agentSkills.json`; only the ids
+- An agent's panel has a Skills tab. The 1,410 skills are listed in `src/content/agentSkills.json`; only the ids
   switched **off** are stored, in `settings/agentSkills` (admin; connected computers read it), so a missing document means all on.
-- `node scripts/agent-skills.mjs list <agent>` prints the ones that are on; each agent runs it before a job. It
+- `node scripts/agent-skills.mjs list <agent>` prints the names of the ones that are on, by `group`; add a group to
+  read what each is for. Keep that text under 10,000 characters: Claude Code cuts a hook's text there. It
   can only read that one document (`scripts/agentSkills/reader.cjs`). The skill texts are on the owner's
   computer, in `~/.claude/skills/jayarathnatechsolutions/library/`, never in this repo: they are other people's work.
   Rows with `"only": "laravel"` are left out unless a `composer.json` in the project, or in a folder at its root,
