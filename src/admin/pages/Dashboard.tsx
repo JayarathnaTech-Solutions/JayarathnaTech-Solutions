@@ -157,9 +157,10 @@ export const Dashboard = () => {
     const [chosenCurrency, setChosenCurrency] = useState<Currency | null>(null)
 
     const records = data ? [...data.quotes, ...(data.billing?.invoices ?? [])] : []
-    const currency = chosenCurrency ?? mainCurrency(records)
     const allRecords = [...records, ...(data?.billing?.receipts ?? []), ...(data?.expenses ?? [])]
     const usesBothCurrencies = CURRENCIES.every((option) => allRecords.some((record) => record.currency === option))
+    // The switch goes when a live change leaves one currency; the choice must not outlive it.
+    const currency = (usesBothCurrencies && chosenCurrency) || mainCurrency(records)
 
     const renderContent = () => {
         // An error wins over older data still in memory: it may be out of date.
