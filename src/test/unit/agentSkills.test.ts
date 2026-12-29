@@ -2,9 +2,9 @@ import { describe, expect, it } from '@jest/globals'
 import catalogue from '../../content/agentSkills.json'
 import { offFromDoc, skillsOf } from '../../lib/agentSkills'
 
-const AGENTS = ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'dilini', 'sachini'] as const
-// The reviewer's rows are added separately, so nothing here may need them yet.
-const KNOWN = [...AGENTS, 'ruwan']
+const AGENTS = ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'ruwan', 'dilini', 'sachini'] as const
+// Reads of more at once are not counted: MOST_SKILLS_AT_ONCE in scripts/agentUsage/packets.cjs.
+const LARGEST_GROUP = 20
 
 describe('the skill catalogue', () => {
     it('has unique ids', () => {
@@ -16,7 +16,7 @@ describe('the skill catalogue', () => {
     })
 
     it('names only known agents', () => {
-        const unknown = catalogue.filter(({ agent }) => !KNOWN.includes(agent))
+        const unknown = catalogue.filter(({ agent }) => !AGENTS.some((known) => known === agent))
 
         expect(unknown).toEqual([])
     })
@@ -31,6 +31,18 @@ describe('the skill catalogue', () => {
         const other = catalogue.filter((skill) => 'only' in skill && skill.only !== 'laravel')
 
         expect(other).toEqual([])
+    })
+
+    it.each(AGENTS)('has no group too large to read at once for %s', (agent) => {
+        const sizes = new Map<string, number>()
+        for (const { group, only } of skillsOf(agent)) {
+            const name = group ?? only ?? 'core'
+            sizes.set(name, (sizes.get(name) ?? 0) + 1)
+        }
+
+        const tooLarge = [...sizes].filter(([, size]) => size > LARGEST_GROUP)
+
+        expect(tooLarge).toEqual([])
     })
 
     it('names every repo as owner/name', () => {
