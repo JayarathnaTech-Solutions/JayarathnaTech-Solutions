@@ -201,8 +201,10 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 - Render dialogs outside the sidebar and header. Both are sticky, so they are separate
   stacking layers and a dialog inside one is painted under the other.
 - Dashboard figures are pure functions in `src/lib/dashboardMetrics.ts`; `useDashboardData`
-  loads them and must not read invoices, receipts or customers for non-admins, because
-  the rules refuse those and one refused read fails the whole load.
+  keeps them live through listeners. Non-admins open none on money (invoices, receipts, engagements,
+  customers, expenses): the rules refuse them, and one refused listener puts the page in its error state.
+- "Left after expenses" is money received minus expenses, one currency at a time, negative when more
+  was spent. Never call it profit.
 
 ## Invoices and receipts
 

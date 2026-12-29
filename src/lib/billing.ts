@@ -1,4 +1,12 @@
-import { collection, doc, getDocs, runTransaction, serverTimestamp, type Transaction } from 'firebase/firestore'
+import {
+    collection,
+    doc,
+    getDocs,
+    runTransaction,
+    serverTimestamp,
+    type QueryDocumentSnapshot,
+    type Transaction,
+} from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { customerFromDoc, invoiceFromDoc, receiptFromDoc } from './firestore'
 import {
@@ -150,30 +158,42 @@ const withNames = (invoice: IInvoice, customers: ReadonlyMap<string, Customer>, 
     }
 }
 
-/** Every invoice and receipt, newest first. Admin only: the rules refuse everyone else. */
-export const loadBilling = async (): Promise<IBilling> => {
-    const [invoiceDocs, receiptDocs, engagements, customers] = await Promise.all([
-        getDocs(collection(db, 'invoices')),
-        getDocs(collection(db, 'receipts')),
-        getDocs(collection(db, 'engagements')),
-        getDocs(collection(db, 'customers')),
-    ])
-    const customersById = new Map(customers.docs.map((customer) => [customer.id, customerFromDoc(customer)]))
-    const titles = new Map(engagements.docs.map((engagement) => [engagement.id, engagement.data().title as string]))
-    const newestFirst = <T extends { createdAt: string }>(items: T[]) =>
-        [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+const newestFirst = <T extends { createdAt: string }>(items: T[]) =>
+    [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+/** Turns the documents of the four billing collections into what is shown, newest first. */
+export const joinBilling = (
+    invoiceDocs: QueryDocumentSnapshot[],
+    receiptDocs: QueryDocumentSnapshot[],
+    engagementDocs: QueryDocumentSnapshot[],
+    customerDocs: QueryDocumentSnapshot[],
+): IBilling => {
+    const customersById = new Map(customerDocs.map((customer) => [customer.id, customerFromDoc(customer)]))
+    const titles = new Map(engagementDocs.map((engagement) => [engagement.id, engagement.data().title as string]))
 
     const invoices = joinSplitInvoices(
         dropAbandonedInvoices(
-            invoiceDocs.docs.map((invoice) => withNames(invoiceFromDoc(invoice), customersById, titles)),
+            invoiceDocs.map((invoice) => withNames(invoiceFromDoc(invoice), customersById, titles)),
             new Set(titles.keys()),
         ),
     )
     const shownIds = new Set(invoices.flatMap((invoice) => invoice.partIds))
-    const receipts = receiptDocs.docs.map(receiptFromDoc).filter((receipt) => shownIds.has(receipt.invoiceId))
+    const receipts = receiptDocs.map(receiptFromDoc).filter((receipt) => shownIds.has(receipt.invoiceId))
 
     return {
         invoices: newestFirst(invoices),
         receipts: newestFirst([...receipts, ...oldPaymentReceipts(invoices)]),
     }
+}
+
+/** Every invoice and receipt, newest first. Admin only: the rules refuse everyone else. */
+export const loadBilling = async (): Promise<IBilling> => {
+    const [invoices, receipts, engagements, customers] = await Promise.all([
+        getDocs(collection(db, 'invoices')),
+        getDocs(collection(db, 'receipts')),
+        getDocs(collection(db, 'engagements')),
+        getDocs(collection(db, 'customers')),
+    ])
+
+    return joinBilling(invoices.docs, receipts.docs, engagements.docs, customers.docs)
 }

@@ -6,9 +6,12 @@ import type { IExpense, IExpenseInput } from '../types'
 
 const COLLECTION = 'expenses'
 
+/** Every expense, newest first. */
+export const expensesQuery = () => query(collection(db, COLLECTION), orderBy('spentOn', 'desc'))
+
 /** Every expense, newest first. Admin only: the rules refuse everyone else. */
 export const loadExpenses = async (): Promise<IExpense[]> => {
-    const snapshot = await getDocs(query(collection(db, COLLECTION), orderBy('spentOn', 'desc')))
+    const snapshot = await getDocs(expensesQuery())
     return snapshot.docs.map(expenseFromDoc)
 }
 

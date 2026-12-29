@@ -1,39 +1,39 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
 import {
     buildSalesTrend,
     buildTransactions,
-    countPerWeek,
-    formatCompactMoney,
+    formatMoney,
     lastMonths,
     mainCurrency,
     paymentBreakdown,
     quoteBreakdown,
     quotedAmounts,
-    receivedAmounts,
     totalsByMonth,
 } from '../../lib/dashboardMetrics'
 import { invoiceStatus, toDay } from '../../lib/invoices'
 import { useDashboardData } from '../../lib/useDashboardData'
 import { useAuth } from '../AuthContext'
-import { PendingTestimonials, TaskCounts } from '../components/dashboard/ActivityCards'
 import { AiTeam } from '../components/dashboard/agents/AiTeam'
-import { InsightBar } from '../components/dashboard/InsightBar'
-import { MetricCard } from '../components/dashboard/MetricCard'
-import { RevenueBreakdown } from '../components/dashboard/RevenueBreakdown'
-import { SalesTrendChart } from '../components/dashboard/SalesTrendChart'
-import { TransactionsTable } from '../components/dashboard/TransactionsTable'
-import type { Currency, IDashboardData, IDashboardTask, InvoiceStatus } from '../../types'
+import { AtAGlance } from '../components/dashboard/AtAGlance'
+import { Breakdown } from '../components/dashboard/Breakdown'
+import { CurrencySwitch } from '../components/dashboard/CurrencySwitch'
+import { DashboardError, DashboardLoading } from '../components/dashboard/DashboardStates'
+import { LeftCard } from '../components/dashboard/LeftCard'
+import { NoticeRow } from '../components/dashboard/NoticeRow'
+import { PendingTestimonials } from '../components/dashboard/PendingTestimonials'
+import { RecentInvoices } from '../components/dashboard/RecentInvoices'
+import { gridClass } from '../components/dashboard/styles'
+import { ThisMonth } from '../components/dashboard/ThisMonth'
+import { TrendChart } from '../components/dashboard/TrendChart'
+import type { Currency, IDashboardData, IDashboardTask, IMonthFigure, InvoiceStatus } from '../../types'
 
-const METRIC_MONTHS = 5
-const TREND_MONTHS = 8
-const QUOTE_WEEKS = 12
+const METRIC_MONTHS = 2
+const TREND_MONTHS = 6
 const CURRENCIES: Currency[] = ['LKR', 'USD']
 
-interface CurrencySwitchProps {
-    currency: Currency
-    onChange: (currency: Currency) => void
-}
+// Paid, due, overdue; and accepted, sent, draft.
+const PAYMENT_FILLS = ['bg-admin-accent', 'border border-admin-body', 'bg-admin-danger']
+const QUOTE_FILLS = ['bg-admin-accent', 'border border-admin-body', 'bg-admin-label']
 
 const oncePerDate = (items: { createdAt: string }[]) => items.map((item) => ({ date: item.createdAt, amount: 1 }))
 
@@ -60,145 +60,90 @@ const listTasks = (data: IDashboardData): IDashboardTask[] => [
     { label: 'Total projects', count: data.projects.length, to: '/admin/projects' },
 ]
 
-// The one thing most worth doing next, money first.
-const pickInsight = (data: IDashboardData): { text: string; to: string | null } => {
-    const overdue = countStatuses(data, ['overdue'])
-    const testimonials = data.pendingTestimonialsCount
-
-    if (overdue > 0) {
-        return {
-            text: overdue === 1 ? '1 invoice is overdue' : `${overdue} invoices are overdue`,
-            to: '/admin/invoices?status=overdue',
-        }
-    }
-    if (testimonials > 0) {
-        return {
-            text: testimonials === 1 ? '1 testimonial is waiting for approval' : `${testimonials} testimonials are waiting for approval`,
-            to: '/admin/testimonials',
-        }
-    }
-    return { text: 'You are all caught up', to: null }
-}
-
-const CurrencySwitch = ({ currency, onChange }: CurrencySwitchProps) => (
-    <div role="group" aria-label="Currency" className="flex rounded-lg border border-admin-line-strong bg-admin-surface p-0.5">
-        {CURRENCIES.map((option) => (
-            <button
-                key={option}
-                type="button"
-                aria-pressed={option === currency}
-                onClick={() => onChange(option)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-200 ease-in-out ${
-                    option === currency ? 'bg-admin-accent/15 text-admin-accent-light' : 'text-admin-body hover:text-white'
-                }`}
-            >
-                {option}
-            </button>
-        ))}
-    </div>
-)
-
-const ErrorBanner = ({ onDismiss }: { onDismiss: () => void }) => (
-    <div
-        role="alert"
-        className="flex items-center justify-between gap-3 rounded-xl border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger"
-    >
-        <span>Couldn&rsquo;t load dashboard data — try refreshing.</span>
-        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="hover:text-white">
-            <X size={16} aria-hidden="true" />
-        </button>
-    </div>
-)
-
-const Loading = () => (
-    <div role="status" aria-label="Loading dashboard" className="animate-pulse space-y-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="h-34 rounded-xl border border-admin-line bg-admin-surface" />
-            ))}
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="h-92 rounded-xl border border-admin-line bg-admin-surface lg:col-span-8" />
-            <div className="h-92 rounded-xl border border-admin-line bg-admin-surface lg:col-span-4" />
-        </div>
-        <div className="h-72 rounded-xl border border-admin-line bg-admin-surface" />
-    </div>
-)
-
-const Metrics = ({ data, currency, now }: { data: IDashboardData; currency: Currency; now: Date }) => {
+const listMonthFigures = (data: IDashboardData, currency: Currency, now: Date): IMonthFigure[] => {
     const months = lastMonths(now, METRIC_MONTHS)
-    const money = (amount: number) => formatCompactMoney(amount, currency)
+    const countOf = (items: { createdAt: string }[]) => totalsByMonth(oncePerDate(items), months)
+    const newQuotes = { label: 'New quotes', note: 'Drafts included', totals: countOf(data.quotes) }
+    const quoted = {
+        label: 'Quoted this month',
+        note: `Sent and accepted, in ${currency}`,
+        totals: totalsByMonth(quotedAmounts(data.quotes, currency), months),
+        format: (amount: number) => formatMoney(amount, currency),
+    }
 
-    return (
-        <div className={`grid grid-cols-1 gap-4 ${data.billing ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'}`}>
-            {data.billing && (
-                <MetricCard
-                    title="Received this month"
-                    hint={`Payments received in ${currency}`}
-                    monthlyTotals={totalsByMonth(receivedAmounts(data.billing, currency), months)}
-                    format={money}
-                />
-            )}
-            <MetricCard
-                title="Quoted this month"
-                hint={`Sent and accepted quotes in ${currency}`}
-                monthlyTotals={totalsByMonth(quotedAmounts(data.quotes, currency), months)}
-                format={money}
-            />
-            {data.billing && (
-                <MetricCard
-                    title="New invoices"
-                    hint="Invoices issued this month, void ones left out"
-                    monthlyTotals={totalsByMonth(oncePerDate(data.billing.invoices.filter((invoice) => !invoice.voidedAt)), months)}
-                />
-            )}
-            <MetricCard
-                title="New quotes"
-                hint="Quotes created this month, drafts included"
-                monthlyTotals={totalsByMonth(oncePerDate(data.quotes), months)}
-            />
-            {!data.billing && (
-                <MetricCard
-                    title="New projects"
-                    hint="Portfolio projects added this month"
-                    monthlyTotals={totalsByMonth(oncePerDate(data.projects), months)}
-                />
-            )}
-        </div>
-    )
+    if (!data.billing) {
+        return [quoted, newQuotes, { label: 'New projects', note: 'Added to the portfolio', totals: countOf(data.projects) }]
+    }
+
+    const issued = data.billing.invoices.filter((invoice) => !invoice.voidedAt)
+
+    return [quoted, { label: 'New invoices', note: 'Void ones left out', totals: countOf(issued) }, newQuotes]
 }
 
 const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: Currency }) => {
     const now = new Date()
     const today = toDay(now)
-    const invoices = data.billing?.invoices ?? null
-    const insight = pickInsight(data)
+    const { billing, expenses } = data
+    const points = buildSalesTrend({
+        quotes: data.quotes,
+        billing,
+        expenses,
+        currency,
+        months: lastMonths(now, TREND_MONTHS),
+    })
+    const month = points[points.length - 1]
+    const excluded = expenses?.find((expense) => expense.currency !== currency && expense.spentOn.startsWith(month.key))
+
+    const chart = <TrendChart points={points} currency={currency} />
+    const thisMonth = <ThisMonth monthName={month.name} figures={listMonthFigures(data, currency, now)} />
 
     return (
         <>
-            <Metrics data={data} currency={currency} now={now} />
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <SalesTrendChart
-                    points={buildSalesTrend({
-                        quotes: data.quotes,
-                        billing: data.billing,
-                        currency,
-                        months: lastMonths(now, TREND_MONTHS),
-                    })}
-                    currency={currency}
-                />
-                <RevenueBreakdown
-                    title={invoices ? 'Revenue breakdown' : 'Quote breakdown'}
-                    totalLabel={invoices ? 'invoiced' : 'in total'}
-                    rows={invoices ? paymentBreakdown(invoices, currency, today) : quoteBreakdown(data.quotes, currency)}
-                    currency={currency}
-                    weeklyQuotes={countPerWeek(data.quotes.map((quote) => quote.createdAt), now, QUOTE_WEEKS)}
-                    insight={<InsightBar text={insight.text} to={insight.to} showSettings={data.billing !== null} />}
-                />
-            </div>
-            {invoices && <TransactionsTable transactions={buildTransactions(invoices, today)} />}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <TaskCounts tasks={listTasks(data)} />
+            <NoticeRow overdueCount={countStatuses(data, ['overdue'])} testimonialCount={data.pendingTestimonialsCount} />
+            {billing ? (
+                <>
+                    <div className={`${gridClass} xl:grid-cols-3`}>
+                        <LeftCard
+                            month={month}
+                            previous={points[points.length - 2]}
+                            currency={currency}
+                            excludedCurrency={excluded?.currency ?? null}
+                        />
+                        {chart}
+                    </div>
+                    <div className={`${gridClass} lg:grid-cols-2`}>
+                        <Breakdown
+                            title="Invoices: paid, due and overdue"
+                            note={`All ${currency} invoices to date. Expenses are not part of this.`}
+                            rows={paymentBreakdown(billing.invoices, currency, today)}
+                            fills={PAYMENT_FILLS}
+                            totalLabel="Total invoiced"
+                            emptyText={`No ${currency} invoices yet.`}
+                            currency={currency}
+                        />
+                        {thisMonth}
+                    </div>
+                    <RecentInvoices transactions={buildTransactions(billing.invoices, today)} />
+                </>
+            ) : (
+                <>
+                    {chart}
+                    <div className={`${gridClass} lg:grid-cols-2`}>
+                        <Breakdown
+                            title="Quotes by status"
+                            note={`All ${currency} quotes to date`}
+                            rows={quoteBreakdown(data.quotes, currency)}
+                            fills={QUOTE_FILLS}
+                            totalLabel="Total quoted"
+                            emptyText={`No ${currency} quotes yet.`}
+                            currency={currency}
+                        />
+                        {thisMonth}
+                    </div>
+                </>
+            )}
+            <div className={`${gridClass} lg:grid-cols-2`}>
+                <AtAGlance tasks={listTasks(data)} showSettings={billing !== null} />
                 <PendingTestimonials testimonials={data.pendingTestimonials} />
             </div>
         </>
@@ -207,28 +152,45 @@ const DashboardContent = ({ data, currency }: { data: IDashboardData; currency: 
 
 export const Dashboard = () => {
     const { staff } = useAuth()
-    const { data, error } = useDashboardData(staff.role === 'admin')
-    const [dismissed, setDismissed] = useState(false)
+    const isAdmin = staff.role === 'admin'
+    const { data, error, retry } = useDashboardData(isAdmin)
     const [chosenCurrency, setChosenCurrency] = useState<Currency | null>(null)
 
     const records = data ? [...data.quotes, ...(data.billing?.invoices ?? [])] : []
     const currency = chosenCurrency ?? mainCurrency(records)
-    const usesBothCurrencies = CURRENCIES.every((option) => records.some((record) => record.currency === option))
+    const allRecords = [...records, ...(data?.billing?.receipts ?? []), ...(data?.expenses ?? [])]
+    const usesBothCurrencies = CURRENCIES.every((option) => allRecords.some((record) => record.currency === option))
+
+    const renderContent = () => {
+        // An error wins over older data still in memory: it may be out of date.
+        if (error) return <DashboardError onRetry={retry} />
+        if (data === null) return <DashboardLoading showsMoney={isAdmin} />
+        return <DashboardContent data={data} currency={currency} />
+    }
 
     return (
-        <div className="space-y-4">
-            <div className="flex min-h-9 items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
-                {usesBothCurrencies && <CurrencySwitch currency={currency} onChange={setChosenCurrency} />}
-            </div>
-            {error && !dismissed && <ErrorBanner onDismiss={() => setDismissed(true)} />}
-            {/* Loads and fails on its own; the padding makes the gap below it 24px. */}
-            {staff.role === 'admin' && (
-                <div className="pb-2">
-                    <AiTeam />
+        <div>
+            <div className="space-y-4">
+                <div className="flex min-h-9 items-center">
+                    <h1 className="text-2xl font-semibold text-white">Dashboard</h1>
                 </div>
-            )}
-            {data === null ? <Loading /> : !error && <DashboardContent data={data} currency={currency} />}
+                {/* Loads and fails on its own. */}
+                {isAdmin && (
+                    <div className="pb-2">
+                        <AiTeam />
+                    </div>
+                )}
+            </div>
+            {/* The scroll margin keeps a focused control clear of the sticky top bar. */}
+            <div className="mt-10 space-y-4 sm:space-y-6 [&_a]:scroll-mt-20 [&_button]:scroll-mt-20 [&_input]:scroll-mt-20">
+                <div className="flex min-h-11 items-center justify-between gap-3 lg:min-h-9">
+                    <h2 className="text-xl font-semibold text-white">{isAdmin ? 'Money' : 'Quotes'}</h2>
+                    {!error && data && usesBothCurrencies && (
+                        <CurrencySwitch currencies={CURRENCIES} currency={currency} onChange={setChosenCurrency} />
+                    )}
+                </div>
+                {renderContent()}
+            </div>
         </div>
     )
 }

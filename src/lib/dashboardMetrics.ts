@@ -5,6 +5,7 @@ import type {
     IBreakdownRow,
     IBilling,
     IDatedAmount,
+    IExpense,
     IInvoice,
     IMonthBucket,
     ISalesTrendPoint,
@@ -13,18 +14,10 @@ import type {
     QuoteStatus,
 } from '../types'
 
-const DAY_MS = 24 * 60 * 60 * 1000
-const WEEK_MS = 7 * DAY_MS
-
-// An empty month still gets a stub, so a quiet month reads as "zero" and not
-// as a missing bar; anything above zero starts well clear of that stub.
-const EMPTY_BAR_HEIGHT = 8
-const MIN_BAR_HEIGHT = 30
-const MAX_BAR_HEIGHT = 95
-
 const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 
-const sumAmounts = (items: { amount: number }[]) => roundMoney(items.reduce((sum, item) => sum + item.amount, 0))
+// The added zero turns -0, which would print as "-0", into 0.
+const sumAmounts = (items: { amount: number }[]) => roundMoney(items.reduce((sum, item) => sum + item.amount, 0)) + 0
 
 export const lastMonths = (now: Date, count: number): IMonthBucket[] =>
     Array.from({ length: count }, (_, index) => {
@@ -42,12 +35,9 @@ export const lastMonths = (now: Date, count: number): IMonthBucket[] =>
 export const totalsByMonth = (items: IDatedAmount[], months: IMonthBucket[]): number[] =>
     months.map((month) => sumAmounts(items.filter((item) => monthKey(new Date(item.date)) === month.key)))
 
-/** Whole-percent change, or null when there was nothing to compare against. */
+/** Whole-percent change, or null after zero or a loss, where a percentage means nothing. */
 export const percentChange = (current: number, previous: number): number | null =>
-    previous === 0 ? null : Math.round(((current - previous) / previous) * 100)
-
-export const sparklineHeight = (value: number, max: number): number =>
-    value <= 0 || max <= 0 ? EMPTY_BAR_HEIGHT : MIN_BAR_HEIGHT + (value / max) * (MAX_BAR_HEIGHT - MIN_BAR_HEIGHT)
+    previous <= 0 ? null : Math.round(((current - previous) / previous) * 100)
 
 /** Four even steps from zero to a round number at or above `max`. */
 export const axisTicks = (max: number): number[] => {
@@ -57,6 +47,24 @@ export const axisTicks = (max: number): number[] => {
     const ceiling = [1, 2, 4, 5, 8, 10].map((step) => step * magnitude).find((step) => step >= max) ?? 10 * magnitude
 
     return [0, 1, 2, 3, 4].map((step) => (ceiling / 4) * step)
+}
+
+/** Ascending round steps that cover `min` to `max` and always include zero. */
+export const signedAxisTicks = (min: number, max: number): number[] => {
+    const low = Math.min(min, 0)
+    const high = Math.max(max, 0)
+    if (low === high) return [0]
+
+    const rough = (high - low) / 4
+    const magnitude = 10 ** Math.floor(Math.log10(rough))
+    const step = [1, 2, 2.5, 5].map((size) => size * magnitude).find((size) => size >= rough) ?? 10 * magnitude
+    const first = Math.floor(low / step)
+
+    return Array.from(
+        { length: Math.ceil(high / step) - first + 1 },
+        // Trims the float dust of multiplying a fractional step.
+        (_, index) => Number(((first + index) * step).toPrecision(12)) + 0,
+    )
 }
 
 /** The currency most records use. Amounts in different currencies are never added together. */
@@ -85,21 +93,43 @@ export const receivedAmounts = ({ receipts }: IBilling, currency: Currency): IDa
         .filter((receipt) => receipt.currency === currency && !receipt.voidedAt)
         .map((receipt) => ({ date: noonOf(receipt.paymentDate), amount: receipt.amount }))
 
+export const expenseAmounts = (expenses: IExpense[], currency: Currency): IDatedAmount[] =>
+    expenses
+        .filter((expense) => expense.currency === currency)
+        .map((expense) => ({ date: noonOf(expense.spentOn), amount: expense.amount }))
+
+/** Money received as positive amounts and expenses as negative ones. */
+export const leftAmounts = (billing: IBilling, expenses: IExpense[], currency: Currency): IDatedAmount[] => [
+    ...receivedAmounts(billing, currency),
+    ...expenseAmounts(expenses, currency).map(({ date, amount }) => ({ date, amount: -amount })),
+]
+
 export const buildSalesTrend = ({
     quotes,
     billing,
+    expenses,
     currency,
     months,
 }: {
     quotes: Quote[]
     billing: IBilling | null
+    expenses: IExpense[] | null
     currency: Currency
     months: IMonthBucket[]
 }): ISalesTrendPoint[] => {
     const quoted = totalsByMonth(quotedAmounts(quotes, currency), months)
     const received = billing ? totalsByMonth(receivedAmounts(billing, currency), months) : null
 
-    return months.map((month, index) => ({ ...month, quoted: quoted[index], received: received ? received[index] : null }))
+    const spent = expenses ? totalsByMonth(expenseAmounts(expenses, currency), months) : null
+    const left = billing && expenses ? totalsByMonth(leftAmounts(billing, expenses, currency), months) : null
+
+    return months.map((month, index) => ({
+        ...month,
+        quoted: quoted[index],
+        received: received?.[index] ?? null,
+        spent: spent?.[index] ?? null,
+        left: left?.[index] ?? null,
+    }))
 }
 
 export const paymentBreakdown = (invoices: IInvoice[], currency: Currency, today: string): IBreakdownRow[] => {
@@ -108,7 +138,7 @@ export const paymentBreakdown = (invoices: IInvoice[], currency: Currency, today
     const owed = (group: IInvoice[]) => sumAmounts(group.map((invoice) => ({ amount: invoiceBalance(invoice) })))
 
     return [
-        { label: 'Received', amount: sumAmounts(counted.map((invoice) => ({ amount: invoice.amountPaid }))) },
+        { label: 'Paid', amount: sumAmounts(counted.map((invoice) => ({ amount: invoice.amountPaid }))) },
         { label: 'Due', amount: owed(counted.filter((invoice) => !isOverdue(invoice))) },
         { label: 'Overdue', amount: owed(counted.filter(isOverdue)) },
     ]
@@ -128,14 +158,6 @@ export const quoteBreakdown = (quotes: Quote[], currency: Currency): IBreakdownR
         { label: 'Draft', amount: amountWith('draft') },
     ]
 }
-
-/** How many dates fall in each seven-day step back from now, oldest first. */
-export const countPerWeek = (dates: string[], now: Date, weeks: number): number[] =>
-    Array.from({ length: weeks }, (_, index) => {
-        const weeksAgo = weeks - 1 - index
-
-        return dates.filter((date) => Math.floor((now.getTime() - new Date(date).getTime()) / WEEK_MS) === weeksAgo).length
-    })
 
 const summarizeItems = ({ items: [first, ...others] }: IInvoice) =>
     others.length === 0 ? first.name : `${first.name} + ${others.length} more`
@@ -171,6 +193,10 @@ export const totalsByCurrency = (items: { currency: Currency; amount: number }[]
 export const formatMoney = (amount: number, currency: Currency) =>
     `${currencyPrefixes[currency]}${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 
-/** For cards and axes, where a full figure doesn't fit. */
-export const formatCompactMoney = (amount: number, currency: Currency) =>
-    `${currencyPrefixes[currency]}${amount.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 })}`
+/** A loss reads "−Rs. 12,500" (a true minus sign, first), never "Rs. -12,500". */
+export const formatSignedMoney = (amount: number, currency: Currency) =>
+    `${amount < 0 ? '−' : ''}${formatMoney(Math.abs(amount), currency)}`
+
+/** For chart axes: short, and without the currency, which the chart names once. */
+export const formatAxisValue = (value: number) =>
+    `${value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 })}`
