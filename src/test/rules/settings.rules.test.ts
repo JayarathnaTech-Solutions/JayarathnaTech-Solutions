@@ -149,7 +149,7 @@ describe('settings/agentSkills', () => {
         await assertFails(updateDoc(skills(db()), switches()))
     })
 
-    it.each([0, 1, 200, 600])('lets admin create it with %i ids', async (count) => {
+    it.each([0, 1, 200, 2000])('lets admin create it with %i ids', async (count) => {
         await assertSucceeds(setDoc(skills(adminDb()), switches(ids(count))))
     })
 
@@ -174,7 +174,7 @@ describe('settings/agentSkills', () => {
         ['no off', { updatedAt: serverTimestamp() }],
         ['no updatedAt', { off: [] }],
         ['text for updatedAt', { off: [], updatedAt: 'today' }],
-        ['601 ids', switches(ids(601))],
+        ['2001 ids', switches(ids(2001))],
     ])('refuses %s from admin', async (_what, data) => {
         await assertFails(setDoc(skills(adminDb()), data))
     })

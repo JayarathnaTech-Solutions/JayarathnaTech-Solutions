@@ -5,13 +5,15 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import catalogue from '../../content/agentSkills.json'
 import { answer } from '../../../scripts/agentSkills/answer.cjs'
 import { createReader } from '../../../scripts/agentSkills/reader.cjs'
 
 const DOCUMENT = '/projects/demo/databases/(default)/documents/settings/agentSkills'
 const CATALOGUE = [
-    { id: 'vue', agent: 'kavindu', about: 'Vue screens' },
+    { id: 'vue', agent: 'kavindu', about: 'Vue screens', group: 'frameworks' },
     { id: 'shadcn', agent: 'kavindu', about: 'Ready parts' },
+    { id: 'nuxt', agent: 'kavindu', about: 'Nuxt sites', group: 'frameworks' },
     { id: 'gone', agent: 'kavindu', about: 'Has no file' },
     { id: 'runbook', agent: 'isuru', about: 'Steps to run it' },
 ]
@@ -56,11 +58,11 @@ describe('the hook', () => {
         })
     })
 
-    it('says where the skills are once, then gives each one that is on a line', async () => {
+    it('says where the skills are once, then names the ones that are on by group', async () => {
         const context = contextOf(await answer(['hook'], start(), deps()))
 
-        expect(context).toContain(`Your 2 skills that are switched on, each in ${skillFile('kavindu', '<name>')}:\n`)
-        expect(context).toContain('\n- vue: Vue screens\n')
+        expect(context).toContain(`Your 3 skills that are switched on, by group, each in ${skillFile('kavindu', '<name>')}:\n`)
+        expect(context).toContain('\n- frameworks: vue, nuxt\n- core: shadcn\n')
         expect(context).not.toContain('runbook')
     })
 
@@ -78,18 +80,17 @@ describe('the hook', () => {
 
         const context = contextOf(await answer(['hook'], start(), deps()))
 
-        expect(context).not.toContain('- vue:')
-        expect(context).toContain('- shadcn:')
+        expect(context).toContain('\n- core: shadcn\n- frameworks: nuxt\n')
     })
 
     it('leaves out a skill whose file is missing', async () => {
         const context = contextOf(await answer(['hook'], start(), deps()))
 
-        expect(context).not.toContain('- gone:')
+        expect(context).not.toContain('gone')
     })
 
     it('says nothing when every skill is off', async () => {
-        readOff.mockResolvedValue(['vue', 'shadcn'])
+        readOff.mockResolvedValue(['vue', 'nuxt', 'shadcn'])
 
         const output = await answer(['hook'], start(), deps())
 
@@ -102,7 +103,7 @@ describe('the hook', () => {
 
         const output = await answer(['hook'], start({ agent_type: 'general-purpose' }), deps())
 
-        expect(contextOf(output)).toContain('- runbook:')
+        expect(contextOf(output)).toContain('- core: runbook')
     })
 
     it.each([
@@ -132,7 +133,13 @@ describe('list', () => {
         expect(listed).toBe(hooked)
     })
 
-    it.each([[[]], [['list']], [['list', 'nobody']], [['other']]])('says nothing to %j', async (args) => {
+    it('says what each skill in a group is for', async () => {
+        const text = await answer(['list', 'kavindu', 'frameworks'], '', deps())
+
+        expect(text).toBe('- vue: Vue screens\n- nuxt: Nuxt sites')
+    })
+
+    it.each([[[]], [['list']], [['list', 'nobody']], [['list', 'kavindu', 'no such group']], [['other']]])('says nothing to %j', async (args) => {
         const output = await answer(args, '', deps())
 
         expect(output).toBe('')
@@ -178,14 +185,14 @@ describe('skills only for Laravel projects', () => {
 
         const text = await listed(project)
 
-        expect(text).toContain('- eloquent:')
+        expect(text).toContain('- laravel: eloquent, blade')
     })
 
     it('are left out elsewhere, with one line saying so', async () => {
         const context = await hooked(project)
 
         expect(context).toContain('Your 1 skills')
-        expect(context).not.toContain('- eloquent:')
+        expect(context).not.toContain('eloquent')
         expect(context.split('\n').filter((line) => line === NOTE)).toHaveLength(1)
     })
 
@@ -195,7 +202,7 @@ describe('skills only for Laravel projects', () => {
 
         const text = await listed(project)
 
-        expect(text).toContain('- eloquent:')
+        expect(text).toContain('- laravel: eloquent, blade')
     })
 
     it.each(['vendor', 'node_modules', '.cache'])('are left out when only %s holds Laravel', async (name) => {
@@ -245,6 +252,26 @@ describe('skills only for Laravel projects', () => {
     })
 })
 
+describe('the real catalogue', () => {
+    const HOOK_LIMIT = 10_000
+
+    it.each([...new Set(catalogue.map(({ agent }) => agent))])('fits in what a hook may say, for %s', async (agent) => {
+        for (const { id } of catalogue.filter((skill) => skill.agent === agent)) {
+            mkdirSync(path.dirname(skillFile(agent, id)), { recursive: true })
+            writeFileSync(skillFile(agent, id), '# skill')
+        }
+        const project = path.join(folder, 'laravel')
+        mkdirSync(path.join(project, '.git'), { recursive: true })
+        writeFileSync(path.join(project, 'composer.json'), '{"require":{"laravel/framework":"*"}}')
+
+        const text = await answer(['list', agent], '', { ...deps(), catalogue, cwd: project })
+
+        expect(text).toContain('Skills used')
+        // The folders are longer on a real computer than here.
+        expect(text.length).toBeLessThan(HOOK_LIMIT - 500)
+    }, 20_000)
+})
+
 describe('the kept answer', () => {
     const list = () => answer(['list', 'kavindu'], '', deps())
 
@@ -262,8 +289,8 @@ describe('the kept answer', () => {
 
         const text = await list()
 
-        expect(text).not.toContain('- vue:')
-        expect(text).toContain('- shadcn:')
+        expect(text).toContain('\n- frameworks: nuxt\n')
+        expect(text).toContain('- core: shadcn')
     })
 
     it('is used when there is no answer in 6 s', async () => {
@@ -279,7 +306,7 @@ describe('the kept answer', () => {
         await pending
 
         expect(early).toBeNull()
-        expect(text).not.toContain('- vue:')
+        expect(text).toContain('\n- frameworks: nuxt\n')
     })
 
     it.each([['there is none', null], ['it is broken', '{'], ['it has the wrong shape', '{"off":"vue"}']])(
@@ -290,7 +317,7 @@ describe('the kept answer', () => {
 
             const text = await list()
 
-            expect(text).toContain('- vue:')
+            expect(text).toContain('- frameworks: vue, nuxt')
         },
     )
 
@@ -371,6 +398,6 @@ describe('the script', () => {
         const { status, stdout } = run(['hook'], start())
 
         expect(status).toBe(0)
-        expect(contextOf(stdout)).toContain('- shadcn:')
+        expect(contextOf(stdout)).toContain('shadcn')
     }, 20_000)
 })

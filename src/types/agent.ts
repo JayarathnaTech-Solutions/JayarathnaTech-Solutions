@@ -119,6 +119,8 @@ export interface IAgentSkill {
     about: string
     /** Given to the agent only in that kind of project. */
     only?: 'laravel'
+    /** Kind of work, such as `motion`; an agent gets its skills by group. */
+    group?: string
     /** `owner/name` on GitHub; none means it is our own. */
     repo?: string
     stars?: number
