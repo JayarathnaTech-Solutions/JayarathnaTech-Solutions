@@ -498,6 +498,15 @@ describe('packets from a transcript', () => {
         expect(totals.skills).toEqual(['api-design-principles', 'codebase-design'])
     })
 
+    it('counts every skill of the largest group read at once', () => {
+        const ids = agentSkills.slice(0, 20).map(({ id }) => id)
+        const command = `for s in ${ids.join(' ')}; do cat ${LIBRARY}/$s/SKILL.md; done`
+
+        const { totals } = read([ask('b'), says('m1', [toolUse('t1', 'Bash', { command })]), back('t1', 'text')])
+
+        expect([...totals.skills].sort()).toEqual([...ids].sort())
+    })
+
     it.each([
         ['one that isn’t on the list', `for s in SECRET my-token; do cat ${LIBRARY}/$s/SKILL.md; done`],
         ['a skill only named, not read', `ls ${LIBRARY}/api-design-principles; echo SKILL.md`],
