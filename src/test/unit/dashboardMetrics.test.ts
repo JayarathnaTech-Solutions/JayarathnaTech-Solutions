@@ -3,18 +3,20 @@ import {
     axisTicks,
     buildSalesTrend,
     buildTransactions,
-    countPerWeek,
+    expenseAmounts,
     filterTransactions,
-    formatCompactMoney,
+    formatAxisValue,
+    formatSignedMoney,
     lastMonths,
+    leftAmounts,
     mainCurrency,
     paymentBreakdown,
     percentChange,
-    sparklineHeight,
+    signedAxisTicks,
     totalsByCurrency,
     totalsByMonth,
 } from '../../lib/dashboardMetrics'
-import { buildBillingContact, buildInvoice, buildQuote, buildReceipt } from '../support/factories'
+import { buildBillingContact, buildExpense, buildInvoice, buildQuote, buildReceipt } from '../support/factories'
 
 const NOW = new Date(2026, 11, 22, 12)
 const localDate = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).toISOString()
@@ -86,24 +88,6 @@ describe('percentChange', () => {
     })
 })
 
-describe('sparklineHeight', () => {
-    it.each([
-        [100, 100, 95],
-        [0, 100, 8],
-        [0, 0, 8],
-    ])('draws %i of a highest value of %i at %i%%', (value, max, expected) => {
-        const height = sparklineHeight(value, max)
-
-        expect(height).toBe(expected)
-    })
-
-    it('keeps a tiny value visibly taller than an empty month', () => {
-        const height = sparklineHeight(1, 1_000_000)
-
-        expect(height).toBeGreaterThanOrEqual(30)
-    })
-})
-
 describe('mainCurrency', () => {
     it('picks the currency most quotes and invoices use', () => {
         const currency = mainCurrency([
@@ -129,7 +113,7 @@ describe('buildSalesTrend', () => {
             receipts: [buildReceipt({ paymentDate: '2026-12-01', amount: 500 })],
         }
 
-        const trend = buildSalesTrend({ quotes: [], billing, currency: 'LKR', months: lastMonths(NOW, 2) })
+        const trend = buildSalesTrend({ quotes: [], billing, currency: 'LKR', months: lastMonths(NOW, 2), expenses: [] })
 
         expect(trend.map((point) => point.received)).toEqual([0, 500])
     })
@@ -146,7 +130,7 @@ describe('buildSalesTrend', () => {
             receipts: [buildReceipt({ voidedAt: createdAt }), buildReceipt({ currency: 'USD' })],
         }
 
-        const [december] = buildSalesTrend({ quotes, billing, currency: 'LKR', months: lastMonths(NOW, 1) })
+        const [december] = buildSalesTrend({ quotes, billing, expenses: [], currency: 'LKR', months: lastMonths(NOW, 1) })
 
         expect(december).toMatchObject({ quoted: 0, received: 0 })
     })
@@ -156,13 +140,13 @@ describe('buildSalesTrend', () => {
             buildQuote({ status: 'accepted', bufferPercent: 10, profitPercent: 20, createdAt: localDate(2026, 12, 3) }),
         ]
 
-        const [december] = buildSalesTrend({ quotes, billing: { invoices: [], receipts: [] }, currency: 'LKR', months: lastMonths(NOW, 1) })
+        const [december] = buildSalesTrend({ quotes, billing: { invoices: [], receipts: [] }, expenses: [], currency: 'LKR', months: lastMonths(NOW, 1) })
 
         expect(december.quoted).toBe(1300)
     })
 
     it('has no received amount for staff without access to invoices', () => {
-        const [december] = buildSalesTrend({ quotes: [], billing: null, currency: 'LKR', months: lastMonths(NOW, 1) })
+        const [december] = buildSalesTrend({ quotes: [], billing: null, expenses: null, currency: 'LKR', months: lastMonths(NOW, 1) })
 
         expect(december.received).toBeNull()
     })
@@ -183,7 +167,7 @@ describe('paymentBreakdown', () => {
         )
 
         expect(rows).toEqual([
-            { label: 'Received', amount: 380 },
+            { label: 'Paid', amount: 380 },
             { label: 'Due', amount: 150 },
             { label: 'Overdue', amount: 50 },
         ])
@@ -265,21 +249,26 @@ describe('totalsByCurrency', () => {
     })
 })
 
-describe('countPerWeek', () => {
-    it('counts back in seven-day steps from today, oldest first', () => {
-        const counts = countPerWeek([localDate(2026, 12, 22), localDate(2026, 12, 17), localDate(2026, 12, 14), localDate(2026, 9, 1)], NOW, 3)
+describe('formatSignedMoney', () => {
+    it.each([
+        [-12_500, 'LKR', '−Rs. 12,500'],
+        [-0, 'LKR', 'Rs. 0'],
+        [12_345_678.5, 'LKR', 'Rs. 12,345,678.5'],
+        [-750, 'USD', '−$750'],
+    ] as const)('shows %d %s as %s', (amount, currency, expected) => {
+        const text = formatSignedMoney(amount, currency)
 
-        expect(counts).toEqual([0, 1, 2])
+        expect(text).toBe(expected)
     })
 })
 
-describe('formatCompactMoney', () => {
+describe('formatAxisValue', () => {
     it.each([
-        [0, 'LKR', 'Rs. 0'],
-        [950, 'USD', '$950'],
-        [1_250_000, 'LKR', 'Rs. 1.25M'],
-    ] as const)('shows %i %s as %s', (amount, currency, expected) => {
-        const text = formatCompactMoney(amount, currency)
+        [0, '0'],
+        [250_000, '250K'],
+        [-50_000, '−50K'],
+    ])('shows %i as %s', (value, expected) => {
+        const text = formatAxisValue(value)
 
         expect(text).toBe(expected)
     })
@@ -300,5 +289,103 @@ describe('axisTicks', () => {
         const ticks = axisTicks(0)
 
         expect(ticks).toEqual([0])
+    })
+})
+
+describe('percentChange after a loss', () => {
+    it('has nothing to compare when the previous month was below zero', () => {
+        const change = percentChange(100, -50)
+
+        expect(change).toBeNull()
+    })
+})
+
+describe('expenseAmounts', () => {
+    it('dates each expense by the day it was spent, in one currency', () => {
+        const expenses = [
+            buildExpense({ amount: 40, spentOn: '2026-12-01' }),
+            buildExpense({ amount: 9, currency: 'USD', spentOn: '2026-12-01' }),
+        ]
+
+        const amounts = expenseAmounts(expenses, 'LKR')
+
+        expect(amounts).toEqual([{ date: '2026-12-01T12:00:00', amount: 40 }])
+    })
+})
+
+describe('leftAmounts', () => {
+    const billingOf = (...receipts: ReturnType<typeof buildReceipt>[]) => ({ invoices: [], receipts })
+    const leftByMonth = (...args: Parameters<typeof leftAmounts>) => totalsByMonth(leftAmounts(...args), lastMonths(NOW, 2))
+
+    it('takes expenses from the money received, month by month, on the first and last days', () => {
+        const billing = billingOf(
+            buildReceipt({ amount: 500, paymentDate: '2026-11-30' }),
+            buildReceipt({ amount: 100, paymentDate: '2026-12-01' }),
+        )
+        const expenses = [
+            buildExpense({ amount: 200, spentOn: '2026-11-01' }),
+            buildExpense({ amount: 250, spentOn: '2026-12-31' }),
+        ]
+
+        const left = leftByMonth(billing, expenses, 'LKR')
+
+        expect(left).toEqual([300, -150])
+    })
+
+    it.each([
+        ['nothing at all', [], []],
+        ['as much spent as received', [buildReceipt({ amount: 0.3, paymentDate: '2026-12-02' })], [0.1, 0.2]],
+    ])('leaves a plain zero for %s', (_case, receipts, spent) => {
+        const expenses = spent.map((amount) => buildExpense({ amount, spentOn: '2026-12-02' }))
+
+        const left = leftByMonth(billingOf(...receipts), expenses, 'LKR')
+
+        expect(left).toEqual([0, 0])
+    })
+
+    it('ignores void receipts and the other currency', () => {
+        const billing = billingOf(
+            buildReceipt({ amount: 500, paymentDate: '2026-12-02', voidedAt: '2026-12-03' }),
+            buildReceipt({ amount: 70, currency: 'USD', paymentDate: '2026-12-02' }),
+        )
+        const expenses = [buildExpense({ amount: 30, currency: 'USD', spentOn: '2026-12-02' })]
+
+        const left = leftByMonth(billing, expenses, 'LKR')
+
+        expect(left).toEqual([0, 0])
+    })
+})
+
+describe('buildSalesTrend with expenses', () => {
+    const months = lastMonths(NOW, 1)
+
+    it('shows what was spent and what is left', () => {
+        const billing = { invoices: [], receipts: [buildReceipt({ amount: 100, paymentDate: '2026-12-02' })] }
+        const expenses = [buildExpense({ amount: 160, spentOn: '2026-12-02' })]
+
+        const [december] = buildSalesTrend({ quotes: [], billing, expenses, currency: 'LKR', months })
+
+        expect(december).toMatchObject({ received: 100, spent: 160, left: -60 })
+    })
+
+    it('has no money figures for non-admins', () => {
+        const [december] = buildSalesTrend({ quotes: [], billing: null, expenses: null, currency: 'LKR', months })
+
+        expect(december).toMatchObject({ received: null, spent: null, left: null })
+    })
+})
+
+describe('signedAxisTicks', () => {
+    it.each([
+        [0, 0, [0]],
+        [0, 100, [0, 25, 50, 75, 100]],
+        [-60, 100, [-100, -50, 0, 50, 100]],
+        [-90, 0, [-100, -75, -50, -25, 0]],
+        [20, 90, [0, 25, 50, 75, 100]],
+        [-0.02, 0.01, [-0.02, -0.01, 0, 0.01]],
+    ])('covers %d to %d in round steps through zero', (min, max, expected) => {
+        const ticks = signedAxisTicks(min, max)
+
+        expect(ticks).toEqual(expected)
     })
 })

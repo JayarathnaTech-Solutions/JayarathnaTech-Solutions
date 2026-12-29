@@ -1,4 +1,5 @@
 import type { Currency } from './currency'
+import type { IExpense } from './expense'
 import type { IBilling, InvoiceStatus } from './invoice'
 import type { Project } from './project'
 import type { Quote } from './quote'
@@ -24,6 +25,10 @@ export interface ISalesTrendPoint extends IMonthBucket {
   quoted: number
   /** Null for staff without access to invoices. */
   received: number | null
+  /** Expenses; null like `received`. */
+  spent: number | null
+  /** Received minus expenses, negative in a month that lost money. */
+  left: number | null
 }
 
 export interface IBreakdownRow {
@@ -51,6 +56,8 @@ export interface IDashboardData {
   pendingTestimonialsCount: number
   /** Null for staff who aren't admins; the Firestore rules refuse them these collections. */
   billing: IBilling | null
+  /** Null like `billing`. */
+  expenses: IExpense[] | null
 }
 
 /** One thing waiting on staff, with the page that deals with it. */
@@ -58,4 +65,13 @@ export interface IDashboardTask {
   label: string
   count: number
   to: string
+}
+
+/** One row of the dashboard's "This month" list. */
+export interface IMonthFigure {
+  label: string
+  note: string
+  /** Last month, then this month. */
+  totals: number[]
+  format?: (value: number) => string
 }

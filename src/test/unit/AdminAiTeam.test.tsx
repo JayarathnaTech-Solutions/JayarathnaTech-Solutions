@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { User } from 'firebase/auth'
-import { getCountFromServer, getDocs } from 'firebase/firestore'
+import { getCountFromServer, getDocs, onSnapshot } from 'firebase/firestore'
 import { Dashboard } from '../../admin/pages/Dashboard'
 import { useAuth } from '../../admin/AuthContext'
 import { AGENTS } from '../../lib/agentMetrics'
@@ -77,6 +77,8 @@ const limitsSavedAt = (saved: Date): IAgentLimits => ({ fiveHourPercent: 84, wee
 const signInAs = (role: StaffRole) =>
     jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role }) })
 
+const DASHBOARD_COLLECTIONS = ['quotes', 'projects', 'testimonials', 'invoices', 'receipts', 'engagements', 'customers', 'expenses']
+
 const storeAnswers = ({ workItems = [] as object[], refused = [] as string[] } = {}) => {
     jest.mocked(getDocs).mockImplementation(async (request) => {
         const name = request as unknown as string
@@ -85,6 +87,14 @@ const storeAnswers = ({ workItems = [] as object[], refused = [] as string[] } =
         return { docs: rows.map((data, index) => ({ id: `w${index}`, data: () => data })) } as never
     })
     jest.mocked(getCountFromServer).mockResolvedValue({ data: () => ({ count: 0 }) } as never)
+    // The rest of the Dashboard is live: each of its collections answers empty.
+    jest.mocked(onSnapshot).mockImplementation(((name: unknown, _options: unknown, next: unknown, fail: (error: Error) => void) => {
+        if (DASHBOARD_COLLECTIONS.includes(name as string)) {
+            if (refused.includes(name as string)) fail(new Error('permission-denied'))
+            else (next as (snapshot: unknown) => void)({ docs: [], empty: true, metadata: { fromCache: false } })
+        }
+        return () => {}
+    }) as never)
 }
 
 const setup = () => userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
@@ -355,7 +365,7 @@ describe('AI team on the Dashboard', () => {
 
         await renderDashboard()
 
-        expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load dashboard data')
+        expect(screen.getByRole('alert')).toHaveTextContent('Could not load the dashboard')
         expect(card('Kavindu')).toBeInTheDocument()
     })
 
