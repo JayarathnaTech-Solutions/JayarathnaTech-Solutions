@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { collection, onSnapshot, query, where, type Query, type QueryDocumentSnapshot } from 'firebase/firestore'
+import { collection, limit, onSnapshot, query, where, type Query, type QueryDocumentSnapshot } from 'firebase/firestore'
 import { db } from '../firebase/config'
 import { joinBilling } from './billing'
 import { expensesQuery } from './expenses'
@@ -7,6 +7,9 @@ import { expenseFromDoc, projectFromDoc, quoteFromDoc, testimonialFromDoc } from
 import type { IDashboardData } from '../types'
 
 const LIST_SIZE = 5
+// Anyone can send a testimonial, so the reads they can cost are capped. Beyond
+// this the count stops at the cap and the newest may be missing.
+const MAX_PENDING = 100
 
 type Part = 'quotes' | 'projects' | 'testimonials' | 'invoices' | 'receipts' | 'engagements' | 'customers' | 'expenses'
 
@@ -16,7 +19,7 @@ const partQueries = (isAdmin: boolean): [Part, Query][] => {
     const shared: [Part, Query][] = [
         ['quotes', collection(db, 'quotes')],
         ['projects', collection(db, 'projects')],
-        ['testimonials', query(collection(db, 'testimonials'), where('status', '==', 'pending'))],
+        ['testimonials', query(collection(db, 'testimonials'), where('status', '==', 'pending'), limit(MAX_PENDING))],
     ]
     // The Firestore rules refuse the rest to every other role, and one refused
     // listener would put the whole page in its error state.
