@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { act, renderHook } from '@testing-library/react'
-import { onSnapshot } from 'firebase/firestore'
+import { limit, onSnapshot } from 'firebase/firestore'
 import { useDashboardData } from '../../lib/useDashboardData'
 
 jest.mock('firebase/firestore', () => ({
@@ -9,6 +9,7 @@ jest.mock('firebase/firestore', () => ({
     collection: jest.fn((_db, name) => name),
     query: jest.fn((name) => name),
     where: jest.fn(),
+    limit: jest.fn(),
     orderBy: jest.fn(),
 }))
 
@@ -84,6 +85,12 @@ describe('useDashboardData', () => {
 
         expect(result.current.data?.pendingTestimonialsCount).toBe(6)
         expect(result.current.data?.pendingTestimonials).toHaveLength(5)
+    })
+
+    it('caps how many pending testimonials it reads', () => {
+        renderHook(() => useDashboardData(false))
+
+        expect(limit).toHaveBeenCalledWith(100)
     })
 
     it('lists the newest pending testimonials first', () => {

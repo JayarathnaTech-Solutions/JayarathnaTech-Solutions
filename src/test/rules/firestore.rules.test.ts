@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it } from '@jest/globals'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from 'firebase/firestore'
 
 const ADMIN_EMAIL = 'admin@example.com'
 const EDITOR_EMAIL = 'editor@example.com'
@@ -522,6 +522,18 @@ describe('testimonials', () => {
         await assertSucceeds(getDoc(doc(publicDb(), 'testimonials', 'approved1')))
         await assertFails(getDoc(doc(publicDb(), 'testimonials', 'pending1')))
         await assertSucceeds(getDoc(doc(editorDb(), 'testimonials', 'pending1')))
+    })
+
+    // The Dashboard listens with this query.
+    it('lets only admins and editors list the pending ones', async () => {
+        await seedTestimonial('pending1', 'pending')
+        const list = (db: ReturnType<typeof publicDb>) =>
+            getDocs(query(collection(db, 'testimonials'), where('status', '==', 'pending'), limit(100)))
+
+        await assertSucceeds(list(adminDb()))
+        await assertSucceeds(list(editorDb()))
+        await assertFails(list(publicDb()))
+        await assertFails(list(qaDb()))
     })
 
     it('allows a public create with valid pending data', async () => {

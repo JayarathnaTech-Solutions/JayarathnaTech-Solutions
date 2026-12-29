@@ -159,6 +159,19 @@ describe('Dashboard', () => {
         expect(await metric('Left after expenses')).toHaveTextContent('−$20')
     })
 
+    it('goes back to the main currency when the last record in the chosen one goes', async () => {
+        signInAs('admin')
+        storeCollections(money(1000, { amount: 20, currency: 'USD' }))
+        const user = userEvent.setup()
+        renderDashboard()
+        await user.click(await screen.findByRole('button', { name: 'USD' }))
+
+        act(() => listeners.expenses([]))
+
+        expect(await metric('Left after expenses')).toHaveTextContent('Rs. 1,000')
+        expect(screen.queryByRole('button', { name: 'USD' })).not.toBeInTheDocument()
+    })
+
     it('updates the card and the chart when an expense arrives', async () => {
         signInAs('admin')
         storeCollections(money(1000))
