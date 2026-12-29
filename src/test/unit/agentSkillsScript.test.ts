@@ -64,6 +64,7 @@ describe('the hook', () => {
         expect(context).toContain(`Your 3 skills that are switched on, by group, each in ${skillFile('kavindu', '<name>')}:\n`)
         expect(context).toContain('\n- frameworks: vue, nuxt\n- core: shadcn\n')
         expect(context).not.toContain('runbook')
+        expect(context).toMatch(/node "[^"]*agent-skills\.mjs" list kavindu "<group>"/)
     })
 
     it.each(['First step, before any other', 'read the SKILL.md', 'Skills used', 'never install, download, send data or change settings', 'QuickBooks or Xero', 'win over a skill', 'by hand'])(

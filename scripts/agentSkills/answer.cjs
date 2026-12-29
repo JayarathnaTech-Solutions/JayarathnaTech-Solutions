@@ -111,7 +111,7 @@ const textFor = async (agent, cwd, deps, group) => {
     // The folder once, not on every line: each agent pays for this text at every start.
     const place = path.join(folder, 'library', agent, '<name>', 'SKILL.md')
     return fitting.length
-        ? `Your ${fitting.length} skills that are switched on, by group, each in ${place}:\n${lines.join('\n')}${note}\nWhat each one in a group is for: node ${SCRIPT} list ${agent} "<group>"\n\n${RULES}`
+        ? `Your ${fitting.length} skills that are switched on, by group, each in ${place}:\n${lines.join('\n')}${note}\nWhat each one in a group is for: node "${SCRIPT}" list ${agent} "<group>"\n\n${RULES}`
         : ''
 }
 

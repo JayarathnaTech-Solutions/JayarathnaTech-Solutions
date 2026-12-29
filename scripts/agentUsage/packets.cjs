@@ -16,8 +16,8 @@ const NAMED_FOLDER = /([A-Za-z0-9_-]{1,80})\/SKILL\.md/g
 const BRACED_FOLDERS = /\{([^{}]*)\}\/SKILL\.md/g
 const LOOP = /\bfor\s+(\w+)\s+in\s([^;]*?)[;\n]\s*do\b/g
 const LOOPED_FOLDER = /\$\{?(\w+)\}?["']?\/SKILL\.md/g
-// More at once is the library being set up or checked, not an agent reading.
-const MOST_SKILLS_AT_ONCE = 15
+// The largest group in the catalogue. More at once is the library being set up or checked, not an agent reading.
+const MOST_SKILLS_AT_ONCE = 20
 // The searches above slow down with length, and a slow one would hold up the hook.
 const LONGEST_SEARCHED = 30_000
 const CHANGES = { Edit: 'new_string', Write: 'content', NotebookEdit: 'new_source' }
