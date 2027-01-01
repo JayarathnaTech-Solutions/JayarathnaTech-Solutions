@@ -92,7 +92,7 @@ function PaymentDetails({ bankDetails, clientName }: IPaymentDetailsProps) {
 function QuoteDocument({ quote, bankDetails }: IQuoteDocumentProps) {
     const lineItems = applyMarkup(quote.lineItems, quote.bufferPercent, quote.profitPercent)
     const total = calcQuoteTotal(lineItems)
-    const paymentInstallments = calcPaymentInstallments(total, quote.splitPayment)
+    const paymentInstallments = calcPaymentInstallments(total, quote.paymentPlan)
 
     return (
         <Document>

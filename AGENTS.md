@@ -12,7 +12,7 @@ route trees in `src/App.tsx`:
   widget on every public page.
 - **Admin dashboard** (`/admin/*`, Google or password sign-in, invite-only staff): Dashboard,
   Projects, Companies, Testimonials, Work, Accounts (Quotes with AI requirement refinement,
-  optional 50/50 split and bank details on the PDF; Invoices; Receipts; Expenses; Reports),
+  a payment plan of three, two or one payments, and bank details on the PDF; Invoices; Receipts; Expenses; Reports),
   Customers (contact records, no login), Agreements, Staff, Settings (the one
   company bank account; the computers whose Claude has the AI team).
 

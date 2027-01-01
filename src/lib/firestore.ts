@@ -5,7 +5,7 @@ import {
     type DocumentSnapshot,
 } from 'firebase/firestore'
 import { toDay } from './invoices'
-import { defaultIncludeBankDetails, defaultSplitPayment } from './quote'
+import { defaultIncludeBankDetails, readPaymentPlan } from './quote'
 import type {
     BankDetails,
     Company,
@@ -309,7 +309,7 @@ export function quoteFromDoc(
         currency: (data.currency as QuoteCurrency | undefined) ?? 'USD',
         bufferPercent: data.bufferPercent ?? 0,
         profitPercent: data.profitPercent ?? 0,
-        splitPayment: data.splitPayment ?? defaultSplitPayment,
+        paymentPlan: readPaymentPlan(data),
         includeBankDetails: data.includeBankDetails ?? defaultIncludeBankDetails,
         customerRequirements: data.customerRequirements ?? undefined,
         invoiceNumber: data.invoiceNumber ?? undefined,

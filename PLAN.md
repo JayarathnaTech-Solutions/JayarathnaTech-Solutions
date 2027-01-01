@@ -278,9 +278,10 @@ this file only tracks scope and progress.
 - [x] Status transitions
 - [x] Client-side PDF export with branded template
 - [x] Unit tests for total calculation logic
-- [x] Per-quote payment terms: "Split payment 50/50" switch (on by default; quotes
-      saved before the option are treated as split). Split prints the 50% deposit +
-      50% balance rows on the form and PDF; full payment prints only the Grand Total.
+- [x] Per-quote payment plan (`paymentPlan`): 3 payments (30% at project start, 30% on
+      design approval, 40% on completion; the default on a new quote), 2 payments
+      (50/50) or full payment. Quotes saved with the older `splitPayment` switch, or
+      with neither field, keep the terms they were printed with (`readPaymentPlan`).
       Labels and amounts come from `calcPaymentInstallments` in `src/lib/quote.ts`
 - [x] "Include bank transfer details in PDF" tick (on by default; older quotes
       print it too). Prints a Payment Details block with the account from
