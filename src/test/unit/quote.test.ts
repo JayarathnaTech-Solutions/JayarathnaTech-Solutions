@@ -1,14 +1,13 @@
 import { describe, expect, it } from '@jest/globals'
 import {
-    calcBalance,
     calcBufferAmount,
-    calcDeposit,
     calcGrandTotal,
     calcPaymentInstallments,
     calcProfitAmount,
     calcQuoteTotal,
     formatCurrency,
     lineItemTotal,
+    readPaymentPlan,
 } from '../../lib/quote'
 
 describe('lineItemTotal', () => {
@@ -71,45 +70,58 @@ describe('calcGrandTotal / calcBufferAmount / calcProfitAmount', () => {
     })
 })
 
-describe('calcDeposit / calcBalance', () => {
-    it('splits an even total 50/50', () => {
-        expect(calcDeposit(2300)).toBe(1150)
-        expect(calcBalance(2300)).toBe(1150)
-    })
-
-    it('always adds back up to the original total, even with odd cents', () => {
-        const total = 100.01
-        expect(calcDeposit(total) + calcBalance(total)).toBeCloseTo(total, 2)
-    })
-
-    it('returns 0/0 for a zero total', () => {
-        expect(calcDeposit(0)).toBe(0)
-        expect(calcBalance(0)).toBe(0)
-    })
-})
-
 describe('calcPaymentInstallments', () => {
-    it('splits the total into a 50% deposit and a 50% balance when the payment is split', () => {
-        expect(calcPaymentInstallments(2300, true)).toEqual([
+    it('splits the total 30/30/40 when the client pays in three parts', () => {
+        expect(calcPaymentInstallments(50000, 'three')).toEqual([
+            { label: 'Deposit (30%) — Due at Project Start', amount: 15000 },
+            { label: 'Second Payment (30%) — Due on Design Approval', amount: 15000 },
+            { label: 'Balance (40%) — Due on Completion', amount: 20000 },
+        ])
+    })
+
+    it('splits the total into a 50% deposit and a 50% balance when the client pays in two parts', () => {
+        expect(calcPaymentInstallments(2300, 'two')).toEqual([
             { label: 'Deposit (50%) — Due at Project Start', amount: 1150 },
             { label: 'Balance (50%) — Due on Completion', amount: 1150 },
         ])
     })
 
     it('has no installments when the client pays the full amount at once', () => {
-        expect(calcPaymentInstallments(2300, false)).toEqual([])
+        expect(calcPaymentInstallments(2300, 'full')).toEqual([])
     })
 
-    it('installments add back up to the total, even with odd cents', () => {
+    it.each(['two', 'three'] as const)('adds back up to the total with odd cents when paid in %s parts', (plan) => {
         const total = 100.01
 
-        const installments = calcPaymentInstallments(total, true)
+        const installments = calcPaymentInstallments(total, plan)
 
         expect(installments.reduce((sum, installment) => sum + installment.amount, 0)).toBeCloseTo(total, 2)
     })
 
     it('returns zero-amount installments for a zero total', () => {
-        expect(calcPaymentInstallments(0, true).map((installment) => installment.amount)).toEqual([0, 0])
+        expect(calcPaymentInstallments(0, 'three').map((installment) => installment.amount)).toEqual([0, 0, 0])
+    })
+})
+
+describe('readPaymentPlan', () => {
+    it('keeps the plan a quote was saved with', () => {
+        expect(readPaymentPlan({ paymentPlan: 'three', splitPayment: false })).toBe('three')
+    })
+
+    it('reads a quote saved with the old split switch on as two parts', () => {
+        expect(readPaymentPlan({ splitPayment: true })).toBe('two')
+    })
+
+    it('reads a quote saved with the old split switch off as a full payment', () => {
+        expect(readPaymentPlan({ splitPayment: false })).toBe('full')
+    })
+
+    it('reads a quote saved before any payment option existed as two parts', () => {
+        expect(readPaymentPlan({})).toBe('two')
+    })
+
+    it('reads an unknown plan as two parts', () => {
+        expect(readPaymentPlan({ paymentPlan: 'weekly' })).toBe('two')
     })
 })
 

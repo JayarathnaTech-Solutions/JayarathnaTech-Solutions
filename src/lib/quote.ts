@@ -1,4 +1,4 @@
-import type { IPaymentInstallment, QuoteCurrency, QuoteLineItem } from '../types'
+import type { IPaymentInstallment, IStoredPaymentPlan, QuoteCurrency, QuoteLineItem, QuotePaymentPlan } from '../types'
 
 export function lineItemTotal(item: QuoteLineItem): number {
     return item.quantity * item.unitPrice
@@ -33,35 +33,43 @@ export function calcProfitAmount(subtotal: number, profitPercent: number): numbe
     return Math.round(subtotal * (profitPercent / 100) * 100) / 100
 }
 
-// Standard payment terms: 50% deposit at project start, balance on completion.
-// The balance is derived as total-minus-rounded-deposit (rather than rounded
-// independently) so the two halves always add back up to the total exactly.
-export function calcDeposit(total: number): number {
-    return Math.round((total / 2) * 100) / 100
-}
+export const defaultPaymentPlan: QuotePaymentPlan = 'three'
 
-export function calcBalance(total: number): number {
-    return Math.round((total - calcDeposit(total)) * 100) / 100
+// Older quotes only have the on/off split switch, and the oldest have neither
+// field: they were printed 50/50, so they must keep printing that and never
+// pick up the default of a new quote.
+export const readPaymentPlan = ({ paymentPlan, splitPayment }: IStoredPaymentPlan): QuotePaymentPlan => {
+    if (paymentPlan === 'three' || paymentPlan === 'two' || paymentPlan === 'full') return paymentPlan
+    return splitPayment === false ? 'full' : 'two'
 }
-
-// Quotes are split by default, and every quote saved before the option
-// existed was split, so a missing field means split too.
-export const defaultSplitPayment = true
 
 // Quotes print the company bank account unless the admin clears the tick;
 // quotes saved before the option existed print it too.
 export const defaultIncludeBankDetails = true
 
+const calcShare = (total: number, percent: number): number => Math.round(total * percent) / 100
+
 // The labels live here, not in the form or the PDF, so the admin preview and
-// the printed quote can never disagree on the payment terms. A full (unsplit)
-// payment has no installments: the Grand Total is the only amount due.
-export const calcPaymentInstallments = (total: number, splitPayment: boolean): IPaymentInstallment[] =>
-    splitPayment
-        ? [
-              { label: 'Deposit (50%) — Due at Project Start', amount: calcDeposit(total) },
-              { label: 'Balance (50%) — Due on Completion', amount: calcBalance(total) },
-          ]
-        : []
+// the printed quote can never disagree on the payment terms. The balance is
+// what the earlier payments leave, not a rounded share of its own, so the
+// payments always add back up to the total. A full payment has no
+// installments: the Grand Total is the only amount due.
+export const calcPaymentInstallments = (total: number, plan: QuotePaymentPlan): IPaymentInstallment[] => {
+    if (plan === 'full') return []
+    if (plan === 'two') {
+        const deposit = calcShare(total, 50)
+        return [
+            { label: 'Deposit (50%) — Due at Project Start', amount: deposit },
+            { label: 'Balance (50%) — Due on Completion', amount: calcShare(total - deposit, 100) },
+        ]
+    }
+    const part = calcShare(total, 30)
+    return [
+        { label: 'Deposit (30%) — Due at Project Start', amount: part },
+        { label: 'Second Payment (30%) — Due on Design Approval', amount: part },
+        { label: 'Balance (40%) — Due on Completion', amount: calcShare(total - 2 * part, 100) },
+    ]
+}
 
 export const currencyPrefixes: Record<QuoteCurrency, string> = {
     USD: '$',

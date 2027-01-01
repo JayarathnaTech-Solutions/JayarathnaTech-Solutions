@@ -14,7 +14,7 @@ import {
     calcProfitAmount,
     calcQuoteTotal,
     defaultIncludeBankDetails,
-    defaultSplitPayment,
+    defaultPaymentPlan,
     formatCurrency,
     lineItemTotal,
 } from '../../lib/quote'
@@ -24,7 +24,7 @@ import { SlidePanel } from '../../components/SlidePanel'
 import { StatusBadge } from '../../components/StatusBadge'
 import { inputClass } from '../../lib/ui'
 import { Skeleton } from '../../components/Skeleton'
-import type { BankDetails, Quote, QuoteCurrency, QuoteLineItem, QuoteStatus } from '../../types'
+import type { BankDetails, Quote, QuoteCurrency, QuoteLineItem, QuotePaymentPlan, QuoteStatus } from '../../types'
 
 const filterTabs: { value: QuoteStatus | 'all'; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -127,6 +127,12 @@ function LineItemsEditor({
     )
 }
 
+const paymentPlanHints: Record<QuotePaymentPlan, string> = {
+    three: 'Paid at project start, on design approval, and on completion.',
+    two: 'Deposit due at project start, balance on completion.',
+    full: 'The client pays the grand total in a single payment.',
+}
+
 const bankDetailsHint = (bankDetails: BankDetails | null | undefined) => {
     if (bankDetails === undefined) return 'Loading the bank account from Settings…'
     if (bankDetails === null) return 'No bank account set up yet — an admin can add one in Settings.'
@@ -150,7 +156,7 @@ function QuoteForm({
     const [currency, setCurrency] = useState<QuoteCurrency>(quote?.currency ?? 'LKR')
     const [bufferPercent, setBufferPercent] = useState(quote?.bufferPercent ?? 0)
     const [profitPercent, setProfitPercent] = useState(quote?.profitPercent ?? 0)
-    const [splitPayment, setSplitPayment] = useState(quote?.splitPayment ?? defaultSplitPayment)
+    const [paymentPlan, setPaymentPlan] = useState<QuotePaymentPlan>(quote?.paymentPlan ?? defaultPaymentPlan)
     const [includeBankDetails, setIncludeBankDetails] = useState(quote?.includeBankDetails ?? defaultIncludeBankDetails)
     // Read live from Settings each time the form opens and never copied onto
     // the quote, so a changed bank account shows on every PDF exported after.
@@ -189,7 +195,7 @@ function QuoteForm({
     const bufferAmount = calcBufferAmount(subtotal, bufferPercent)
     const profitAmount = calcProfitAmount(subtotal, profitPercent)
     const total = calcGrandTotal(subtotal, bufferPercent, profitPercent)
-    const paymentInstallments = calcPaymentInstallments(total, splitPayment)
+    const paymentInstallments = calcPaymentInstallments(total, paymentPlan)
     const bankDetailsOnPdf = includeBankDetails && bankDetails ? bankDetails : null
 
     async function handleExport() {
@@ -205,7 +211,7 @@ function QuoteForm({
                 currency,
                 bufferPercent,
                 profitPercent,
-                splitPayment,
+                paymentPlan,
                 includeBankDetails,
                 customerRequirements: customerRequirements.trim() || undefined,
                 createdAt: quote?.createdAt ?? new Date().toISOString(),
@@ -227,7 +233,7 @@ function QuoteForm({
             currency,
             bufferPercent,
             profitPercent,
-            splitPayment,
+            paymentPlan,
             includeBankDetails,
             customerRequirements: customerRequirements.trim(),
         }
@@ -376,43 +382,25 @@ function QuoteForm({
                     </div>
                 </div>
 
-                {/* The whole card is the label so the switch has a large tap target;
-                    aria-labelledby keeps its accessible name to the short title. */}
-                <label
-                    htmlFor="splitPayment"
-                    className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-slate-200 p-4 transition-colors hover:border-slate-300"
-                >
-                    <span>
-                        <span id="splitPaymentLabel" className="block text-sm font-medium text-slate-600">
-                            Split payment 50/50
-                        </span>
-                        <span id="splitPaymentHint" className="mt-0.5 block text-xs text-slate-500">
-                            {splitPayment
-                                ? 'Deposit due at project start, balance on completion.'
-                                : 'The client pays the grand total in a single payment.'}
-                        </span>
-                    </span>
-                    <span className="relative mt-0.5 inline-flex shrink-0">
-                        <input
-                            id="splitPayment"
-                            type="checkbox"
-                            role="switch"
-                            checked={splitPayment}
-                            onChange={(event) => setSplitPayment(event.target.checked)}
-                            aria-labelledby="splitPaymentLabel"
-                            aria-describedby="splitPaymentHint"
-                            className="peer sr-only"
-                        />
-                        <span
-                            aria-hidden="true"
-                            className="h-6 w-11 rounded-full bg-slate-300 transition-colors peer-checked:bg-blue-600 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2"
-                        />
-                        <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"
-                        />
-                    </span>
-                </label>
+                <div>
+                    <label htmlFor="paymentPlan" className="mb-1.5 block text-sm font-medium text-slate-600">
+                        Payment Plan
+                    </label>
+                    <select
+                        id="paymentPlan"
+                        value={paymentPlan}
+                        onChange={(event) => setPaymentPlan(event.target.value as QuotePaymentPlan)}
+                        aria-describedby="paymentPlanHint"
+                        className={inputClass}
+                    >
+                        <option value="three">3 payments (30% / 30% / 40%)</option>
+                        <option value="two">2 payments (50% / 50%)</option>
+                        <option value="full">Full payment</option>
+                    </select>
+                    <p id="paymentPlanHint" className="mt-1.5 text-xs text-slate-500">
+                        {paymentPlanHints[paymentPlan]}
+                    </p>
+                </div>
 
                 <div className="rounded-lg border border-slate-200 p-4">
                     <label htmlFor="includeBankDetails" className="flex cursor-pointer items-start gap-3">

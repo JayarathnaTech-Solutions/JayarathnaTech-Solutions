@@ -63,6 +63,8 @@ const setUpBankAccount = (bankDetails = companyBankAccount) => mockedGetDoc.mock
 
 const bankDetailsTick = () => screen.getByRole('checkbox', { name: /include bank transfer details in pdf/i })
 
+const paymentPlan = () => screen.getByRole('combobox', { name: 'Payment Plan' })
+
 const signInAs = (role: StaffRole) =>
     jest.mocked(useAuth).mockReturnValue({ user: {} as User, staff: buildStaffMember({ role }) })
 
@@ -85,27 +87,39 @@ describe('AdminQuotes', () => {
         expect(screen.queryByText(/project documents/i)).not.toBeInTheDocument()
     })
 
-    it('splits the payment 50/50 by default on a new quote', async () => {
+    it('splits the payment into three parts by default on a new quote', async () => {
         const user = userEvent.setup()
         renderQuotes()
 
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
-        expect(screen.getByRole('switch', { name: /split payment 50\/50/i })).toBeChecked()
-        expect(screen.getByText(/deposit \(50%\)/i)).toBeInTheDocument()
-        expect(screen.getByText(/balance \(50%\)/i)).toBeInTheDocument()
+        expect(paymentPlan()).toHaveValue('three')
+        expect(screen.getByText(/deposit \(30%\)/i)).toBeInTheDocument()
+        expect(screen.getByText(/second payment \(30%\)/i)).toBeInTheDocument()
+        expect(screen.getByText(/balance \(40%\)/i)).toBeInTheDocument()
     })
 
-    it('shows only the grand total once the split is turned off', async () => {
+    it('shows a deposit and a balance once two payments are picked', async () => {
         const user = userEvent.setup()
         renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
 
-        await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
+        await user.selectOptions(paymentPlan(), 'two')
 
-        expect(screen.getByRole('switch', { name: /split payment 50\/50/i })).not.toBeChecked()
-        expect(screen.queryByText(/deposit \(50%\)/i)).not.toBeInTheDocument()
-        expect(screen.queryByText(/balance \(50%\)/i)).not.toBeInTheDocument()
+        expect(screen.getByText(/deposit \(50%\)/i)).toBeInTheDocument()
+        expect(screen.getByText(/balance \(50%\)/i)).toBeInTheDocument()
+        expect(screen.queryByText(/second payment/i)).not.toBeInTheDocument()
+    })
+
+    it('shows only the grand total once full payment is picked', async () => {
+        const user = userEvent.setup()
+        renderQuotes()
+        await user.click(screen.getByRole('button', { name: /new quote/i }))
+
+        await user.selectOptions(paymentPlan(), 'full')
+
+        expect(screen.queryByText(/deposit \(/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/balance \(/i)).not.toBeInTheDocument()
         expect(screen.getByText('Grand Total')).toBeInTheDocument()
         expect(screen.getByText(/single payment/i)).toBeInTheDocument()
     })
@@ -129,60 +143,69 @@ describe('AdminQuotes', () => {
         expect(screen.getByLabelText(/currency/i)).toHaveValue('USD')
     })
 
-    it('saves a new quote with the full-payment decision', async () => {
+    it('saves a new quote with the payment plan that was picked', async () => {
         const user = userEvent.setup()
         renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
         await user.type(screen.getByLabelText(/client name/i), 'FinCorp')
-        await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
+        await user.selectOptions(paymentPlan(), 'full')
 
         await user.click(screen.getByRole('button', { name: /save quote/i }))
 
-        expect(mockedAddDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ splitPayment: false }))
+        expect(mockedAddDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ paymentPlan: 'full' }))
     })
 
-    it('reopens a full-payment quote with the split turned off', async () => {
+    it('reopens a quote with the payment plan it was saved with', async () => {
+        listQuotes(storedQuote({ paymentPlan: 'three' }))
+        const user = userEvent.setup()
+        renderQuotes()
+
+        await openStoredQuote(user)
+
+        expect(paymentPlan()).toHaveValue('three')
+    })
+
+    it('keeps an older full-payment quote as a full payment', async () => {
         listQuotes(storedQuote({ splitPayment: false }))
         const user = userEvent.setup()
         renderQuotes()
 
         await openStoredQuote(user)
 
-        expect(screen.getByRole('switch', { name: /split payment 50\/50/i })).not.toBeChecked()
-        expect(screen.queryByText(/deposit \(50%\)/i)).not.toBeInTheDocument()
+        expect(paymentPlan()).toHaveValue('full')
     })
 
-    it('treats a quote saved before the split option existed as split', async () => {
+    it('keeps a quote saved before the payment options existed at 50/50', async () => {
         listQuotes(storedQuote())
         const user = userEvent.setup()
         renderQuotes()
 
         await openStoredQuote(user)
 
-        expect(screen.getByRole('switch', { name: /split payment 50\/50/i })).toBeChecked()
+        expect(paymentPlan()).toHaveValue('two')
     })
 
-    it('saves the split decision when editing an existing quote', async () => {
+    it('saves the payment plan when editing an existing quote', async () => {
         listQuotes(storedQuote())
         const user = userEvent.setup()
         renderQuotes()
         await openStoredQuote(user)
-        await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
+        await user.selectOptions(paymentPlan(), 'three')
 
         await user.click(screen.getByRole('button', { name: /save quote/i }))
 
-        expect(mockedUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ splitPayment: false }))
+        expect(mockedUpdateDoc).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ paymentPlan: 'three' }))
     })
 
-    it('exports the PDF with the full-payment decision', async () => {
+    it('exports the PDF with the payment plan that was picked', async () => {
         const user = userEvent.setup()
         renderQuotes()
         await user.click(screen.getByRole('button', { name: /new quote/i }))
-        await user.click(screen.getByRole('switch', { name: /split payment 50\/50/i }))
+        await user.selectOptions(paymentPlan(), 'full')
 
         await user.click(screen.getByRole('button', { name: /export pdf/i }))
 
-        await waitFor(() => expect(mockedExportQuotePdf).toHaveBeenCalledWith(expect.objectContaining({ splitPayment: false }), null))
+        await waitFor(() => expect(mockedExportQuotePdf).toHaveBeenCalledWith(expect.objectContaining({ paymentPlan: 'full' }), null))
     })
 
     it('ticks bank details by default and previews the account that will print', async () => {

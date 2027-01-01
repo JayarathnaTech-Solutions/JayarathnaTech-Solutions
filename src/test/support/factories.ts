@@ -119,7 +119,7 @@ export const buildQuote = (overrides: Partial<Quote> = {}): Quote => ({
     currency: 'LKR',
     bufferPercent: 0,
     profitPercent: 0,
-    splitPayment: true,
+    paymentPlan: 'two',
     includeBankDetails: true,
     createdAt: '2026-12-10T06:00:00.000Z',
     ...overrides,
