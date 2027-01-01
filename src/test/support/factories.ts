@@ -92,7 +92,7 @@ export const buildAgreement = (overrides: Partial<IAgreement> = {}): IAgreement 
     clientAddress: '1 Test Road, Colombo',
     clientNic: '',
     effectiveDate: '2026-12-10',
-    splitPayment: true,
+    paymentPlan: 'two',
     signedOn: '2026-12-10',
     createdAt: '2026-12-10T06:00:00.000Z',
     ...overrides,

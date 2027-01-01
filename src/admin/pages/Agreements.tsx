@@ -3,14 +3,15 @@ import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import { exportAgreementPdf } from '../../lib/agreementPdf'
 import { deleteAgreement, saveAgreement } from '../../lib/agreements'
 import { formatDay, toDay } from '../../lib/invoices'
+import { defaultPaymentPlan, paymentPlanOptions } from '../../lib/paymentPlan'
 import { adminIconButtonClass, adminPrimaryButtonClass } from '../../lib/ui'
 import { useAgreements } from '../../lib/useAgreements'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { SlidePanel } from '../../components/SlidePanel'
 import { BillingLoading, BillingRow, BillingTable, cellClass } from '../components/billing/BillingTable'
-import { FormFooter, SwitchInput, TextInput } from '../components/billing/FormParts'
+import { FormFooter, SelectInput, TextInput } from '../components/billing/FormParts'
 import { useSaving } from '../components/billing/useSaving'
-import type { IAgreement, IAgreementInput } from '../../types'
+import type { IAgreement, IAgreementInput, PaymentPlan } from '../../types'
 
 interface AgreementFormProps {
     agreement: IAgreement | null
@@ -33,12 +34,18 @@ const columns = [
     { label: 'Actions', align: 'right' },
 ] as const
 
+const paymentPlanLabels: Record<PaymentPlan, string> = {
+    three: '30/30/40 split',
+    two: '50/50 split',
+    full: 'Full payment',
+}
+
 const startAgreement = (): IAgreementInput => ({
     clientName: '',
     clientAddress: '',
     clientNic: '',
     effectiveDate: toDay(new Date()),
-    splitPayment: true,
+    paymentPlan: defaultPaymentPlan,
 })
 
 const nameOf = (agreement: IAgreement) => agreement.clientName || 'Unnamed client'
@@ -90,16 +97,12 @@ const AgreementForm = ({ agreement, onSaved, onCancel }: AgreementFormProps) => 
                 value={input.effectiveDate}
                 onChange={(effectiveDate) => change({ effectiveDate })}
             />
-            <SwitchInput
-                id="splitPayment"
-                label="Split payment 50/50"
-                hint={
-                    input.splitPayment
-                        ? '50% deposit on signing, 50% on completion.'
-                        : 'The client pays the full amount on signing.'
-                }
-                checked={input.splitPayment}
-                onChange={(splitPayment) => change({ splitPayment })}
+            <SelectInput
+                id="paymentPlan"
+                label="Payment Plan"
+                value={input.paymentPlan}
+                onChange={(paymentPlan) => change({ paymentPlan: paymentPlan as PaymentPlan })}
+                options={paymentPlanOptions}
             />
             <FormFooter problem={problem} saving={saving} submitLabel="Save agreement" onCancel={onCancel} />
         </form>
@@ -119,7 +122,7 @@ const AgreementRow = ({ agreement, onDownload, onEdit, onDelete }: AgreementRowP
             <td className={`${cellClass} whitespace-nowrap`}>
                 {agreement.effectiveDate ? formatDay(agreement.effectiveDate) : '—'}
             </td>
-            <td className={`${cellClass} whitespace-nowrap`}>{agreement.splitPayment ? '50/50 split' : 'Full payment'}</td>
+            <td className={`${cellClass} whitespace-nowrap`}>{paymentPlanLabels[agreement.paymentPlan]}</td>
             <td className={`${cellClass} whitespace-nowrap`}>{formatDay(agreement.signedOn)}</td>
             <td className={`${cellClass} text-right whitespace-nowrap`}>
                 {actions.map(({ label, icon: Icon, onClick }) => (

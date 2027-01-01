@@ -459,15 +459,15 @@ describe('contactMessages', () => {
 })
 
 describe('agreements', () => {
-    const agreement = {
+    const details = {
         clientName: 'Jane',
         clientAddress: '1 Test Road',
         clientNic: '200012345678',
         effectiveDate: '2026-12-24',
-        splitPayment: false,
         signedOn: '2026-12-24',
         createdAt: new Date(),
     }
+    const agreement = { ...details, paymentPlan: 'three' }
 
     const seedAgreement = () =>
         testEnv.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), 'agreements', 'a1'), agreement))
@@ -479,7 +479,7 @@ describe('agreements', () => {
         const target = doc(signIn(), 'agreements', 'a1')
 
         await assertSucceeds(setDoc(target, agreement))
-        await assertSucceeds(updateDoc(target, { splitPayment: true }))
+        await assertSucceeds(updateDoc(target, { paymentPlan: 'two' }))
         await assertSucceeds(getDoc(target))
         await assertSucceeds(deleteDoc(target))
     })
@@ -498,8 +498,34 @@ describe('agreements', () => {
         await assertFails(deleteDoc(doc(signIn(), 'agreements', 'a1')))
     })
 
-    it('rejects a split choice that is not on or off', async () => {
-        await assertFails(setDoc(doc(adminDb(), 'agreements', 'a1'), { ...agreement, splitPayment: 'half' }))
+    it('rejects a payment plan that does not exist', async () => {
+        await assertFails(setDoc(doc(adminDb(), 'agreements', 'a1'), { ...agreement, paymentPlan: 'weekly' }))
+    })
+
+    it('rejects one that says nothing about the payment', async () => {
+        await assertFails(setDoc(doc(adminDb(), 'agreements', 'a1'), details))
+    })
+
+    // Saved before the payment plans: only the on/off split switch.
+    describe('saved with the older split switch', () => {
+        const olderAgreement = { ...details, splitPayment: true }
+
+        it('can still be saved by a page opened before the update', async () => {
+            await assertSucceeds(setDoc(doc(adminDb(), 'agreements', 'a1'), olderAgreement))
+        })
+
+        it('can be given a payment plan', async () => {
+            const target = doc(adminDb(), 'agreements', 'a1')
+            await testEnv.withSecurityRulesDisabled((context) =>
+                setDoc(doc(context.firestore(), 'agreements', 'a1'), olderAgreement),
+            )
+
+            await assertSucceeds(updateDoc(target, { paymentPlan: 'three' }))
+        })
+
+        it('rejects a split choice that is not on or off', async () => {
+            await assertFails(setDoc(doc(adminDb(), 'agreements', 'a1'), { ...olderAgreement, splitPayment: 'half' }))
+        })
     })
 })
 

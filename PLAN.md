@@ -463,7 +463,7 @@ Replaces engagements and the customer portal (section 18).
 - [x] Remove the Messages page; chat contact details are emailed like the contact form
 - [x] After the site is live, deploy the rules that close `contactMessages`
 - [x] Admin accent changed from amber to the logo's blue
-- [x] Agreements saved in Firestore: list, edit, download again, delete; 50/50 split on or off
+- [x] Agreements saved in Firestore: list, edit, download again, delete; the same payment plans as a quote
 - [x] Deploy the rules that open `agreements` before the site that uses them
 
 ## 23. Admin — Expenses

@@ -315,13 +315,17 @@ service cloud.firestore {
       allow read, delete: if isAdmin() || isEditor();
       allow create, update: if (isAdmin() || isEditor())
         && request.resource.data.keys().hasOnly(['clientName', 'clientAddress', 'clientNic', 'effectiveDate',
-             'splitPayment', 'signedOn', 'createdAt'])
+             'paymentPlan', 'splitPayment', 'signedOn', 'createdAt'])
         && request.resource.data.clientName is string
         && request.resource.data.clientAddress is string
         && request.resource.data.clientNic is string
         && request.resource.data.effectiveDate is string
         && request.resource.data.signedOn is string
-        && request.resource.data.splitPayment is bool;
+        // Older agreements have only the on/off splitPayment, which an edit keeps.
+        && (!('splitPayment' in request.resource.data) || request.resource.data.splitPayment is bool)
+        && ('paymentPlan' in request.resource.data
+          ? request.resource.data.paymentPlan in ['three', 'two', 'full']
+          : 'splitPayment' in request.resource.data);
     }
 
     match /testimonials/{testimonialId} {

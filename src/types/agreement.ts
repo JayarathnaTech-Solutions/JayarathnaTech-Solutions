@@ -1,3 +1,5 @@
+import type { PaymentPlan } from './payment'
+
 export interface IAgreementInput {
   clientName: string
   clientAddress: string
@@ -5,8 +7,7 @@ export interface IAgreementInput {
   clientNic: string
   /** yyyy-mm-dd, or empty to leave it to be filled in by hand. */
   effectiveDate: string
-  /** True: 50% deposit on signing and 50% on completion. False: everything on signing. */
-  splitPayment: boolean
+  paymentPlan: PaymentPlan
 }
 
 export interface IAgreement extends IAgreementInput {

@@ -38,12 +38,12 @@ describe('AdminAgreements', () => {
         jest.mocked(deleteDoc).mockResolvedValue(undefined)
     })
 
-    it('saves a new agreement with the split turned off', async () => {
+    it('saves a new agreement with the payment plan that was picked', async () => {
         const user = userEvent.setup()
         renderAgreements()
         await user.click(await screen.findByRole('button', { name: 'New agreement' }))
         await user.type(screen.getByLabelText('Client or company name'), ' Visa_Q ')
-        await user.click(screen.getByRole('switch', { name: 'Split payment 50/50' }))
+        await user.selectOptions(screen.getByLabelText('Payment Plan'), 'full')
 
         await user.click(screen.getByRole('button', { name: 'Save agreement' }))
 
@@ -52,19 +52,29 @@ describe('AdminAgreements', () => {
             clientAddress: '',
             clientNic: '',
             effectiveDate: toDay(new Date()),
-            splitPayment: false,
+            paymentPlan: 'full',
             signedOn: toDay(new Date()),
             createdAt: 'server-time',
         }])
     })
 
-    it('splits the payment unless told otherwise', async () => {
+    it('starts a new agreement with three payments, like a new quote', async () => {
         const user = userEvent.setup()
         renderAgreements()
 
         await user.click(await screen.findByRole('button', { name: 'New agreement' }))
 
-        expect(screen.getByRole('switch', { name: 'Split payment 50/50' })).toBeChecked()
+        expect(screen.getByLabelText('Payment Plan')).toHaveValue('three')
+    })
+
+    it('keeps an agreement saved with the older split switch at 50/50', async () => {
+        storeAgreements([{ ...buildAgreement({ paymentPlan: undefined }), splitPayment: true } as never])
+        const user = userEvent.setup()
+        renderAgreements()
+
+        await user.click(await screen.findByRole('button', { name: 'Edit Test Client’s agreement' }))
+
+        expect(screen.getByLabelText('Payment Plan')).toHaveValue('two')
     })
 
     it('changes a saved agreement', async () => {
@@ -77,7 +87,7 @@ describe('AdminAgreements', () => {
 
         expect(jest.mocked(updateDoc).mock.calls[0]).toEqual([
             'agreements/agreement1',
-            expect.objectContaining({ clientName: 'Test Client', clientNic: '200012345678', splitPayment: true }),
+            expect.objectContaining({ clientName: 'Test Client', clientNic: '200012345678', paymentPlan: 'two' }),
         ])
     })
 

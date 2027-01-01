@@ -14,17 +14,17 @@ import {
     calcProfitAmount,
     calcQuoteTotal,
     defaultIncludeBankDetails,
-    defaultPaymentPlan,
     formatCurrency,
     lineItemTotal,
 } from '../../lib/quote'
+import { defaultPaymentPlan, paymentPlanOptions } from '../../lib/paymentPlan'
 import { canChangeAccounts, canChangeQuotes } from '../adminNav'
 import { useAuth } from '../AuthContext'
 import { SlidePanel } from '../../components/SlidePanel'
 import { StatusBadge } from '../../components/StatusBadge'
 import { inputClass } from '../../lib/ui'
 import { Skeleton } from '../../components/Skeleton'
-import type { BankDetails, Quote, QuoteCurrency, QuoteLineItem, QuotePaymentPlan, QuoteStatus } from '../../types'
+import type { BankDetails, PaymentPlan, Quote, QuoteCurrency, QuoteLineItem, QuoteStatus } from '../../types'
 
 const filterTabs: { value: QuoteStatus | 'all'; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -127,7 +127,7 @@ function LineItemsEditor({
     )
 }
 
-const paymentPlanHints: Record<QuotePaymentPlan, string> = {
+const paymentPlanHints: Record<PaymentPlan, string> = {
     three: 'Paid at project start, on design approval, and on completion.',
     two: 'Deposit due at project start, balance on completion.',
     full: 'The client pays the grand total in a single payment.',
@@ -156,7 +156,7 @@ function QuoteForm({
     const [currency, setCurrency] = useState<QuoteCurrency>(quote?.currency ?? 'LKR')
     const [bufferPercent, setBufferPercent] = useState(quote?.bufferPercent ?? 0)
     const [profitPercent, setProfitPercent] = useState(quote?.profitPercent ?? 0)
-    const [paymentPlan, setPaymentPlan] = useState<QuotePaymentPlan>(quote?.paymentPlan ?? defaultPaymentPlan)
+    const [paymentPlan, setPaymentPlan] = useState<PaymentPlan>(quote?.paymentPlan ?? defaultPaymentPlan)
     const [includeBankDetails, setIncludeBankDetails] = useState(quote?.includeBankDetails ?? defaultIncludeBankDetails)
     // Read live from Settings each time the form opens and never copied onto
     // the quote, so a changed bank account shows on every PDF exported after.
@@ -389,13 +389,15 @@ function QuoteForm({
                     <select
                         id="paymentPlan"
                         value={paymentPlan}
-                        onChange={(event) => setPaymentPlan(event.target.value as QuotePaymentPlan)}
+                        onChange={(event) => setPaymentPlan(event.target.value as PaymentPlan)}
                         aria-describedby="paymentPlanHint"
                         className={inputClass}
                     >
-                        <option value="three">3 payments (30% / 30% / 40%)</option>
-                        <option value="two">2 payments (50% / 50%)</option>
-                        <option value="full">Full payment</option>
+                        {paymentPlanOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
                     </select>
                     <p id="paymentPlanHint" className="mt-1.5 text-xs text-slate-500">
                         {paymentPlanHints[paymentPlan]}

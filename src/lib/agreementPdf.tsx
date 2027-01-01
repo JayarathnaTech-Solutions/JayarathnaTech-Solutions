@@ -77,7 +77,7 @@ function buildSections(input: IAgreement): { heading: string; body: string }[] {
         },
         {
             heading: 'FINANCIAL TERMS, PAYMENT STRUCTURE, AND CURRENCY',
-            body: `Payments shall be processed as per the project proposal (in USD or LKR). If invoiced in Sri Lankan Rupees (LKR) for a project priced in United States Dollars (USD), the conversion rate shall be calculated based on the prevailing official exchange rate on the exact date of payment.\n\nPayment Schedule:\n${agreementPaymentSchedule(input.splitPayment)}\n\nOvertime & Extra Expenses: If the Client requests expedited work requiring overtime, an overtime invoice will be issued. Any expenses outside the agreed project budget shall be borne entirely by the Client.`,
+            body: `Payments shall be processed as per the project proposal (in USD or LKR). If invoiced in Sri Lankan Rupees (LKR) for a project priced in United States Dollars (USD), the conversion rate shall be calculated based on the prevailing official exchange rate on the exact date of payment.\n\nPayment Schedule:\n${agreementPaymentSchedule(input.paymentPlan)}\n\nOvertime & Extra Expenses: If the Client requests expedited work requiring overtime, an overtime invoice will be issued. Any expenses outside the agreed project budget shall be borne entirely by the Client.`,
         },
         {
             heading: 'INTELLECTUAL PROPERTY & OWNERSHIP',

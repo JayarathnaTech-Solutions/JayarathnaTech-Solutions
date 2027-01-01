@@ -19,7 +19,7 @@ export const saveAgreement = async (input: IAgreementInput, agreementId: string 
         clientAddress: input.clientAddress.trim(),
         clientNic: input.clientNic.trim(),
         effectiveDate: input.effectiveDate,
-        splitPayment: input.splitPayment,
+        paymentPlan: input.paymentPlan,
         signedOn: toDay(new Date()),
     }
 

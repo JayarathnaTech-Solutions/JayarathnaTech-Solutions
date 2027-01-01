@@ -1,4 +1,4 @@
-import type { IPaymentInstallment, IStoredPaymentPlan, QuoteCurrency, QuoteLineItem, QuotePaymentPlan } from '../types'
+import type { IPaymentInstallment, PaymentPlan, QuoteCurrency, QuoteLineItem } from '../types'
 
 export function lineItemTotal(item: QuoteLineItem): number {
     return item.quantity * item.unitPrice
@@ -33,16 +33,6 @@ export function calcProfitAmount(subtotal: number, profitPercent: number): numbe
     return Math.round(subtotal * (profitPercent / 100) * 100) / 100
 }
 
-export const defaultPaymentPlan: QuotePaymentPlan = 'three'
-
-// Older quotes only have the on/off split switch, and the oldest have neither
-// field: they were printed 50/50, so they must keep printing that and never
-// pick up the default of a new quote.
-export const readPaymentPlan = ({ paymentPlan, splitPayment }: IStoredPaymentPlan): QuotePaymentPlan => {
-    if (paymentPlan === 'three' || paymentPlan === 'two' || paymentPlan === 'full') return paymentPlan
-    return splitPayment === false ? 'full' : 'two'
-}
-
 // Quotes print the company bank account unless the admin clears the tick;
 // quotes saved before the option existed print it too.
 export const defaultIncludeBankDetails = true
@@ -54,7 +44,7 @@ const calcShare = (total: number, percent: number): number => Math.round(total *
 // what the earlier payments leave, not a rounded share of its own, so the
 // payments always add back up to the total. A full payment has no
 // installments: the Grand Total is the only amount due.
-export const calcPaymentInstallments = (total: number, plan: QuotePaymentPlan): IPaymentInstallment[] => {
+export const calcPaymentInstallments = (total: number, plan: PaymentPlan): IPaymentInstallment[] => {
     if (plan === 'full') return []
     if (plan === 'two') {
         const deposit = calcShare(total, 50)

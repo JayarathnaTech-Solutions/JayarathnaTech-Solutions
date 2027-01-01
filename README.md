@@ -23,7 +23,7 @@ development agency. One React app, route-segmented into a public site and a guar
 - **Expenses** — what the company spends, by project and category, against what it received
   (admin and finance)
 - **Customers** — contact details used to fill in invoices (admin and finance)
-- **Agreements** — service agreements, saved and downloadable as PDFs, with an optional 50/50 payment split
+- **Agreements** — service agreements, saved and downloadable as PDFs, with a payment plan of three, two or one payments
 - **Staff** — invite and manage teammates by role (admin-only)
 
 ## Tech stack
