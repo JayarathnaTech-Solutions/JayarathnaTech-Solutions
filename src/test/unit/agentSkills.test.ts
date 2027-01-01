@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import catalogue from '../../content/agentSkills.json'
 import { offFromDoc, skillsOf } from '../../lib/agentSkills'
 
-const AGENTS = ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'ruwan', 'dilini', 'sachini'] as const
+const AGENTS = ['ashen', 'senuri', 'kavindu', 'tharindu', 'nethmi', 'isuru', 'ruwan', 'dilini', 'sachini', 'chamodi'] as const
 // Reads of more at once are not counted: MOST_SKILLS_AT_ONCE in scripts/agentUsage/packets.cjs.
 const LARGEST_GROUP = 20
 

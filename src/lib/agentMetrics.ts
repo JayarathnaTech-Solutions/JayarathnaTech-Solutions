@@ -12,6 +12,7 @@ interface IAgent {
 /** In the ring's order. */
 export const AGENTS: IAgent[] = [
     { key: 'ashen', name: 'Ashen Perera', initials: 'AP', role: 'Chief executive' },
+    { key: 'chamodi', name: 'Chamodi Weerasinghe', initials: 'CH', role: 'Researcher' },
     { key: 'senuri', name: 'Senuri Fernando', initials: 'SF', role: 'UI/UX designer' },
     { key: 'kavindu', name: 'Kavindu Silva', initials: 'KA', role: 'Frontend developer' },
     { key: 'tharindu', name: 'Tharindu Bandara', initials: 'TH', role: 'Backend developer' },

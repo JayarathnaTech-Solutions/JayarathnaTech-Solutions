@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import catalogue from '../../content/agentSkills.json'
@@ -250,6 +250,82 @@ describe('skills only for Laravel projects', () => {
         const text = await listed(project)
 
         expect(text).not.toContain('left out')
+    })
+})
+
+describe('an agent with too many skills to name', () => {
+    const GROUPS = 40
+    const MANY = Array.from({ length: GROUPS * 20 }, (_, n) => ({
+        id: `research-skill-${n}`, agent: 'chamodi', about: `Finds thing ${n}`, group: `group ${Math.floor(n / 20)}`,
+    }))
+    const indexFile = () => path.join(folder, 'agent-skills-index-chamodi.md')
+    const many = () => ({ ...deps(), catalogue: MANY })
+    const listed = () => answer(['list', 'chamodi'], '', many())
+
+    beforeEach(() => {
+        for (const { agent, id } of MANY) {
+            mkdirSync(path.dirname(skillFile(agent, id)), { recursive: true })
+            writeFileSync(skillFile(agent, id), '# skill')
+        }
+    })
+
+    it('is given each group’s count instead of the names, with every rule', async () => {
+        const short = contextOf(await answer(['hook'], start({ agent_type: 'jayarathnatechsolutions:researcher' }), many()))
+        const full = await answer(['list', 'kavindu'], '', deps())
+        const rules = full.slice(full.indexOf('First step'))
+
+        expect(short.length).toBeLessThanOrEqual(9500)
+        expect(short).toContain('Your 800 skills')
+        expect(short).toContain('\n- group 0: 20\n- group 1: 20\n')
+        expect(short).not.toContain('research-skill-')
+        expect(short).toContain(skillFile('chamodi', '<name>'))
+        expect(short).toContain(indexFile())
+        expect(short.endsWith(rules)).toBe(true)
+    })
+
+    it('has an index of what each skill that is on is for, by group', async () => {
+        readOff.mockResolvedValue(['research-skill-1', ...MANY.slice(20, 40).map(({ id }) => id)])
+
+        const short = await listed()
+        const index = readFileSync(indexFile(), 'utf8')
+
+        expect(short).toContain('- group 0: 19\n- group 2: 20\n')
+        expect(index).toContain('## group 0\n- research-skill-0: Finds thing 0\n- research-skill-2: Finds thing 2\n')
+        expect(index).not.toContain('research-skill-1:')
+        expect(index).not.toContain('## group 1\n')
+        expect(index.match(/^## /gm)).toHaveLength(GROUPS - 1)
+        expect(index.match(/^- /gm)).toHaveLength(800 - 21)
+    })
+
+    it('can be started 20 at once', async () => {
+        const texts = await Promise.all(Array.from({ length: 20 }, listed))
+
+        expect(new Set(texts).size).toBe(1)
+        expect(texts[0]).toContain(indexFile())
+        expect(readFileSync(indexFile(), 'utf8').match(/^- /gm)).toHaveLength(800)
+        expect(readdirSync(folder).sort()).toEqual(['agent-skills-index-chamodi.md', 'agent-skills-off.json', 'library'])
+    })
+
+    it('is still answered when the index cannot be written', async () => {
+        mkdirSync(indexFile())
+
+        const short = await listed()
+
+        expect(short).toContain('- group 0: 20')
+        expect(short).toMatch(/node "[^"]*agent-skills\.mjs" list chamodi "<group>"/)
+        expect(short).not.toContain(indexFile())
+        expect(short).toContain('Skills used')
+        expect(readdirSync(folder).filter((name) => name.includes('index-chamodi.md.'))).toEqual([])
+    })
+
+    it('is not sent to an index that is out of date', async () => {
+        writeFileSync(indexFile(), '## group 0\n- research-skill-0: Finds thing 0\n')
+        chmodSync(folder, 0o500)
+
+        const short = await listed().finally(() => chmodSync(folder, 0o700))
+
+        expect(short).not.toContain(indexFile())
+        expect(short).toContain('list chamodi "<group>"')
     })
 })
 

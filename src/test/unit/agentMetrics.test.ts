@@ -25,11 +25,11 @@ const summaryOf = (jobs: IAgentJob[], agent: AgentKey = 'nethmi', now = NOW): IA
     summariseTeam(jobs, [], now).agents.find((summary) => summary.agent === agent)!
 
 describe('AGENTS', () => {
-    it('lists the nine, each once, with their initials and roles', () => {
+    it('lists the ten, each once, with their initials and roles', () => {
         const listed = AGENTS.map(({ key, initials, role }) => `${key} ${initials} ${role}`)
 
         expect(listed.sort()).toEqual([
-            'ashen AP Chief executive', 'dilini DI Finance officer', 'isuru IS DevOps engineer',
+            'ashen AP Chief executive', 'chamodi CH Researcher', 'dilini DI Finance officer', 'isuru IS DevOps engineer',
             'kavindu KA Frontend developer', 'nethmi NE QA engineer', 'ruwan RU Code reviewer',
             'sachini SA HR officer', 'senuri SF UI/UX designer', 'tharindu TH Backend developer',
         ])
@@ -52,11 +52,11 @@ describe('isWorking', () => {
 })
 
 describe('summariseTeam', () => {
-    it('has all nine with nothing when there are no jobs', () => {
+    it('has all ten with nothing when there are no jobs', () => {
         const team = summariseTeam([], [], NOW)
 
         expect(team).toMatchObject({ tokensToday: 0, cacheToday: 0, tokensWeek: 0, jobsWeek: 0, lastJob: null })
-        expect(team.agents).toHaveLength(9)
+        expect(team.agents).toHaveLength(10)
         expect(team.agents.find(({ agent }) => agent === 'ashen')).toEqual({
             agent: 'ashen', isWorking: false, workingCount: 0, tokensToday: 0, tokensWeek: 0, cacheToday: 0, latestJob: null,
             jobs: [], jobsDone: 0, averageTokens: null, averageSeconds: null, cacheTotal: 0, sentBack: 0,
@@ -203,7 +203,7 @@ describe('dataJobs', () => {
         cacheByDay: {},
         model: 'claude',
     })
-    const of = (jobs: IAgentJob[]) => dataJobs(summariseTeam(jobs, [], now).agents[2], now).map(({ id }) => id)
+    const of = (jobs: IAgentJob[]) => dataJobs(summariseTeam(jobs, [], now).agents[3], now).map(({ id }) => id)
 
     it('takes every job working now', () => {
         expect(of([job('a', 'working', 14), job('b', 'working', 15), job('c', 'done', 13)])).toEqual(['b', 'a'])

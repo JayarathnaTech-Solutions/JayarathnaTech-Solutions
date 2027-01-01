@@ -1,4 +1,4 @@
-export type AgentKey = 'ashen' | 'senuri' | 'kavindu' | 'tharindu' | 'nethmi' | 'isuru' | 'dilini' | 'sachini' | 'ruwan'
+export type AgentKey = 'ashen' | 'chamodi' | 'senuri' | 'kavindu' | 'tharindu' | 'nethmi' | 'isuru' | 'dilini' | 'sachini' | 'ruwan'
 
 /** One piece of work an AI agent did, saved by scripts/agent-usage on the owner's computer. */
 export interface IAgentJob {
@@ -103,7 +103,7 @@ export interface IAgentSummary {
 }
 
 export interface IAgentTeamSummary {
-    /** All nine, in the ring's order. */
+    /** All ten, in the ring's order. */
     agents: IAgentSummary[]
     tokensToday: number
     cacheToday: number

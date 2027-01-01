@@ -19,9 +19,9 @@ const CENTRE = { x: 200, y: 220 }
 const TICKS = 20
 const SHARE = 360 / AGENTS.length
 // Degrees between ticks: less than the 2 they would fill, so the groups stay apart.
-const TICK_STEP = 1.7
-// The first agent's card is above the ring; the next ones, up to here, are on the right.
-const RIGHT = Math.ceil(AGENTS.length / 2)
+const TICK_STEP = 1.5
+// The first agent's card is above the ring and this one's below; those between are on the right.
+const BOTTOM = AGENTS.length / 2
 
 const tenth = (value: number) => Math.round(value * 10) / 10
 
@@ -58,15 +58,15 @@ export const nodePoint = (index: number) => ringPoint(118, agentAngle(index))
 
 /**
  * Where the line to an agent's card starts, bends and ends: the first card is
- * above, then they go down the right column and up the left.
+ * above, then they go down the right column, below, and up the left.
  */
 export const linkPoints = (index: number): [IRingPoint, IRingPoint, IRingPoint] => {
     const end = ringPoint(176, agentAngle(index))
-    if (index === 0) {
-        const card = { x: CENTRE.x, y: 33 }
+    if (index === 0 || index === BOTTOM) {
+        const card = { x: CENTRE.x, y: index === 0 ? 33 : 407 }
         return [card, card, end]
     }
-    const right = index < RIGHT
+    const right = index < BOTTOM
     const row = right ? index - 1 : AGENTS.length - 1 - index
     const y = 54.5 + 121 * row
     return [{ x: right ? 400 : 0, y }, { x: right ? 380 : 20, y }, end]
@@ -103,7 +103,7 @@ export const dotRoute = (index: number, isNarrow: boolean, direction: 'in' | 'ou
     const way = isNarrow
         ? [ringPoint(178, degrees), ringPoint(144, degrees)]
         : [...linkPoints(index), ringPoint(144, degrees)]
-    // The first card's bend is the card itself, so it has no length of its own.
+    // A top or bottom card's bend is the card itself, so it has no length of its own.
     const points = direction === 'in' ? way : [...way].reverse()
     const distances = [0]
     points.slice(1).forEach((point, step) => {
