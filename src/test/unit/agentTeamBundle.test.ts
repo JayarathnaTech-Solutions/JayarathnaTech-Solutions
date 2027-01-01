@@ -92,6 +92,20 @@ describe('buildBundle', () => {
         expect(after.version).toBe(before.version)
     })
 
+    it('leaves out the files each computer writes for itself, and their drafts', () => {
+        const before = build()
+        const draft = '0f8fad5b-d9cb-469f-a165-70867728950e'
+        put(`plugin/agent-skills-off.json.${draft}`, '{"off":[]}')
+        for (const name of ['agent-skills-index-tharindu.md', 'agent-skills-index-tharindu-laravel.md']) {
+            put(`plugin/${name}`, `${TEAM}/scripts`)
+            put(`plugin/${name}.${draft}`, 'half')
+        }
+
+        const after = build()
+
+        expect(after.version).toBe(before.version)
+    })
+
     it('gives a different version when the content changes', () => {
         const before = build()
         put('team/SKILL.md', 'The team, changed')

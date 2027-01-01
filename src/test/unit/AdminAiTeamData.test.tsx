@@ -134,7 +134,7 @@ describe('the ring', () => {
         await renderDashboard()
         act(() => line('Ashen').focus())
 
-        await user.keyboard('{ArrowRight}{ArrowRight}{Enter}')
+        await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}')
 
         expect(within(panel()).getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true')
         expect(panel()).toHaveAccessibleName('Kavindu')

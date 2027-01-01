@@ -193,14 +193,14 @@ describe('AI team on the Dashboard', () => {
         expect(shownTotal()).toHaveTextContent('626K')
     })
 
-    it('shows the day one figures, with the nine agents in ring order', async () => {
+    it('shows the day one figures, with the ten agents in ring order', async () => {
         teamIs(dayOne())
 
         await renderDashboard()
 
         const agents = within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('button')
         expect(agents.map((button) => button.textContent?.split(' ')[0])).toEqual(
-            ['Ashen', 'Senuri', 'Kavindu', 'Tharindu', 'Ruwan', 'Nethmi', 'Isuru', 'Dilini', 'Sachini'],
+            ['Ashen', 'Chamodi', 'Senuri', 'Kavindu', 'Tharindu', 'Ruwan', 'Nethmi', 'Isuru', 'Dilini', 'Sachini'],
         )
         expect(team()).toHaveTextContent('626K tokens in the last 7 days, 3 jobs on your computer')
         expect(within(team()).getByText('626K')).toBeInTheDocument()
@@ -418,7 +418,7 @@ describe('AI team on the Dashboard', () => {
         teamIs(dayOne())
         const user = setup()
         await renderDashboard()
-        await user.click(within(team()).getByText(AGENTS[5].initials))
+        await user.click(within(team()).getByText(AGENTS[6].initials))
 
         await user.click(screen.getByRole('button', { name: 'Close' }))
 

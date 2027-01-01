@@ -8,9 +8,10 @@ const AGENT_BY_ROLE = {
     finance: 'dilini',
     hr: 'sachini',
     reviewer: 'ruwan',
+    researcher: 'chamodi',
 }
 const TYPE_PREFIX = 'jayarathnatechsolutions:'
-const NAME_PREFIX = /^(Ashen|Senuri|Kavindu|Tharindu|Nethmi|Isuru|Dilini|Sachini|Ruwan):\s*/
+const NAME_PREFIX = /^(Ashen|Senuri|Kavindu|Tharindu|Nethmi|Isuru|Dilini|Sachini|Ruwan|Chamodi):\s*/
 
 /** Who did a subagent's job and what it was called, or null if it isn't ours. */
 const whoIs = (agentType, description = '') => {

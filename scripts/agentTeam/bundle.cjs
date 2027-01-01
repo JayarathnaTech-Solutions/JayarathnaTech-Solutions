@@ -15,14 +15,18 @@ const SCRIPTS = ['agent-usage.mjs', 'agent-skills.mjs', 'agent-review.mjs']
 const FOLDERS = ['agentUsage', 'agentSkills', 'agentReview', 'agentConnect']
 
 const SKIPPED_FOLDERS = new Set(['.git', 'node_modules', '__pycache__', '__tests__', 'test', 'tests'])
-const SKIPPED_FILES = /^(\.env(\..*)?|\.?credentials(\.json)?|agent-skills-off\.json|\.DS_Store)$|\.(test|spec)\.[cm]?[jt]sx?$/
+// Each computer writes its own of these, and swaps each in from a draft named with a UUID.
+const OWN_FILES = /^(agent-skills-off\.json|agent-skills-index-[a-z]+(-laravel)?\.md)(\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/
+const SKIPPED_FILES = /^(\.env(\..*)?|\.?credentials(\.json)?|\.DS_Store)$|\.(test|spec)\.[cm]?[jt]sx?$/
+
+const isSkipped = (name) => SKIPPED_FILES.test(name) || OWN_FILES.test(name)
 
 const filesIn = (folder) =>
     readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
         const file = path.join(folder, entry.name)
         // A link could point anywhere on this computer, so it is never followed.
         if (entry.isDirectory()) return SKIPPED_FOLDERS.has(entry.name) ? [] : filesIn(file)
-        return entry.isFile() && !SKIPPED_FILES.test(entry.name) ? [file] : []
+        return entry.isFile() && !isSkipped(entry.name) ? [file] : []
     })
 
 const required = (repoDir, name) => {

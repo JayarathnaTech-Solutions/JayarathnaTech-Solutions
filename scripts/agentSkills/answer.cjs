@@ -1,13 +1,16 @@
 // What scripts/agent-skills.mjs prints. The sign-in and the folders are passed
 // in, so Jest can run it without either.
+const { randomUUID } = require('node:crypto')
 const { existsSync, readdirSync, readFileSync } = require('node:fs')
-const { readFile, rename, writeFile } = require('node:fs/promises')
+const { readFile, rename, rm, writeFile } = require('node:fs/promises')
 const path = require('node:path')
 const { readMeta, subagentFiles } = require('../agentUsage/jobs.cjs')
 const { whoIs } = require('../agentUsage/parse.cjs')
 const { foldersToGitRoot } = require('./folders.cjs')
 
 const TIMEOUT_MS = 6000
+// Claude Code cuts a hook's text at 10,000 characters.
+const SAFE_LENGTH = 9500
 const PACKAGES = ['vendor', 'node_modules']
 const SCRIPT = path.join(__dirname, '..', 'agent-skills.mjs')
 const SAFE_ID = /^[A-Za-z0-9_-]{1,100}$/
@@ -33,16 +36,21 @@ const keptOff = async (folder) => {
     }
 }
 
-// Agents start side by side, so the file is swapped in whole.
-const keep = async (folder, off) => {
-    const draft = `${keptFile(folder)}.${process.pid}`
+// Agents start side by side, so a file is swapped in whole. A failed write is
+// not thrown: it must not lose the answer.
+const swapIn = async (file, content) => {
+    const draft = `${file}.${randomUUID()}`
     try {
-        await writeFile(draft, JSON.stringify({ off }))
-        await rename(draft, keptFile(folder))
+        await writeFile(draft, content)
+        await rename(draft, file)
+        return true
     } catch {
-        // Not being able to keep it must not lose the answer just read.
+        await rm(draft, { force: true }).catch(() => {})
+        return false
     }
 }
+
+const keep = (folder, off) => swapIn(keptFile(folder), JSON.stringify({ off }))
 
 const currentOff = async ({ folder, readOff }) => {
     let timer
@@ -89,6 +97,24 @@ const byGroup = (skills) => {
     return [...groups]
 }
 
+const holds = async (file, content) => {
+    try {
+        return (await readFile(file, 'utf8')) === content
+    } catch {
+        return false
+    }
+}
+
+// What each skill is for, for an agent that can read files but run no command.
+// Returns where it is, or null if it could not be written.
+const writeIndex = async (file, groups) => {
+    const content = groups
+        .map(([name, skills]) => `## ${name}\n${skills.map(({ id, about }) => `- ${id}: ${about}`).join('\n')}\n`)
+        .join('\n')
+    // Another agent may have written the same one where ours could not.
+    return (await swapIn(file, content)) || (await holds(file, content)) ? file : null
+}
+
 const textFor = async (agent, cwd, deps, group) => {
     const { catalogue, folder } = deps
     const installed = catalogue
@@ -104,15 +130,27 @@ const textFor = async (agent, cwd, deps, group) => {
     if (group !== undefined) {
         return fitting.filter((skill) => groupOf(skill) === group).map(({ id, about }) => `- ${id}: ${about}`).join('\n')
     }
+    if (!fitting.length) return ''
+
     // Names only: Claude Code cuts a hook's text at 10,000 characters, and the agent would lose the rules.
-    const lines = byGroup(fitting).map(([name, skills]) => `- ${name}: ${skills.map(({ id }) => id).join(', ')}`)
+    const groups = byGroup(fitting)
+    const names = groups.map(([name, skills]) => `- ${name}: ${skills.map(({ id }) => id).join(', ')}`)
     const left = on.length - fitting.length
     const note = left ? `\n${left} skills for Laravel projects only are left out: this is not a Laravel project.` : ''
     // The folder once, not on every line: each agent pays for this text at every start.
     const place = path.join(folder, 'library', agent, '<name>', 'SKILL.md')
-    return fitting.length
-        ? `Your ${fitting.length} skills that are switched on, by group, each in ${place}:\n${lines.join('\n')}${note}\nWhat each one in a group is for: node "${SCRIPT}" list ${agent} "<group>"\n\n${RULES}`
-        : ''
+    const list = `node "${SCRIPT}" list ${agent} "<group>"`
+    const full = `Your ${fitting.length} skills that are switched on, by group, each in ${place}:\n${names.join('\n')}${note}\nWhat each one in a group is for: ${list}\n\n${RULES}`
+    if (full.length <= SAFE_LENGTH) return full
+
+    // A Laravel project has more skills, so it gets its own file.
+    const file = path.join(folder, `agent-skills-index-${agent}${isLaravel ? '-laravel' : ''}.md`)
+    const index = await writeIndex(file, groups)
+    const counts = groups.map(([name, skills]) => `- ${name}: ${skills.length}`)
+    const find = index
+        ? `Their names and what each is for are in ${index}, under a "## <group>" heading for each group. Do not read it whole: Grep it for "## <group>" with the lines that follow (-A 20), for only the group or groups you need.`
+        : `For the names in a group and what each is for: ${list}`
+    return `Your ${fitting.length} skills that are switched on are too many to name here. How many each group has:\n${counts.join('\n')}${note}\nEach skill is in ${place}.\n${find}\n\n${RULES}`
 }
 
 /** The agent a SubagentStart hook is about, or null if it isn't ours. */

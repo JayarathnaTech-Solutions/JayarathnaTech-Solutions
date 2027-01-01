@@ -43,6 +43,7 @@ describe('whoIs', () => {
     it.each([
         ['designer', 'senuri'], ['frontend', 'kavindu'], ['backend', 'tharindu'], ['qa', 'nethmi'],
         ['devops', 'isuru'], ['finance', 'dilini'], ['hr', 'sachini'], ['reviewer', 'ruwan'],
+        ['researcher', 'chamodi'],
     ])('knows the %s agent', (role, agent) => {
         expect(whoIs(`jayarathnatechsolutions:${role}`, 'A job')).toEqual({ agent, title: 'A job' })
     })
@@ -53,6 +54,10 @@ describe('whoIs', () => {
 
     it('knows the reviewer by name too', () => {
         expect(whoIs('general-purpose', 'Ruwan: review it')).toEqual({ agent: 'ruwan', title: 'review it' })
+    })
+
+    it('knows the researcher by name too', () => {
+        expect(whoIs('general-purpose', 'Chamodi: look it up')).toEqual({ agent: 'chamodi', title: 'look it up' })
     })
 
     it('drops the name from a typed agent’s title and cuts it at 200', () => {

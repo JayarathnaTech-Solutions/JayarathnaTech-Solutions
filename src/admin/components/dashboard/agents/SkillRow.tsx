@@ -4,7 +4,7 @@ import { formatTokens } from './format'
 import { skillName } from './skillName'
 import type { ISkillRowProps } from './props'
 
-// Memoised: an agent can have 150 rows, and the panel renders again every few seconds.
+// Memoised: an agent can have 800 rows, and the panel renders again every few seconds.
 export const SkillRow = memo(({ skill, isOn, phase, isLocked, onToggle }: ISkillRowProps) => {
     const nameId = `ai-skill-${skill.id}-name`
     const aboutId = `ai-skill-${skill.id}-about`
