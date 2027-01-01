@@ -5,7 +5,8 @@ import {
     type DocumentSnapshot,
 } from 'firebase/firestore'
 import { toDay } from './invoices'
-import { defaultIncludeBankDetails, readPaymentPlan } from './quote'
+import { readPaymentPlan } from './paymentPlan'
+import { defaultIncludeBankDetails } from './quote'
 import type {
     BankDetails,
     Company,
@@ -141,7 +142,7 @@ export const agreementFromDoc = (doc: QueryDocumentSnapshot<DocumentData>): IAgr
         clientAddress: data.clientAddress,
         clientNic: data.clientNic,
         effectiveDate: data.effectiveDate,
-        splitPayment: data.splitPayment,
+        paymentPlan: readPaymentPlan(data),
         signedOn: data.signedOn,
         createdAt: toIsoString(data.createdAt),
     }

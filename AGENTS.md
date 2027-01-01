@@ -330,8 +330,8 @@ Dark surfaces, the logo's blue as the one accent, borders instead of shadows, Ge
 
 - Saved in `agreements` (admin and editor only: they hold NIC numbers), read and written
   through `src/lib/agreements.ts`. They can be edited and deleted.
-- `splitPayment` picks the payment clause in `src/lib/agreementTerms.ts`: 50/50, or
-  everything on signing. The rest of the contract text is in `agreementPdf.tsx`.
+- `paymentPlan` picks the payment clause in `src/lib/agreementTerms.ts`, from the same plans as a
+  quote (`src/lib/paymentPlan.ts`); older documents have only `splitPayment`. The rest of the contract text is in `agreementPdf.tsx`.
 - `signedOn` is the day it was last saved and is printed under our signature, so
   downloading it again later gives the same document.
 
